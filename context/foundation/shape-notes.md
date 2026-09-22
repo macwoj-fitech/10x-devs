@@ -2,7 +2,7 @@
 project: "10x money allocation"
 context_type: greenfield
 created: 2026-09-21
-updated: 2026-09-21
+updated: 2026-09-22
 product_type: web-app
 target_scale:
   users: small
@@ -23,11 +23,15 @@ checkpoint:
     - topic: primary persona scope
       decision: single named user (owner) plus a handful of invited savers
     - topic: auth strategy
-      decision: unique username + password, self-service signup; no email, no verification, no OAuth
+      decision: unique username + password; no email, no verification, no OAuth
+    - topic: account creation
+      decision: admin-only — the admin creates each saver account with a username and an initial password; self-service signup removed
+    - topic: saver password change
+      decision: a saver can change their own password, so the admin does not permanently hold working credentials
     - topic: admin powers
-      decision: list usernames and delete users only; no visibility into goals/balances/transactions
+      decision: create users, list usernames, delete users; no visibility into goals/balances/transactions; no password reset
     - topic: MVP first flow
-      decision: sign up -> add 2 goals -> deposit -> interest capitalization -> proportional split visible
+      decision: admin creates account -> saver signs in -> add 2 goals -> deposit -> interest capitalization -> proportional split visible
     - topic: timeline
       decision: 3 weeks after-hours; no scope-cost gate triggered
     - topic: goal deletion semantics
@@ -59,8 +63,10 @@ checkpoint:
     - topic: transaction dating
       decision: entries are timestamped automatically at entry; no saver-supplied date, no back-dating
     - topic: admin account origin
-      decision: seeded at install time; its username is reserved and cannot be registered
-  frs_drafted: 12
+      decision: admin username and password are supplied by the operator at startup; the configured username is reserved and cannot be taken by a saver
+    - topic: missing admin credentials at startup
+      decision: the product refuses to start; no default or built-in admin password
+  frs_drafted: 13
   quality_check_status: accepted
 ---
 
@@ -100,10 +106,10 @@ dozen).
 ## Success Criteria
 
 ### Primary
-- A new saver completes this flow in one session: sign up → add two goals with
-  starting amounts → record a deposit against one goal → record an interest
-  capitalization → see both goal balances updated, split in proportion to each goal's
-  balance at the moment the capitalization was entered.
+- A saver, handed a username and initial password by the admin, completes this flow in
+  one session: sign in → add two goals with starting amounts → record a deposit against
+  one goal → record an interest capitalization → see both goal balances updated, split
+  in proportion to each goal's balance at the moment the capitalization was entered.
 
 ### Secondary
 - The saver stops opening their spreadsheet entirely.
@@ -135,43 +141,59 @@ dozen).
 ## Functional Requirements
 
 ### Accounts & access
-- FR-001: Visitor can create an account by choosing a unique username and a password. Priority: must-have
-  > Socrates: Counter-argument considered: "a local-only app would need no auth at all."
-  > Resolution: kept. Hosted multi-user is deliberate — running a real server is an
-  > explicit learning goal of this build, and the data it holds is non-real. A later
-  > local single-user mode is anticipated (see `## Forward: tech-stack`).
+- FR-001: Admin can create a saver account by supplying a unique username and an initial password. Priority: must-have
+  > Socrates: Counter-arguments considered: "self-service signup is strictly less work
+  > than an admin-only creation form" and "admin-only creation makes the product
+  > unusable the moment the operator is unavailable." Resolution: revised from
+  > self-service signup to admin-only creation. The population is closed and tiny (a
+  > dozen to several dozen known people), so an open registration form only adds an
+  > abuse surface and unwanted accounts. The operator-availability cost is accepted.
+  > Hosted multi-user remains deliberate — running a real server is an explicit learning
+  > goal of this build, and the data it holds is non-real. A later local single-user mode
+  > is anticipated (see `## Forward: tech-stack`).
 - FR-002: Saver can sign in with their username and password. Priority: must-have
   > Socrates: Counter-argument considered: "username + password is the weakest option
   > for financial data." Resolution: kept. The stored data is amounts and goal names
   > only — no account numbers, no real balances during the demo phase. The weakness is
   > accepted knowingly for a population of a dozen to several dozen users.
-- FR-003: Admin can view the list of usernames. Priority: must-have
+- FR-003: Saver can change their own password. Priority: must-have
+  > Socrates: Counter-argument considered: "one more form the 3-week MVP doesn't need —
+  > the admin-issued password works fine forever." Resolution: kept. Because the admin
+  > now issues the initial password, omitting this would leave the admin holding working
+  > credentials for every saver's ledger indefinitely, which directly contradicts the
+  > guardrail that the admin never sees a saver's goals, balances or transactions.
+- FR-004: Admin can view the list of usernames. Priority: must-have
   > Socrates: Counter-argument considered: "it leaks membership — savers didn't consent
   > to being enumerable." Resolution: kept, but flagged — the admin role is acknowledged
   > as holding more power than the product strictly needs (see `## Open Questions`).
-- FR-004: Admin can delete a user account together with its goals and transactions. Priority: must-have
+  > The admin creates the accounts in the first place, so the membership list is not new
+  > knowledge to them.
+- FR-005: Admin can delete a user account together with its goals and transactions. Priority: must-have
   > Socrates: Counter-argument considered: "deletion should be self-service — the saver
   > should be able to delete their own account." Resolution: kept as admin-only;
-  > self-service deletion is explicitly out of MVP scope.
+  > self-service deletion is explicitly out of MVP scope, consistent with admin-only
+  > creation.
 
-  > Dropped after Socrates: admin-triggered password reset. Judged more machinery than a
-  > 3-week MVP can carry, and inconsistent with the stated "admin can do nothing else"
-  > boundary. Consequence: a forgotten password is an unrecoverable account — the only
-  > remedy is admin deletion and a fresh signup.
+  > Dropped after Socrates, and re-confirmed when account creation moved to the admin:
+  > admin-triggered password reset. The admin now has a set-a-password form at creation
+  > time, so the marginal cost is small — but adding reset would re-expand a role whose
+  > stated boundary is "create, list, delete, nothing else," and would hand the admin a
+  > standing route into any ledger. Consequence: a forgotten password is an unrecoverable
+  > account — the only remedy is admin deletion and re-creation.
 
 ### Goals
-- FR-005: Saver can create a goal with a name and an optional starting amount, where a non-zero starting amount is recorded as the goal's first deposit. Priority: must-have
+- FR-006: Saver can create a goal with a name and an optional starting amount, where a non-zero starting amount is recorded as the goal's first deposit. Priority: must-have
   > Socrates: Counter-argument considered: "a starting amount with no transaction behind
   > it is unexplained money in the ledger." Resolution: revised — the starting amount is
   > recorded as an initial deposit, so every balance is explained by its transactions.
-- FR-006: Saver can delete a goal whose balance is zero. Priority: must-have
+- FR-007: Saver can delete a goal whose balance is zero. Priority: must-have
   > Socrates: Counter-arguments considered (deletion destroys audit history; archive
   > would be safer; the zero-balance precondition pushes work onto the saver).
   > Resolution: stands as written.
-- FR-007: Saver can see the current balance of every goal and the total across all goals. Priority: must-have
+- FR-008: Saver can see the current balance of every goal and the total across all goals. Priority: must-have
   > Socrates: Counter-arguments considered (the total invites a reconciliation the app
   > can't perform; a total exceeds "extremely simple"). Resolution: stands as written.
-- FR-008: Saver can see a goal's transactions in chronological order. Priority: must-have
+- FR-009: Saver can see a goal's transactions in chronological order. Priority: must-have
   > Socrates: Counter-arguments considered (interest splits make per-goal history noisy;
   > history is a report by another name; account-wide would be the more useful axis).
   > Resolution: stands as written.
@@ -182,23 +204,23 @@ dozen).
   > product must handle the zero-goal state as a first-class empty state.
 
 ### Money movements
-- FR-009: Saver can record a deposit against a chosen goal. Priority: must-have
+- FR-010: Saver can record a deposit against a chosen goal. Priority: must-have
   > Socrates: Counter-arguments considered (one deposit often funds several goals;
   > manual entry keeps the spreadsheet burden; no transaction date blocks bank
   > reconciliation). Resolution: stands as written — every entry is timestamped at the
   > moment it is recorded and the saver cannot supply or change a date, so back-dating
   > cannot retroactively alter a split that already happened.
-- FR-010: Saver can record a withdrawal from a chosen goal, up to that goal's current balance. Priority: must-have
+- FR-011: Saver can record a withdrawal from a chosen goal, up to that goal's current balance. Priority: must-have
   > Socrates: Counter-arguments considered (the per-goal cap blocks withdrawals spanning
   > goals; rejecting is unhelpful; blocking negatives is paternalistic). Resolution:
   > stands as written — the non-negative guardrail wins.
-- FR-011: Saver can record an interest capitalization, distributed across all goals in proportion to each goal's balance at the moment of entry. Priority: must-have
+- FR-012: Saver can record an interest capitalization, distributed across all goals in proportion to each goal's balance at the moment of entry. Priority: must-have
   > Socrates: Counter-argument considered: "rounding is undefined — splitting an amount
   > across goals leaves a fractional cent." Resolution: revised — each share rounds down
   > to the cent and the remainder goes to the goal with the largest balance, so the
   > split sums exactly to the amount entered.
-- FR-012: Saver can record an account maintenance fee, deducted from all goals in proportion to each goal's balance at the moment of entry. Priority: must-have
-  > Socrates: Counter-argument considered: "this is FR-011 with a sign flip and shouldn't
+- FR-013: Saver can record an account maintenance fee, deducted from all goals in proportion to each goal's balance at the moment of entry. Priority: must-have
+  > Socrates: Counter-argument considered: "this is FR-012 with a sign flip and shouldn't
   > be a separate FR." Resolution: kept separate — two distinct user-facing actions over
   > one shared business rule. A fee larger than the total across all goals is rejected.
 
@@ -208,6 +230,8 @@ dozen).
   internet connection.
 - A saver's goals, balances and transactions are never visible to any other account,
   including the admin.
+- The product refuses to start unless an admin credential has been supplied by the
+  operator; it never falls back to a default or built-in admin password.
 - No recorded transaction is lost once the saver has seen it confirmed.
 - The product remains usable on the latest two major versions of the mainstream desktop
   browsers.
@@ -246,24 +270,40 @@ only the cost of recomputing balances from the full transaction log grows.
 
 ## Access Control
 
-Two roles: **saver** (ordinary user) and **admin** (a single permanent account). The
-admin account is seeded when the product is installed and its username is reserved — no
-visitor can register it, and it cannot be deleted.
+Two roles: **saver** (ordinary user) and **admin** (a single permanent account).
 
-Sign-up and sign-in are self-service with a unique username and a password. No email
-address, no verification, no OAuth, no passwordless flow.
+There is no self-service signup. Accounts exist only because the admin created them: the
+admin supplies a unique username and an initial password and hands those credentials to
+the saver out of band. An unauthenticated visitor can reach the sign-in screen and
+nothing else — there is no registration route to reach.
+
+Sign-in is by username and password. No email address, no verification, no OAuth, no
+passwordless flow. A saver can change their own password, which is what stops the
+admin-issued initial password from remaining a permanent back door into the saver's
+ledger.
+
+The admin's own username and password are supplied by the operator at startup rather
+than set inside the product. The configured admin username is reserved — the admin
+cannot create a saver under it — and the admin account cannot be deleted. If no admin
+credential is supplied, the product refuses to start; there is no default or built-in
+admin password.
 
 A saver sees and acts on their own goals, balances and transactions only. There is no
 sharing between savers.
 
-The admin can: list users (usernames only) and delete a user. The admin cannot see any
-user's goals, balances or transactions, and cannot perform any other action on another
-account. There is no password reset — it was dropped during the Socrates round — so a
-forgotten password leaves the account unrecoverable; the only remedy is deletion by the
-admin and a fresh signup.
+The admin can: create a user, list users (usernames only) and delete a user. The admin
+cannot see any user's goals, balances or transactions, and cannot perform any other
+action on another account. There is no password reset — dropped during the Socrates
+round and re-confirmed when creation moved to the admin — so a forgotten password leaves
+the account unrecoverable; the only remedy is deletion by the admin and re-creation.
 
 ## Non-Goals
 
+- **No self-service signup** — accounts exist only because the admin created them; the
+  population is closed and known, so an open registration form adds only an abuse
+  surface.
+- **No password reset or recovery path** — neither self-service nor admin-triggered; a
+  forgotten password is remedied by deleting the account and re-creating it.
 - **No bank integration or automatic transaction import** — manual entry is the
   deliberate design; it keeps the product tiny and avoids the hardest part.
 - **No editing or deleting past deposits and withdrawals** — recorded history is
@@ -291,14 +331,16 @@ Both questions raised during the Socrates round were resolved before hand-off; n
 blocks the PRD.
 
 1. **Is the admin role larger than the product needs?** — Resolved: yes, and accepted.
-   The admin can enumerate usernames and irreversibly destroy any account's history with
-   no export and no undo. This is acceptable because the hosted deployment is a
-   learning project / demo holding mocked data; the intended real-world use has no
-   accounts and no admin at all (see `## Forward: tech-stack`).
+   The admin creates every account (and therefore knows each saver's initial password),
+   can enumerate usernames, and can irreversibly destroy any account's history with no
+   export and no undo. Two things bound it: the saver can change their own password, and
+   the admin has no reset path to re-take it. This is acceptable because the hosted
+   deployment is a learning project / demo holding mocked data; the intended real-world
+   use has no accounts and no admin at all (see `## Forward: tech-stack`).
 2. **What is the account-recovery story?** — Resolved: there is none, and that is
    accepted. With no email and no password reset, a forgotten password leaves the ledger
-   unrecoverable. Same rationale: demo data, and the eventual single-user local mode
-   removes authentication entirely.
+   unrecoverable; the remedy is admin deletion and re-creation. Same rationale: demo
+   data, and the eventual single-user local mode removes authentication entirely.
 
 ## Forward: tech-stack
 
@@ -310,6 +352,11 @@ blocks the PRD.
 - The authentication and multi-user layer should be **modular / removable**: after the
   demo, the same app is intended to run locally for a single user with no accounts,
   no admin, and no sign-in.
+- Admin credentials are to be read from environment variables set before the server
+  starts (username and password both). The product-level commitments — operator-supplied,
+  no default password, refuse to start when absent — are captured in `## Access Control`
+  and `## Non-Functional Requirements`; the environment-variable mechanism itself is a
+  stack/deployment choice and is recorded here only.
 
 ## Quality cross-check
 
@@ -327,4 +374,11 @@ No gaps. Status: `accepted`.
 Post-hand-off audit (same day): body section order corrected to match the schema's
 greenfield section list; `target_scale.qps` and `target_scale.data_volume` filled;
 currency identity, transaction dating and admin-account origin pinned. Status unchanged.
+
+Revision 2026-09-22 (pre-`/10x-prd`): account creation moved from self-service signup to
+admin-only; saver password change added as FR-003; admin credentials moved to
+operator-supplied at startup with a refuse-to-start rule. FRs renumbered (12 → 13).
+Affected sections: Success Criteria, Functional Requirements, Non-Functional
+Requirements, Access Control, Non-Goals, Open Questions, Forward: tech-stack. All six
+greenfield elements remain present. Status unchanged: `accepted`.
 
