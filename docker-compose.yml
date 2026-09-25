@@ -1,0 +1,34 @@
+# Local database. Must stay byte-identical in engine/version to Mikr.us FROG's shared DB
+# (verified 2026-09-25: 10.5.29-MariaDB). Do not "upgrade" this to mysql:8 or mariadb:11 —
+# see context/foundation/infrastructure.md, "Live verification on the host".
+services:
+  mariadb:
+    image: mariadb:10.5
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: localdevroot
+      MARIADB_DATABASE: db_f3541
+      MARIADB_USER: f3541
+      MARIADB_PASSWORD: localdevpass
+    # Mirrors FROG's server config so local behaviour matches production.
+    command: >-
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_general_ci
+      --default-storage-engine=InnoDB
+      --sql-mode=STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION
+      --transaction-isolation=REPEATABLE-READ
+      --max-allowed-packet=16777216
+    ports:
+      - "3306:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      # Narrows the app user's grants to FROG's exact set and allows test_* databases.
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mariadb_data:

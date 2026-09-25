@@ -46,22 +46,65 @@ Two fixed roles, not a permissions system to generalize:
 Don't add a signup flow, password-reset flow, or email sending — these are explicit
 non-goals in the PRD, not omissions.
 
+## Never run against SQLite
+
+**Production is MariaDB 10.5.29** (Mikr.us FROG's shared DB, verified over SSH 2026-09-25).
+Every local run, every test, and CI all use the **same engine and the same minor version** via
+[docker-compose.yml](docker-compose.yml). There is no SQLite fallback and none should be added.
+
+This is not a style preference. The engines genuinely disagree on things this app depends on:
+`@@transaction_isolation` doesn't exist on MariaDB 10.5 (it's `@@tx_isolation`), and constraint
+enforcement, locking, and migration SQL all differ. A proportional interest/fee split bug can
+pass on SQLite and corrupt balances on FROG.
+
+Two pins follow from this and must not be "upgraded" casually:
+
+- `mariadb:10.5` in [docker-compose.yml](docker-compose.yml) and
+  [.github/workflows/tests.yml](.github/workflows/tests.yml) — not `mysql:8`, not `mariadb:11`.
+- `django>=5.2,<6.0` in [pyproject.toml](pyproject.toml) — Django 6.x requires MariaDB >= 10.11
+  and raises `NotSupportedError` at connect time against 10.5. Lifting that cap is a platform
+  decision requiring a different database, not a dependency bump.
+
 ## Setup & commands
 
 Package manager is **uv** (`pyproject.toml` + `uv.lock` — don't use bare `pip`/`venv`).
 
+`mysqlclient` compiles from source and needs MariaDB client headers, so install those once
+before the first `uv sync`. Use the **MariaDB** connector, not `default-libmysqlclient-dev` —
+that one pulls Oracle's `libmysqlclient`, while production links `libmariadb`:
+
 ```
+sudo apt install libmariadb-dev    # Ubuntu/Debian
+brew install mariadb-connector-c  # macOS
+```
+
+Then:
+
+```
+docker compose up -d                 # start MariaDB 10.5 (do this first — everything needs it)
 uv sync                              # install deps into .venv/
-uv run python manage.py migrate      # apply migrations (sqlite, db.sqlite3)
+uv run python manage.py migrate
 uv run python manage.py createsuperuser
 uv run python manage.py runserver
 uv run python manage.py test         # once tests exist
+docker compose down                  # stop; add -v to also wipe the data volume
 ```
 
-No CI workflow exists yet. `tech-stack.md` records an intended convention of
-**type hints everywhere + mypy in CI**, but neither `mypy` nor `ruff` is configured yet
-in `pyproject.toml` — set that up as part of (not after) the first feature app, don't
-assume it's already enforced.
+The DB connection is read from the environment. For local work, export the values matching
+[docker-compose.yml](docker-compose.yml):
+
+```
+export DJANGO_DB_NAME=db_f3541 DJANGO_DB_USER=f3541 DJANGO_DB_PASSWORD=localdevpass \
+       DJANGO_DB_HOST=127.0.0.1 DJANGO_DB_PORT=3306
+export DJANGO_DEBUG=1
+```
+
+No CI workflow existed until [.github/workflows/tests.yml](.github/workflows/tests.yml); it runs
+migrations, tests and `check --deploy` against a `mariadb:10.5` service container, and fails
+fast if the connection is not MariaDB. `tech-stack.md` records an intended convention of
+**type hints everywhere + mypy in CI**, but neither `mypy` nor `ruff` is configured yet in
+`pyproject.toml` — set that up as part of (not after) the first feature app, and add it to the
+workflow then.
 
 ## Where to look next
 

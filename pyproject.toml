@@ -3,5 +3,10 @@ name = "10x-money-allocation"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "django>=6.1.1",
+    # Capped below 6.0: Django 6.x requires MariaDB >= 10.11, the FROG shared DB is 10.5.29.
+    # See context/changes/deployment/deployment-plan.md.
+    "django>=5.2,<6.0",
+    # Builds from source. Local dev needs libmariadb/libmysqlclient headers (see README/AGENTS.md);
+    # the VPS installs a prebuilt wheel from /opt/wheels.
+    "mysqlclient>=2.3.0",
 ]
