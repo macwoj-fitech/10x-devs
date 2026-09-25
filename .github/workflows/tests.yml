@@ -1,0 +1,77 @@
+name: Tests
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      # Pinned to match Mikr.us FROG's shared DB exactly (10.5.29-MariaDB, verified 2026-09-25).
+      # Bumping this tag re-introduces the local/prod engine mismatch it exists to prevent.
+      mariadb:
+        image: mariadb:10.5
+        env:
+          MARIADB_ROOT_PASSWORD: ciroot
+          MARIADB_DATABASE: db_f3541
+          MARIADB_USER: f3541
+          MARIADB_PASSWORD: citestpass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ci-only-not-a-real-secret
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DJANGO_DB_NAME: db_f3541
+      DJANGO_DB_USER: f3541
+      DJANGO_DB_PASSWORD: citestpass
+      DJANGO_DB_HOST: 127.0.0.1
+      DJANGO_DB_PORT: "3306"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Service containers start before checkout, so init.sql cannot be mounted as a volume the
+      # way docker-compose.yml does it. Piping the same file keeps one source of truth.
+      - name: Apply production-matching grants
+        run: docker exec -i ${{ job.services.mariadb.id }} mysql -uroot -pciroot < init.sql
+
+      # mysqlclient has no Linux wheels on PyPI, so it compiles here. libmariadb-dev (not
+      # default-libmysqlclient-dev) keeps the client library the same family as FROG's.
+      - name: Install MariaDB client headers
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libmariadb-dev pkg-config
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Assert we are testing against MariaDB, not SQLite
+        run: |
+          uv run python -c "
+          import os, django
+          os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'money_allocation.settings')
+          django.setup()
+          from django.db import connection
+          connection.ensure_connection()
+          assert connection.vendor == 'mysql', f'Expected MariaDB, got {connection.vendor}'
+          assert connection.mysql_is_mariadb, 'Expected MariaDB, got MySQL'
+          print('Connected to', connection.mysql_server_info)
+          "
+
+      - name: Run migrations
+        run: uv run python manage.py migrate --noinput
+
+      - name: Run tests
+        run: uv run python manage.py test --verbosity 2
+
+      - name: Deployment checks
+        run: uv run python manage.py check --deploy
