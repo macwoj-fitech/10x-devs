@@ -14,7 +14,7 @@ tech_stack:
 
 **Deploy on Mikr.us FROG** — the free tier of Mikr.us (a Polish budget VPS provider), confirming the `deployment_target: self-host` hint already recorded in `tech-stack.md`.
 
-This is a solo, after-hours, three-week course project with mocked demo data and no real production stakes (per `prd.md` Open Questions: "the intended real-world use has no accounts and no admin at all"). The course certification requires a CI pipeline that builds and runs tests — **deployment itself is optional** and only a bonus factor. FROG is free (one-time 5 PLN identity-verification payment), fits the low-traffic dozen-to-several-dozen-user scale, and its shared `wykr.es` subdomain proxy auto-handles HTTPS — eliminating the TLS-management burden that would otherwise be the single biggest self-host risk. The trade-off, accepted knowingly: 256MB RAM with no swap, no CLI/provisioning API, and community-only support — all scored weak on the agent-friendly criteria, but acceptable given the low stakes and zero cost.
+This is a solo, after-hours, three-week course project with mocked demo data and no real production stakes (per `prd.md` Open Questions: "the intended real-world use has no accounts and no admin at all"). The course certification requires a CI pipeline that builds and runs tests — **deployment itself is optional** and only a bonus factor. FROG is free (one-time 5 PLN identity-verification payment), fits the low-traffic dozen-to-several-dozen-user scale, and its shared `wykr.es` subdomain proxy auto-handles HTTPS — eliminating the TLS-management burden that would otherwise be the single biggest self-host risk. The trade-off, accepted knowingly: 256MB RAM with no swap and community-only support score weak, and there's no managed process supervision or MCP/structured tool integration. Direct root SSH access substitutes reasonably well for a purpose-built CLI, though — it covers deploy, log-tail, restart, and rollback headlessly and scriptably, just without a stable typed contract or least-privilege scoping.
 
 **Important refinement**: FROG includes a free shared MySQL database (200MB, credentials in `/root/mysql.txt`, PHPMyAdmin at `frogNN.mikr.us/pma/`) that **does not consume the server's 256MB RAM budget** and **survives a full server reinstall** — the exact disaster-recovery scenario FROG's community support covers for SQLite-on-local-disk would not. Given the app's append-only, integer-money ledger is the one thing that must not be lost, using this shared MySQL database instead of `db.sqlite3` is a stronger default than the current `tech-stack.md` assumption of SQLite, at effectively zero extra cost or RAM pressure. This is flagged as a recommended stack-level follow-up, not applied here directly (out of scope for this skill).
 
@@ -22,11 +22,11 @@ This is a solo, after-hours, three-week course project with mocked demo data and
 
 | Platform | CLI-first | Managed/Serverless | Agent-readable docs | Stable deploy API | MCP / Integration | Total |
 |---|---|---|---|---|---|---|
-| Mikr.us FROG | Fail | Fail | Partial | Partial | Fail | Weak |
+| Mikr.us FROG | Partial | Fail | Pass | Partial | Fail | Weak-to-Moderate |
 | Railway | Pass | Pass | Pass | Pass | Pass (GA) | Strong |
 | Render | Pass | Pass | Pass | Pass | Pass (GA) | Strong |
 
-**Mikr.us FROG** — No CLI or provisioning API; all infra-level ops (reinstall, password reset) go through the `ssp.mikr.us` web panel. Day-to-day deploy/restart/log-tail happens over plain SSH via a hand-built GitHub Actions pipeline (`appleboy/ssh-action` + Alpine's OpenRC `rc-service`, since Alpine has no systemd/journald), which is scriptable but entirely self-built rather than platform-provided. Docs (`wiki.mikr.us`) are markdown but mostly Polish. No MCP server or agent integration of any kind.
+**Mikr.us FROG** — No purpose-built CLI or provisioning API, but direct root SSH access is the substitute, and it covers most of what the CLI-first criterion actually asks for: deploy, restart, log-tail, and rollback are all achievable headlessly and scriptably over SSH (exactly what the GitHub Actions pipeline in this doc does with `appleboy/ssh-action` + Alpine's OpenRC `rc-service`) — no browser required for any of those. What SSH doesn't provide is a stable, typed command contract: output is raw text with no documented schema, and access is root-equivalent rather than a platform-issued, scoped token. That gap — not the absence of headless access — is why CLI-first scores Partial rather than Pass, and why MCP/Integration is still a Fail: there's no structured, schema'd tool-calling surface at all, just a shell. Infra-level operations (reinstall, password reset) still require the `ssp.mikr.us` web panel. Docs (`wiki.mikr.us`) are markdown — an agent-parseable format — and mostly Polish; for a Polish-fluent operator (and an agent that reads Polish natively), that's a non-issue, not a drawback, so this scores Pass.
 
 **Railway** — Full `railway` CLI (deploy, logs, redeploy-as-rollback, variable management), Nixpacks auto-detects Django, docs published as `llms.txt`, and a GA MCP server exposing 30+ structured tools. EU region (Amsterdam) available. Scores strong on every criterion — the clear pick if agent-driven ops mattered more than cost.
 
@@ -36,7 +36,7 @@ This is a solo, after-hours, three-week course project with mocked demo data and
 
 #### 1. Mikr.us FROG (Recommended)
 
-Free, matches the already-decided self-host constraint, low enough stakes (demo data, optional deployment for certification) that its weak agent-friendly score is an acceptable trade for zero cost. Auto-HTTPS via the shared subdomain proxy removes the one risk that would otherwise dominate (self-managed TLS).
+Free, matches the already-decided self-host constraint, low enough stakes (demo data, optional deployment for certification) that its remaining gaps (no managed process supervision, no MCP/structured tool integration) are an acceptable trade for zero cost — partly offset by scriptable root SSH access, which covers routine operations (deploy, logs, restart, rollback) headlessly. Auto-HTTPS via the shared subdomain proxy removes the one risk that would otherwise dominate (self-managed TLS).
 
 #### 2. Railway
 
@@ -52,7 +52,7 @@ Comparable strength to Railway, official Django deploy guide is the most explici
 
 1. **256MB RAM with no swap possible** (LXC unprivileged forbids adding swap) — any dependency that needs compiling from source during `pip install`, or a gunicorn config with more than one worker, risks an OOM kill with no fallback memory to absorb the spike.
 2. **No automated backups** — Mikr.us's backup story for FROG is limited to "full system image restore after total server destruction," not point-in-time data recovery; a bad migration or an accidental `rm` against `db.sqlite3` has no self-serve recovery path.
-3. **No provisioning API/CLI** — the entire GitHub Actions CD pipeline (SSH + git checkout + OpenRC `rc-service restart`) is hand-built with no platform-provided rollback command; every deploy failure mode must be hand-coded for detection.
+3. **No standing, scoped, or structured operational interface** — direct root SSH access covers routine operations (deploy, restart, log-tail, rollback) headlessly and scriptably, but it's root-equivalent (no least-privilege scoping), exists only via a manually-provisioned key rather than a platform-issued, revocable token, and returns raw unstructured text rather than a documented command contract — every deploy failure mode must be hand-coded for detection rather than relying on a stable API's exit codes or schema.
 4. **Only one FROG server per identity** — no separate staging environment; every deploy goes straight to the only server, so a broken deploy is caught by users (or a CI smoke test), not by a platform health check.
 5. **3-month inactivity auto-deletion** — if nobody logs in or hits the app for 3 months (plausible after a course submission is graded), the server and its data are deleted with no warning beyond the community docs.
 
