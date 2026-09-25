@@ -92,6 +92,42 @@ Result: `pyproject.toml` (`dependencies = ["django>=6.1.1"]`) and `uv.lock` now 
 
 0 findings across CRITICAL, HIGH, MODERATE, and LOW. Clean tree (31 packages scanned, including Django 6.1.1 and its transitive dependencies plus pip-audit's own toolchain).
 
+## Post-bootstrap amendment — Django downgraded to 5.2 LTS (2026-09-25)
+
+Everything above is the bootstrap record as it ran on 2026-09-23 and is left unedited. This
+section records a dependency change made afterwards, for a reason the bootstrap could not have
+known.
+
+**What changed**: `dependencies` went from `django>=6.1.1` to `django>=5.2,<6.0`, and
+`mysqlclient>=2.3.0` was added. `uv lock` resolved Django to 5.2.17.
+
+**Why**: deployment targets FROG's free shared database, which was verified over SSH to be
+**MariaDB 10.5.29** — not MySQL, as its label suggests. Django 6.x sets
+`minimum_database_version = (10, 11)` for MariaDB and raises `NotSupportedError` at connect
+time with no override; Django 5.2 LTS sets `(10, 5)`. So the bootstrapped version simply could
+not have connected to the intended production database. Full evidence in
+[context/foundation/infrastructure.md](context/foundation/infrastructure.md) under "Live
+verification on the host", and the deploy consequences in
+[context/changes/deployment/deployment-plan.md](context/changes/deployment/deployment-plan.md).
+
+**Why 5.2 specifically**: it is the LTS, supported through April 2028 — comfortably past this
+project's horizon. The scaffold has no apps, models, or views yet, so the downgrade cost
+nothing: `uv run python manage.py check` reports "no issues (0 silenced)" on 5.2.17.
+
+**Why `mysqlclient` is a base dependency**: the project runs **one database engine everywhere**
+— MariaDB 10.5 locally via `docker-compose.yml`, in CI via a service container, and on FROG.
+The bootstrap's SQLite default is gone. Most testing happens locally during development, so a
+local engine that differs from production turns every engine difference into a production bug,
+in money arithmetic that must not be wrong. The driver compiles from source, so a first clone
+needs `apt install libmariadb-dev` once (the MariaDB connector specifically, matching what
+production links) — accepted as a setup step rather than dodged with an optional extra, which
+would just invite the drift back in.
+
+**Consequence for the audit above**: the `pip-audit` run is against the Django 6.1.1 tree and
+is now stale. Re-run `uv run --with pip-audit pip-audit` before the first deploy — Django 5.2
+is a supported LTS receiving security fixes, so a clean result is expected, but it has not
+been re-verified.
+
 ## Hints recorded but not acted on
 
 | Hint                     | Value              |
