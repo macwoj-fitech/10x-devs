@@ -2,7 +2,7 @@
 change_id: deployment
 title: First Deploy — Walking Skeleton to Mikr.us FROG
 created_at: 2026-09-25
-status: planned
+status: deployed (2026-09-28)
 phase: 1 (manual)
 platform: Mikr.us FROG
 database: MariaDB 10.5.29 (FROG shared)
@@ -302,12 +302,64 @@ without printing it). `DJANGO_SECRET_KEY` is a freshly generated `secrets.token_
 (86 chars, URL-safe alphabet only, so it is also quote-safe) — **not** the `django-insecure-`
 key from git. Verified that `app` can source the file and read every value.
 
+### Phase C local dry-run (2026-09-28)
+
+Steps 12–13 rehearsed on the laptop against `docker compose`'s `mariadb:10.5` before touching
+FROG, using the same commands and the same `0.0.0.0:20541` bind. Only the connection
+coordinates differ; `DJANGO_DEBUG=0` was exported over `.env`'s dev default so the run matched
+production.
+
+| Check | Result |
+| --- | --- |
+| `uv sync --frozen` | 6 packages, no lock drift — `--frozen` would have failed on a stale `uv.lock` |
+| `manage.py migrate` | no-op (already applied in Phase A) — confirms idempotence |
+| `collectstatic --noinput` | 127 unmodified, 354 post-processed |
+| `createsuperuser` | interactive, row confirmed in MariaDB |
+| `uv run --with pip-audit pip-audit` | **No known vulnerabilities found** — refreshes the stale Django 6.1.1 result in the risk table |
+| gunicorn `--bind 0.0.0.0:20541 --workers 1 --threads 4` | boots clean, gthread worker |
+| `curl /healthz` | `200 {"status": "ok"}` with `X-Frame-Options: DENY`, `nosniff`, `no-store` |
+| `/admin/login/` + hashed CSS | `200`; `/static/admin/css/base.96c479cedf7a.css` → `200 text/css` |
+
+**Step 20 cannot be rehearsed locally, and now we know exactly why.** With `DEBUG=0` the login
+page sets `csrftoken=...; SameSite=Lax; Secure`. A browser will not return a `Secure` cookie
+over plain HTTP, so an admin login POST against `http://127.0.0.1:20541` fails at CSRF *by
+design*. On FROG the same plaintext gunicorn works because the browser's leg is HTTPS to the
+shared proxy. So a local CSRF failure here proves nothing, and a local success would have meant
+the secure-cookie settings were not applied.
+
+Steps 14–15 have no local counterpart at all — OpenRC and Alpine's `supervise-daemon` do not
+exist on the dev machine.
+
 ### Phase C — bring it up *(depends on Phase B)*
 
-12. As `app`, with the env file sourced: `UV_FIND_LINKS=/opt/wheels uv sync --frozen
-    --python-preference only-system`, then `manage.py migrate`, `collectstatic --noinput`,
-    `createsuperuser`. `--python-preference only-system` is what keeps the `cp312` wheel valid;
-    `UV_FIND_LINKS` is what stops uv trying to compile `mysqlclient` on a box with no compiler.
+12. As `app`, in `/opt/money-allocation/src`, with the env file sourced. **`UV_FIND_LINKS` does
+    not work here — see the correction below.** The working sequence is:
+
+    ```sh
+    uv sync --frozen --python-preference only-system --no-install-package mysqlclient
+    uv pip install --no-deps /opt/wheels/mysqlclient-2.3.0-cp312-cp312-linux_x86_64.whl
+    .venv/bin/python manage.py migrate
+    .venv/bin/python manage.py collectstatic --noinput
+    .venv/bin/python manage.py createsuperuser
+    ```
+
+    **Why `UV_FIND_LINKS=/opt/wheels uv sync --frozen` fails** (found 2026-09-28, the original
+    text of this step was wrong): `uv.lock` records, for `mysqlclient` 2.3.0, an sdist plus
+    **Windows-only** wheels — PyPI publishes no Linux wheel. A `--frozen` sync installs exactly
+    what the lock names and verifies its hashes, so on Linux there is precisely one admissible
+    artifact: the sdist. `--find-links` cannot substitute a local wheel that the lock does not
+    mention, so uv dutifully tried to compile on a box with no compiler and died with
+    `Exception: Can not find valid pkg-config name`. The flag was never going to help; the
+    conflict is with the lock, not with discovery. Hence: exclude that one package from the
+    locked sync, then install the wheel into the same venv afterwards. **Order matters** — a
+    later `uv sync` would treat the hand-installed package as extraneous.
+
+    **Never use `uv run` on this box.** It re-syncs before executing, which re-triggers exactly
+    the build above. Invoke `.venv/bin/python` / `.venv/bin/gunicorn` directly — which is what
+    the OpenRC service does anyway.
+
+    `--python-preference only-system` is still required: the wheel is tagged `cp312` and built
+    against the system interpreter, so a uv-managed 3.13 would reject it.
 13. Run gunicorn in the **foreground first** to shake out binding/config errors with visible
     output: `gunicorn money_allocation.wsgi:application --bind 0.0.0.0:<ASSIGNED_PORT>
     --workers 1 --threads 4`. One worker is a hard constraint of 256MB with no swap; threads
@@ -331,6 +383,48 @@ key from git. Verified that `app` can source the file and read every value.
     a client can forge `X-Forwarded-Proto: https` and make Django treat a plaintext request as
     secure. If unverified, leave it unset; CSRF still works via `CSRF_TRUSTED_ORIGINS` Origin
     matching.
+
+    **The app has two front doors, which raises the stakes here.** Per the MOTD,
+    `frog03.mikr.us:20541` is publicly reachable plain TCP, and the `wykr.es` proxy forwards to
+    that same port — so Django is exposed over plaintext *and* HTTPS simultaneously. Verify this
+    with a direct `curl -i http://frog03.mikr.us:20541/healthz` from the laptop at step 18. If it
+    answers, then setting `SECURE_PROXY_SSL_HEADER` while that port stays open is a real
+    vulnerability, not a theoretical one: anyone can hit the raw port with a forged
+    `X-Forwarded-Proto: https` and have Django treat the connection as secure. Leaving it unset
+    is the safe default, and `Secure` cookies are what currently stop a session leaking through
+    the plaintext door.
+
+    Note *why* login works today with the header unset: `is_secure()` is false, so Django builds
+    `good_origin = http://frog03-20541.wykr.es`, which does **not** match the browser's
+    `Origin: https://frog03-20541.wykr.es`. It passes only because `CSRF_TRUSTED_ORIGINS` lists
+    the https form. That entry is load-bearing — removing it breaks admin login, and no local
+    check would reveal it.
+
+### Step 19 — DECIDED 2026-09-28: `SECURE_PROXY_SSL_HEADER` stays **unset**
+
+Measured from the laptop against the live server, not inferred:
+
+| Probe | Result |
+| --- | --- |
+| `https://frog03-20541.wykr.es/healthz` | `HTTP/2 200`, `server: cloudflare`, `cf-ray: ...-WAW` — the proxy is **Cloudflare**, not a bare mikr.us nginx |
+| `http://frog03.mikr.us:20541/healthz` | `400 Bad Request` from **gunicorn directly** — the plaintext port is publicly reachable and bypasses Cloudflare entirely |
+| same, with `Host: frog03-20541.wykr.es` | **`200 OK`** — `ALLOWED_HOSTS` was the only thing rejecting it, and it is one header away from being defeated |
+| same, plus forged `X-Forwarded-Proto: https` | `200` — a client can inject the header at will |
+
+So the theoretical concern is concrete here: `ALLOWED_HOSTS` is a routing guard, **not** a
+security boundary, and the raw port accepts arbitrary forged proxy headers. Setting
+`SECURE_PROXY_SSL_HEADER` would let any attacker make Django believe a plaintext request is
+secure. **Decision: leave it unset.** Consequently `SECURE_SSL_REDIRECT` also stays off
+(`security.W008` remains consciously accepted), since with `is_secure()` permanently false it
+would loop.
+
+Residual risk, accepted for MVP: someone who deliberately spoofs the Host header can use the app
+over cleartext and would submit credentials unencrypted. They cannot steal an *existing* session
+— `SESSION_COOKIE_SECURE`/`CSRF_COOKIE_SECURE` mean a browser never sends those cookies over
+plain HTTP — and the natural URL (`http://frog03.mikr.us:20541`) returns 400 rather than a
+working login form. Proper fixes (restricting the port to Cloudflare's ranges, or origin
+authentication via a Cloudflare Tunnel) are Phase 2 items; note Cloudflare's IP ranges change,
+so a static firewall rule is its own maintenance burden.
 20. **Admin login over HTTPS** at `/admin/` — the real integration test. CSS loading proves
     WhiteNoise + collectstatic; the login POST succeeding proves CSRF and secure cookies behind
     a TLS-terminating proxy. This is the single most likely failure of the whole deploy.
@@ -345,6 +439,84 @@ key from git. Verified that `app` can source the file and read every value.
     values, the DB engine verified in step 7, the `SECURE_PROXY_SSL_HEADER` decision from step
     19, the resource baseline from step 23, and anything that deviated from this plan. Phase 2's
     GitHub Actions `deploy.yml` will copy its commands verbatim from that record.
+
+### Phase C/D deploy record (2026-09-28) — **LIVE**
+
+Deployed from commit `17a221e`. `https://frog03-20541.wykr.es/healthz` answers `200
+{"status":"ok"}` over HTTP/2, and the admin logs in over HTTPS.
+
+| Step | Outcome |
+| --- | --- |
+| 12 | `uv sync` **failed as planned-for-but-mis-mitigated** — see the corrected step 12. Two-command sequence succeeded; `MySQLdb.version_info == (2, 3, 0, 'final', 0)` on musl |
+| 12 | `migrate` applied all 18 migrations to FROG's shared MariaDB; `collectstatic` 127 files / 381 post-processed (identical to local) |
+| 12 | superuser `macwoj` created, confirmed `is_staff`/`is_superuser`/`is_active` |
+| 13 | foreground gunicorn bound `0.0.0.0:20541`, gthread worker, no errors |
+| 14 | OpenRC service live; `rc-update add ... default` |
+| 15 | logrotate config validated with `logrotate -d` |
+| 16–17 | `rc-service start/status` ok; `curl http://127.0.0.1:20541/healthz` → `200` |
+| 18 | `https://frog03-20541.wykr.es/healthz` → `HTTP/2 200`, `server: cloudflare` |
+| 19 | **`SECURE_PROXY_SSL_HEADER` stays unset** — decided on evidence, see above |
+| 20 | admin login over HTTPS **succeeded**, page styled, no server-side errors |
+| 21 | superuser row present in the shared DB (verified via Django ORM against `192.168.1.1`) |
+| 22 | `reboot` → back in ~30 s (LXC), `up 0 min`, gunicorn at PIDs 289/331 started by OpenRC as `app` |
+| 23 | **Baseline: 165 MB RAM available** (90 MB used of 256, no swap); **386 MB disk of 2.9 GB** |
+| 24 | `check --deploy` → exactly the two accepted warnings, W004 and W008 |
+
+Supervision was tested rather than assumed: `kill -9` on the gunicorn master produced a new
+master within the 5 s respawn delay and `/healthz` returned `200` again. That is the behaviour
+the 256 MB/no-swap constraint depends on.
+
+Three deviations from the plan as written:
+
+1. **`UV_FIND_LINKS` does not work** — root cause and fix in step 12 above. The lock, not
+   discovery, is what forces the sdist.
+2. **`supervise-daemon` has no `--env-file`.** Alpine's OpenRC build accepts only `-e/--env` for
+   one variable at a time, so the init script sources `/etc/money-allocation.env` at top level
+   with `set -a`. Root can read the `0640 root:app` file, and the values must reach gunicorn's
+   environment regardless — that is how Django reads them — so nothing is weakened.
+3. **`--access-logfile -` / `--error-logfile -` added** to `command_args`. Without them gunicorn
+   writes no access log at all, which is why the step-20 admin login produced no request lines.
+   Routing both to stdout/stderr lets OpenRC's `output_log`/`error_log` capture them.
+
+The `/` route 404s (only `admin/` and `healthz` are mounted), so the admin's "VIEW SITE" link
+leads nowhere — expected. Worth noting the 404 is the plain page, not Django's pattern-listing
+debug 404, which is independent confirmation that `DEBUG=0` is in effect.
+
+### Follow-ups — CSRF / secure-cookie coverage *(blocked on step 19)*
+
+The Phase C dry-run established that admin login cannot be exercised locally: with `DEBUG=0` the
+csrftoken cookie is `Secure`, and browsers do not return `Secure` cookies over plain HTTP. That
+limitation is narrower than it first appears — almost all of it is closable in CI, because
+Django's test client ignores the `Secure` attribute entirely and `request.is_secure()` can be
+forced. Only the proxy's own behaviour is genuinely production-only.
+
+These are deliberately **deferred until step 19 is decided**, because `SECURE_PROXY_SSL_HEADER`
+determines whether `is_secure()` is true in production — which is exactly what they assert.
+Writing them first means guessing the answer and rewriting them. Land them with the first
+feature app, alongside the mypy/ruff setup `tech-stack.md` already owes.
+
+1. **A base `TestCase` that reproduces the production request path in-process** — `client =
+   Client(enforce_csrf_checks=True)` and requests issued `secure=True`. This is the highest-value
+   item and it is not really about HTTPS: Django's test client defaults to
+   `enforce_csrf_checks=False`, so `CsrfViewMiddleware` never rejects. A suite full of green POST
+   tests is otherwise perfectly compatible with CSRF being broken in production. `secure=True`
+   additionally exercises the branch that only runs for secure requests (Referer checking).
+   Include a negative test — the same POST *without* a token must return 403 — since that is what
+   proves the enforcement is actually on.
+2. **Assert cookie flags on a real login response** — `sessionid` and `csrftoken` carry `Secure`,
+   `HttpOnly` where applicable, and `SameSite`. Converts "we set it in settings" into "it is true
+   of the response".
+3. **A post-deploy smoke script** performing a real login against
+   `https://frog03-20541.wykr.es` and asserting `302` plus a session cookie. Step 20 is the most
+   likely failure of any deploy, so it belongs in a repeatable command rather than a manual
+   click — and it is the natural seed for Phase 2's `deploy.yml`.
+
+Considered and **not** adopted: a local TLS-terminating proxy (e.g. Caddy behind a
+docker-compose profile) forwarding plain HTTP with `X-Forwarded-Proto`, mirroring wykr.es. It is
+the only option that makes local *structurally* identical rather than simulated, which is
+consistent with the one-engine-everywhere discipline — but items 1–3 cover the realistic failure
+modes, and it adds a moving part that itself has to be kept in sync with a proxy we do not
+control. Revisit if a CSRF/TLS defect ever reaches production despite 1–3.
 
 ## Verification
 
@@ -407,12 +579,12 @@ key from git. Verified that `app` can source the file and read every value.
 | --- | --- | --- |
 | ~~Django 6.1 rejects MariaDB 10.5~~ | Driver verification, 2026-09-25 | **Resolved** — pinned `django>=5.2,<6.0`. Residual: lifting the cap needs MariaDB >= 10.11 first |
 | Wheel goes stale after a Python or `mariadb-connector-c` upgrade | `uv sync` fails on a future deploy | Rebuild recipe in step 8a; also means never let the venv use a uv-managed Python |
-| Someone runs `uv sync` on the VPS without `UV_FIND_LINKS=/opt/wheels` | uv tries to compile `mysqlclient` on a compiler-less box and fails | The exact command is pinned in step 12; Phase 2's `deploy.yml` must copy it verbatim |
+| Someone runs `uv sync` on the VPS without excluding `mysqlclient` | uv tries to compile it on a compiler-less box and fails | **Root cause corrected 2026-09-28** — `UV_FIND_LINKS` was never a valid mitigation, because the lock names only an sdist + Windows wheels for Linux. Use the two-command sequence in step 12, in that order, and never `uv run` |
 | ~~MariaDB under a "MySQL" label~~ | Confirmed — it *is* MariaDB 10.5.29 | `mariadb:10.5` pinned in `docker-compose.yml` and CI |
 | ~~MyISAM default engine~~ | Confirmed InnoDB, probe table verified | — |
 | A `mariadb:10.5` tag bump (or drift to `mysql:8`) silently re-opens the engine gap | Code review | Both files carry an inline warning; treat the tag as a production constant |
 | CI asserts MariaDB before running tests, so it is **red until settings.py reads env** (Phase A step 3) | First push | Intentional — a green CI on SQLite would be worse than a red one |
-| `pip-audit` result in the bootstrap record is stale (ran against Django 6.1.1) | Dependency change, 2026-09-25 | Re-run `uv run --with pip-audit pip-audit` before the first deploy |
+| `pip-audit` result in the bootstrap record is stale (ran against Django 6.1.1) | Dependency change, 2026-09-25 | **Resolved 2026-09-28** — re-run against the 5.2.17 lock: no known vulnerabilities |
 | A config path resolves the **test** database name onto `db_f3541` | Grants read 2026-09-25 | The account holds `DROP` on `db_f3541.*`, which in MariaDB permits `DROP DATABASE db_f3541` — and the test runner drops without confirmation under `--noinput`. Mitigated structurally by the guarded `TEST_RUNNER` in step 4a, which refuses any non-local DB host |
 | OOM under 256MB / no swap | Steps 13, 23 | 1 worker + `supervise-daemon` + recorded baseline (222 MB free at idle) |
 | FROG deletes servers after 3 months idle | — | **Email reminder is sent first** (confirmed 2026-09-25), so this only bites if that mail is missed. Keep the account address monitored; a monthly scheduled GHA curl is the belt-and-braces option and is a Phase 2 item |
