@@ -7,7 +7,7 @@ phase: 1 (manual)
 platform: Mikr.us FROG
 database: MariaDB 10.5.29 (FROG shared)
 driver: mysqlclient 2.3.0 (prebuilt wheel, verified on VPS 2026-09-25)
-django: ">=5.2,<6.0" (5.2 LTS — 6.x cannot connect to MariaDB 10.5)
+django: ">=5.2,<6.0 (5.2 LTS — 6.x cannot connect to MariaDB 10.5)"
 inputs:
   - context/foundation/infrastructure.md
   - context/foundation/tech-stack.md
@@ -143,15 +143,15 @@ Baseline after cleanup: 271 MB of 2.9 GB disk used, 222 MB of 256 MB RAM availab
 
 ## Steps
 
-### Phase A — make the project production-configurable (local)
+### Phase A — make the project production-configurable (local) — **DONE 2026-09-28**
 
 0. ~~Resolve the Django/MariaDB blocker.~~ **Done** — `pyproject.toml` pins `django>=5.2,<6.0`
    and adds `mysqlclient>=2.3.0` as a base dependency; `uv lock` → Django 5.2.17.
    `docker-compose.yml` and `.github/workflows/tests.yml` now pin `mariadb:10.5` per the
    [ground rule](#ground-rule--one-engine-everywhere-no-sqlite).
-1. Add `gunicorn` and `whitenoise` to `pyproject.toml`, then `uv lock && uv sync`.
-   One-time local prerequisite for the `mysqlclient` build: `sudo apt install libmariadb-dev`
-   (Ubuntu).
+1. ~~Add `gunicorn` and `whitenoise`~~ **Done** — gunicorn 26.2.0, whitenoise 6.12.0 in
+   `uv.lock`. Both are pure-Python wheels, so they add nothing to the compiler-less VPS
+   constraint. `libmariadb-dev` was already present locally.
 2. No driver shim — `mysqlclient` *is* `MySQLdb`, so `money_allocation/__init__.py` stays empty.
    Verified on the live box; see [Driver verification](#driver-verification-on-the-live-vps-2026-09-25).
 3. Rewrite the config block in `money_allocation/settings.py` to read plain `os.environ`
@@ -206,12 +206,43 @@ Baseline after cleanup: 271 MB of 2.9 GB disk used, 222 MB of 256 MB RAM availab
    Then `TEST_RUNNER = "money_allocation.test_runner.SafeDiscoverRunner"` in settings. CI and
    local dev both use `127.0.0.1`, so neither is affected; only a run carrying FROG credentials
    is refused. Turns "remember not to" into "cannot".
-5. Add `staticfiles/` and `.env` to `.gitignore`.
+5. Add `staticfiles/` and `.env` to `.gitignore`. **Done** — both were already listed.
 6. *Depends on 1–5:* smoke test locally against `docker compose up -d` (`mariadb:10.5`, the same
    tag CI uses) — `check --deploy`, `migrate`, `collectstatic --noinput`, `runserver`,
    `curl localhost:8000/healthz`. `migrate` is the meaningful exercise: it drives DDL,
    introspection, and transaction handling through the driver, and it is where a Django/MariaDB
-   version mismatch surfaces.
+   version mismatch surfaces. **Done — see [Phase A smoke test](#phase-a-smoke-test-2026-09-28).**
+
+### Phase A smoke test (2026-09-28)
+
+All against `docker compose`'s `mariadb:10.5`, using only env vars — no code path differs from
+the VPS.
+
+| Check | Result |
+| --- | --- |
+| Missing `DJANGO_SECRET_KEY` with `DJANGO_DEBUG` unset | `ImproperlyConfigured` — no insecure fallback |
+| Missing `DJANGO_DB_NAME` (even with `DEBUG=1`) | `ImproperlyConfigured` — no SQLite fallback |
+| `manage.py check` | no issues |
+| `manage.py migrate` | 18 migrations applied to MariaDB (driver/DDL/transaction smoke test) |
+| `collectstatic --noinput` | 127 files, 381 post-processed (manifest hashing works) |
+| `manage.py test` with `DJANGO_DB_HOST=192.168.1.1` | **refused** by `SafeDiscoverRunner` |
+| `manage.py test` with `DJANGO_DB_HOST=127.0.0.1` | runs; `test_db_f3541` created and dropped |
+| gunicorn `DEBUG=0`, DB up: `/healthz` | `200 {"status": "ok"}` |
+| gunicorn `DEBUG=0`, DB port dead: `/healthz` | `503 {"status": "error"}`; traceback to the server log only, nothing leaked in the body |
+| gunicorn `DEBUG=0`: `/admin/login/` + hashed CSS | `200`, `/static/admin/css/base.96c479cedf7a.css` served `200 text/css` by WhiteNoise |
+
+`manage.py check --deploy` (with `DEBUG=0`) leaves exactly **two** warnings, both consciously
+accepted for now and both env-toggleable without a code change:
+
+- `security.W004` (`SECURE_HSTS_SECONDS`) — `wykr.es` is a **shared** domain; HSTS from one
+  tenant's subdomain is a commitment not to un-break lightly. Enable via
+  `DJANGO_SECURE_HSTS_SECONDS` once the custom-domain question is settled.
+- `security.W008` (`SECURE_SSL_REDIRECT`) — the app is served plain HTTP behind the shared
+  TLS-terminating proxy. Turning this on before `SECURE_PROXY_SSL_HEADER` is verified (step 19)
+  produces a redirect loop. Enable via `DJANGO_SECURE_SSL_REDIRECT` together with step 19.
+
+Note `runserver` cannot be used to test the DB-down path: it runs `check_migrations()` at boot
+and exits. gunicorn boots fine and fails per-request, which is the production behaviour.
 
 ### Phase B — prepare the server *(depends on Phase A committed and pushed)*
 

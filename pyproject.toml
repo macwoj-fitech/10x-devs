@@ -9,4 +9,6 @@ dependencies = [
     # Builds from source. Local dev needs libmariadb/libmysqlclient headers (see README/AGENTS.md);
     # the VPS installs a prebuilt wheel from /opt/wheels.
     "mysqlclient>=2.3.0",
+    "gunicorn>=23.0.0",
+    "whitenoise>=6.9.0",
 ]
