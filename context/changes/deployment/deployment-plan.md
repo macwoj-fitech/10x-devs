@@ -244,7 +244,7 @@ accepted for now and both env-toggleable without a code change:
 Note `runserver` cannot be used to test the DB-down path: it runs `check_migrations()` at boot
 and exits. gunicorn boots fine and fails per-request, which is the production behaviour.
 
-### Phase B — prepare the server *(depends on Phase A committed and pushed)*
+### Phase B — prepare the server — **DONE 2026-09-28** *(ran against commit `a936fcf`)*
 
 7. ~~Identify the DB engine.~~ **Done** — see
    [Driver verification](#driver-verification-on-the-live-vps-2026-09-25). Credentials live in
@@ -271,6 +271,36 @@ and exits. gunicorn boots fine and fails per-request, which is the production be
     git), `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS=frogNN-PORT.wykr.es`,
     `DJANGO_CSRF_TRUSTED_ORIGINS=https://frogNN-PORT.wykr.es`, and the `DJANGO_DB_*` values from
     step 7. Never committed.
+
+### Phase B record (2026-09-28)
+
+| Item | Value |
+| --- | --- |
+| Subdomain | **`frog03-20541.wykr.es`** — confirmed from the mikr.us panel/wiki; closes the open item in [mismatch-inspection.md](mismatch-inspection.md) |
+| App port | **20541** (the subdomain maps to the first assigned port); gunicorn binds `0.0.0.0:20541` |
+| Already installed | `git`, `curl`, `mariadb-connector-c`, `python3` 3.12.14 — only `logrotate` had to be added |
+| Deploy key | ed25519, `SHA256:Lv67VXQsQMMM1kHi4Vy+nvIPo7K055ywMOsOXf2jYwM`, registered read-only on `macwoj-fitech/10xdevs` |
+| GitHub host key | pinned in `known_hosts`, fingerprint verified as `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU` |
+| Disk | 270.9 MB → 328.1 MB of 2.9 GB |
+
+Three deviations from the plan as written, all deliberate:
+
+1. **uv was only at `/home/frog/.local/bin/uv`** — inside another user's home, so every deploy
+   would depend on frog's home staying traversable. Copied to `/usr/local/bin/uv` (root-owned,
+   0755, same 0.12.18) and verified resolvable by `app` via `PATH`. Costs 58 MB.
+2. **The checkout is `/opt/money-allocation/src`, not `/opt/money-allocation`.** The latter is
+   `app`'s home and already held `.ssh`, and `git clone` refuses a non-empty target. Keeping the
+   deploy key *outside* the worktree is the better arrangement anyway — an untracked `.ssh/`
+   sitting inside a git repo is one `git add -A` away from a leaked private key. Every later
+   step that says "in `/opt/money-allocation`" means `/opt/money-allocation/src`.
+3. **`DJANGO_ALLOWED_HOSTS` includes `127.0.0.1`** alongside the subdomain, because step 17
+   curls the app on loopback and would otherwise get a 400 from Django's host validation.
+
+The env file is `root:app` `0640`, 367 bytes, and every value is single-quoted so a password
+with shell metacharacters could not break sourcing (this one is 10 alphanumerics — checked
+without printing it). `DJANGO_SECRET_KEY` is a freshly generated `secrets.token_urlsafe(64)`
+(86 chars, URL-safe alphabet only, so it is also quote-safe) — **not** the `django-insecure-`
+key from git. Verified that `app` can source the file and read every value.
 
 ### Phase C — bring it up *(depends on Phase B)*
 

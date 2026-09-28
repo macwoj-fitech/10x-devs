@@ -272,8 +272,9 @@ and thread counts deliberate rather than generous, and not to set `CONN_MAX_AGE 
 3.3.17 locally vs 3.4.6 on FROG — accepted, recorded here so it is the first hypothesis if an
 environment-specific bug appears.
 
-### `wykr.es` subdomain still unknown
+### `wykr.es` subdomain — resolved 2026-09-28
 
-Not discoverable from the server (searched `/root`, `/home/frog`, MOTD). Needed for
-`DJANGO_ALLOWED_HOSTS` / `DJANGO_CSRF_TRUSTED_ORIGINS` at deploy-plan step 11 — read it from the
-mikr.us panel.
+**`frog03-20541.wykr.es`** (pattern: `<serwer>-<port>.wykr.es`, mapping to the first assigned
+port, 20541). Not discoverable from the server — it came from the mikr.us panel/wiki, so a
+server reinstall does not change it but a server *move* would. TLS is terminated by the shared
+proxy, so the app itself serves plain HTTP.

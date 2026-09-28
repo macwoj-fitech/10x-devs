@@ -81,6 +81,8 @@ brew install mariadb-connector-c  # macOS
 Then:
 
 ```
+cp .env.example .env                 # once; .env is gitignored
+set -a; . ./.env; set +a             # in every new shell — nothing is read from a file by Django
 docker compose up -d                 # start MariaDB 10.5 (do this first — everything needs it)
 uv sync                              # install deps into .venv/
 uv run python manage.py migrate
@@ -90,14 +92,12 @@ uv run python manage.py test         # once tests exist
 docker compose down                  # stop; add -v to also wipe the data volume
 ```
 
-The DB connection is read from the environment. For local work, export the values matching
-[docker-compose.yml](docker-compose.yml):
-
-```
-export DJANGO_DB_NAME=db_f3541 DJANGO_DB_USER=f3541 DJANGO_DB_PASSWORD=localdevpass \
-       DJANGO_DB_HOST=127.0.0.1 DJANGO_DB_PORT=3306
-export DJANGO_DEBUG=1
-```
+**All configuration arrives as environment variables** — `settings.py` reads `os.environ` and
+nothing else, with no SQLite fallback and no insecure `SECRET_KEY` default, so a shell that
+hasn't sourced [.env.example](.env.example) fails loudly instead of running against the wrong
+database. The VPS sources `/etc/money-allocation.env` with the identical `set -a; . file; set +a`
+idiom. Do not add `python-dotenv`/`django-environ`: a second config path is how local and
+production start to disagree.
 
 No CI workflow existed until [.github/workflows/tests.yml](.github/workflows/tests.yml); it runs
 migrations, tests and `check --deploy` against a `mariadb:10.5` service container, and fails
