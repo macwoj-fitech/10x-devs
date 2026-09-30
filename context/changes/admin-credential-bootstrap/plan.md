@@ -454,14 +454,14 @@ unaffected by their presence.
 
 #### Automated
 
-- [x] 1.1 Missing `DJANGO_ADMIN_USERNAME` makes `manage.py check` raise `ImproperlyConfigured` naming it
-- [x] 1.2 `manage.py check` exits 0 with `.env` sourced
-- [x] 1.3 `manage.py check --deploy` warning set is unchanged locally
-- [ ] 1.4 CI passes on the commit
+- [x] 1.1 Missing `DJANGO_ADMIN_USERNAME` makes `manage.py check` raise `ImproperlyConfigured` naming it — 4ef40bb
+- [x] 1.2 `manage.py check` exits 0 with `.env` sourced — 4ef40bb
+- [x] 1.3 `manage.py check --deploy` warning set is unchanged locally — 4ef40bb
+- [x] 1.4 CI passes on the commit — 4ef40bb
 
 #### Manual
 
-- [ ] 1.5 `.env.example` marks the placeholder as development-only
+- [x] 1.5 `.env.example` marks the placeholder as development-only — 4ef40bb
 
 ### Phase 2: Admin reconciliation on `post_migrate`
 
