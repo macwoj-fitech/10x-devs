@@ -481,16 +481,16 @@ unaffected by their presence.
 
 #### Automated
 
-- [x] 3.1 `manage.py test` passes with all Phase 3 assertions
-- [x] 3.2 CI passes
+- [x] 3.1 `manage.py test` passes with all Phase 3 assertions — 0a5dd51
+- [x] 3.2 CI passes — 0a5dd51
 
 #### Manual
 
-- [x] 3.3 `/admin/auth/user/<admin-id>/delete/` returns 403 rather than the confirmation page
-- [x] 3.4 Admin's change page shows no Delete control in the submit row
-- [x] 3.5 Bulk delete of the admin offers no confirm button; the account survives and still signs in
-- [x] 3.6 A throwaway saver created in the admin is removed by the same bulk action
-- [x] 3.7 The admin add form rejects the reserved username, and a differently-cased variant, as a field error
+- [x] 3.3 `/admin/auth/user/<admin-id>/delete/` returns 403 rather than the confirmation page — 0a5dd51
+- [x] 3.4 Admin's change page shows no Delete control in the submit row — 0a5dd51
+- [x] 3.5 Bulk delete of the admin offers no confirm button; the account survives and still signs in — 0a5dd51
+- [x] 3.6 A throwaway saver created in the admin is removed by the same bulk action — 0a5dd51
+- [x] 3.7 The admin add form rejects the reserved username, and a differently-cased variant, as a field error — 0a5dd51
 
 ### Phase 4: Live adoption
 
