@@ -27,6 +27,8 @@ jobs:
     env:
       DJANGO_DEBUG: "0"
       DJANGO_SECRET_KEY: ci-only-not-a-real-secret
+      DJANGO_ADMIN_USERNAME: ci-only-admin
+      DJANGO_ADMIN_PASSWORD: ci-only-not-a-real-secret
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
       DJANGO_DB_NAME: db_f3541
       DJANGO_DB_USER: f3541

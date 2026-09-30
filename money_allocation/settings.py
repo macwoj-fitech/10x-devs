@@ -135,6 +135,12 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# Admin account bootstrap
+# No default: the app must refuse to start rather than run with a guessable admin login.
+
+ADMIN_USERNAME = _env('DJANGO_ADMIN_USERNAME')
+ADMIN_PASSWORD = _env('DJANGO_ADMIN_PASSWORD')
+
 
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
