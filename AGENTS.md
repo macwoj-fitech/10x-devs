@@ -99,6 +99,14 @@ database. The VPS sources `/etc/money-allocation.env` with the identical `set -a
 idiom. Do not add `python-dotenv`/`django-environ`: a second config path is how local and
 production start to disagree.
 
+For `check` and `test` specifically, use [scripts/check.sh](scripts/check.sh) and
+[scripts/test.sh](scripts/test.sh) instead of typing the `set -a; . ./.env; set +a; uv run
+python manage.py ...` preamble by hand — they do the same sourcing and forward any extra args
+(e.g. `scripts/check.sh --deploy`, `scripts/test.sh --verbosity 1`). This keeps the command a
+single stable string that tooling (e.g. an agent's terminal auto-approve allowlist) can
+recognize, instead of a new variant each time. `migrate` has no wrapper on purpose — it mutates
+the database, so it should keep getting a manual look each time.
+
 No CI workflow existed until [.github/workflows/tests.yml](.github/workflows/tests.yml); it runs
 migrations, tests and `check --deploy` against a `mariadb:10.5` service container, and fails
 fast if the connection is not MariaDB. `tech-stack.md` records an intended convention of

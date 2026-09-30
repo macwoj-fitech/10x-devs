@@ -3,7 +3,7 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-09-29
+updated: 2026-09-30
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -65,7 +65,7 @@ milestone matters if it does not work.
 | ID   | Change ID                          | Outcome (user can …)                                                           | Prerequisites     | PRD refs                        | Status   |
 | ---- | ---------------------------------- | ------------------------------------------------------------------------------ | ----------------- | ------------------------------- | -------- |
 | F-01 | `ledger-app-foundation`            | (foundation) ledger app exists with money-as-minor-units and type/lint gates    | —                 | Business Logic, NFR §durability | ready    |
-| F-02 | `admin-credential-bootstrap`       | (foundation) admin identity comes from operator config or the app refuses to boot | —               | Access Control, NFR §admin-credential | ready |
+| F-02 | `admin-credential-bootstrap`       | (foundation) admin identity comes from operator config or the app refuses to boot | —               | Access Control, NFR §admin-credential | in-progress |
 | S-01 | `admin-creates-saver-account`      | Admin creates a saver account with a username and an initial password           | F-02              | FR-001                          | proposed |
 | S-02 | `saver-sign-in-and-password-change`| Saver signs in, signs out, and changes their own password                       | S-01              | FR-002, FR-003                  | proposed |
 | S-03 | `goals-with-balances`              | Saver creates a goal and sees every goal's balance plus the total               | F-01, S-02        | FR-006, FR-008, NFR §privacy    | proposed |
@@ -160,7 +160,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   guardrail into an active obligation rather than a default, because the built-in admin exposes any
   model registered with it — so `Goal` and `Transaction` must never be registered, and that
   constraint has to hold when those models are written in S-03 and S-04, not only here.
-- **Status:** ready
+- **Status:** in-progress
 
 ## Slices
 
