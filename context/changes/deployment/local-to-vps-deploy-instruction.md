@@ -61,11 +61,9 @@ uv run python manage.py runserver
 App at http://127.0.0.1:8000/ — admin at http://127.0.0.1:8000/admin/.
 `/` is intentionally unrouted and 404s; only `admin/` and `healthz` are mounted.
 
-First run only, to get an admin account in your **local** database:
-
-```sh
-uv run python manage.py createsuperuser
-```
+`migrate` creates (or adopts) the admin account itself, from `DJANGO_ADMIN_USERNAME` /
+`DJANGO_ADMIN_PASSWORD` in `.env` — do **not** run `createsuperuser`; it would create a second,
+unmanaged account instead of the one the app protects from deletion.
 
 Stop the database with `docker compose down`, or `docker compose down -v` to also wipe the data
 volume and start from an empty schema.

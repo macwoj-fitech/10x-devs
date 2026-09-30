@@ -475,7 +475,7 @@ unaffected by their presence.
 
 #### Manual
 
-- [ ] 2.6 Sign-in at local `/admin/` with the configured credentials succeeds
+- [x] 2.6 Sign-in at local `/admin/` with the configured credentials succeeds
 
 ### Phase 3: Identity protection
 
