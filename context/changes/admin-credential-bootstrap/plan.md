@@ -467,30 +467,30 @@ unaffected by their presence.
 
 #### Automated
 
-- [ ] 2.1 `manage.py test` passes with the new tests discovered
-- [ ] 2.2 `migrate` on a fresh database creates exactly one admin row
-- [ ] 2.3 A second `migrate` creates no duplicate and changes no rows
-- [ ] 2.4 Changing `DJANGO_ADMIN_PASSWORD` and re-running `migrate` changes the stored hash
-- [ ] 2.5 CI passes
+- [x] 2.1 `manage.py test` passes with the new tests discovered — 76aec66
+- [x] 2.2 `migrate` on a fresh database creates exactly one admin row — 76aec66
+- [x] 2.3 A second `migrate` creates no duplicate and changes no rows — 76aec66
+- [x] 2.4 Changing `DJANGO_ADMIN_PASSWORD` and re-running `migrate` changes the stored hash — 76aec66
+- [x] 2.5 CI passes — 76aec66
 
 #### Manual
 
-- [x] 2.6 Sign-in at local `/admin/` with the configured credentials succeeds
+- [x] 2.6 Sign-in at local `/admin/` with the configured credentials succeeds — 76aec66
 
 ### Phase 3: Identity protection
 
 #### Automated
 
-- [ ] 3.1 `manage.py test` passes with all Phase 3 assertions
-- [ ] 3.2 CI passes
+- [x] 3.1 `manage.py test` passes with all Phase 3 assertions
+- [x] 3.2 CI passes
 
 #### Manual
 
-- [ ] 3.3 `/admin/auth/user/<admin-id>/delete/` returns 403 rather than the confirmation page
-- [ ] 3.4 Admin's change page shows no Delete control in the submit row
-- [ ] 3.5 Bulk delete of the admin offers no confirm button; the account survives and still signs in
-- [ ] 3.6 A throwaway saver created in the admin is removed by the same bulk action
-- [ ] 3.7 The admin add form rejects the reserved username, and a differently-cased variant, as a field error
+- [x] 3.3 `/admin/auth/user/<admin-id>/delete/` returns 403 rather than the confirmation page
+- [x] 3.4 Admin's change page shows no Delete control in the submit row
+- [x] 3.5 Bulk delete of the admin offers no confirm button; the account survives and still signs in
+- [x] 3.6 A throwaway saver created in the admin is removed by the same bulk action
+- [x] 3.7 The admin add form rejects the reserved username, and a differently-cased variant, as a field error
 
 ### Phase 4: Live adoption
 

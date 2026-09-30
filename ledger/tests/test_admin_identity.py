@@ -1,10 +1,15 @@
+from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.test import RequestFactory, TestCase, override_settings
 
-from ledger.admin_identity import sync_admin_account
+from ledger.admin import ProtectedAdminUserCreationForm, ProtectedUserAdmin
+from ledger.admin_identity import sync_admin_account, validate_not_admin_username
 
 TEST_USERNAME = 'test-admin-identity'
 TEST_PASSWORD = 'first-configured-password'
+STRONG_PASSWORD = 'Correct-Horse-Battery-Staple-42'
 
 
 @override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
@@ -65,3 +70,103 @@ class SyncAdminAccountTests(TestCase):
         sync_admin_account('default')
 
         self.assertEqual(User.objects.get(username=TEST_USERNAME).password, stored_hash)
+
+
+@override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
+class ValidateNotAdminUsernameTests(TestCase):
+    def test_rejects_reserved_username(self):
+        with self.assertRaises(ValidationError):
+            validate_not_admin_username(TEST_USERNAME)
+
+    def test_rejects_differently_cased_variant(self):
+        with self.assertRaises(ValidationError):
+            validate_not_admin_username(TEST_USERNAME.upper())
+
+    def test_accepts_unrelated_username(self):
+        validate_not_admin_username('an-unrelated-saver')  # must not raise
+
+    def test_boundary_substring_is_not_rejected(self):
+        validate_not_admin_username(TEST_USERNAME + '-2')  # must not raise
+
+
+@override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
+class ProtectedAdminUserCreationFormTests(TestCase):
+    def _form_data(self, username):
+        return {
+            'username': username,
+            'usable_password': 'true',
+            'password1': STRONG_PASSWORD,
+            'password2': STRONG_PASSWORD,
+        }
+
+    def test_rejects_reserved_username_as_username_field_error(self):
+        form = ProtectedAdminUserCreationForm(data=self._form_data(TEST_USERNAME))
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('username', form.errors)
+
+    def test_rejects_differently_cased_variant_as_username_field_error(self):
+        form = ProtectedAdminUserCreationForm(data=self._form_data(TEST_USERNAME.upper()))
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('username', form.errors)
+
+    def test_accepts_unrelated_username(self):
+        form = ProtectedAdminUserCreationForm(data=self._form_data('brand-new-saver'))
+
+        self.assertTrue(form.is_valid(), form.errors)
+
+
+@override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
+class AdminDeletionGuardTests(TestCase):
+    def test_deleting_admin_instance_raises_permission_denied(self):
+        User = get_user_model()
+        sync_admin_account('default')
+        admin_user = User.objects.get(username=TEST_USERNAME)
+
+        # delete() runs inside its own savepoint-less atomic block; wrap it in an
+        # explicit savepoint so the caught exception doesn't poison later queries.
+        with transaction.atomic():
+            with self.assertRaises(PermissionDenied):
+                admin_user.delete()
+
+        self.assertTrue(User.objects.filter(username=TEST_USERNAME).exists())
+
+    def test_queryset_delete_matching_admin_is_blocked(self):
+        User = get_user_model()
+        sync_admin_account('default')
+
+        with transaction.atomic():
+            with self.assertRaises(PermissionDenied):
+                User.objects.filter(username=TEST_USERNAME).delete()
+
+        self.assertTrue(User.objects.filter(username=TEST_USERNAME).exists())
+
+    def test_ordinary_saver_deletes_successfully(self):
+        User = get_user_model()
+        saver = User.objects.create_user(username='a-saver', password='irrelevant')
+
+        saver.delete()
+
+        self.assertFalse(User.objects.filter(username='a-saver').exists())
+
+
+@override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
+class HasDeletePermissionTests(TestCase):
+    def setUp(self):
+        self.model_admin = ProtectedUserAdmin(get_user_model(), AdminSite())
+        self.request = RequestFactory().get('/admin/auth/user/')
+        self.request.user = get_user_model().objects.create_superuser(
+            username='requesting-superuser', password='irrelevant',
+        )
+
+    def test_false_for_the_protected_admin(self):
+        sync_admin_account('default')
+        admin_user = get_user_model().objects.get(username=TEST_USERNAME)
+
+        self.assertFalse(self.model_admin.has_delete_permission(self.request, admin_user))
+
+    def test_true_for_an_ordinary_saver(self):
+        saver = get_user_model().objects.create_user(username='a-saver', password='irrelevant')
+
+        self.assertTrue(self.model_admin.has_delete_permission(self.request, saver))
