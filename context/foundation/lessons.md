@@ -16,3 +16,34 @@
   masking caches) that it survives, or just pass `weak=False` outright, rather than trusting
   that "it worked when I tested it."
 - **Applies to**: implement, impl-review
+
+## Never issue a new terminal command while a long-running one may still be executing
+
+- **Context**: Using `run_in_terminal`/`send_to_terminal` for commands whose completion isn't
+  instantaneous (test suites, migrations, builds) in a persistent/reused shell.
+- **Problem**: `run_in_terminal` reuses one persistent shell across calls. If a new command is
+  issued before a prior long-running one (e.g. a ~30-35s test suite) finishes, idle-detection
+  can return early ("Command produced no output") while the shell is still busy — the new
+  command's keystrokes then just queue up as typeahead instead of running. When the busy
+  command finally finishes, the shell drains the queue and runs everything back-to-back, so
+  later output snapshots become interleaved/jumbled across calls, sometimes replaying a stale
+  leftover run from earlier in the session (e.g. an old "24 tests" result shown next to a real
+  "30 tests" run) that looks like a real regression but isn't.
+- **Rule**: For any command that takes more than a couple seconds, redirect output to a log
+  file with a trailing exit-code echo (`... > /tmp/x.log 2>&1; echo EXIT=$? >> /tmp/x.log`) and
+  read the file afterward with `read_file`, instead of relying on live terminal scrollback
+  snapshots as the result.
+- **Applies to**: implement, impl-review
+
+## `rc-service status` can lie right after a crash — verify with a real health check
+
+- **Context**: Verifying an OpenRC-managed service (e.g. gunicorn via `supervise-daemon`) after
+  `rc-service <name> restart`, especially on the FROG VPS.
+- **Problem**: If the new process crashes during boot (e.g. a gunicorn worker fails to boot and
+  the master exits), `rc-service <name> status` can still report "started" for a moment —
+  stale OpenRC bookkeeping from before the master fully exited — giving false confidence that
+  the restart succeeded when the service is actually down.
+- **Rule**: After any service restart, confirm liveness with a real functional check (e.g.
+  `curl` against `/healthz` or equivalent), not `rc-service status` alone. Treat `rc-service
+  status` as a hint, not proof.
+- **Applies to**: implement, impl-review
