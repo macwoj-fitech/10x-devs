@@ -455,12 +455,12 @@ change.
 
 #### Automated
 
-- [x] 3.1 `scripts/test.sh` passes, including the new `test_money` cases
-- [x] 3.2 `scripts/typecheck.sh` passes — proving the strict override actually applies to the new module
-- [x] 3.3 `scripts/lint.sh` passes
-- [ ] 3.4 CI is green on the push
+- [x] 3.1 `scripts/test.sh` passes, including the new `test_money` cases — 306e2a7
+- [x] 3.2 `scripts/typecheck.sh` passes — proving the strict override actually applies to the new module — 306e2a7
+- [x] 3.3 `scripts/lint.sh` passes — 306e2a7
+- [x] 3.4 CI is green on the push — 306e2a7
 
 #### Manual
 
-- [x] 3.5 Temporarily dropping a return annotation in `ledger/money.py` makes `scripts/typecheck.sh` fail
-- [x] 3.6 F-01 marked `done` in `context/foundation/roadmap.md` (status line and "At a glance" row)
+- [x] 3.5 Temporarily dropping a return annotation in `ledger/money.py` makes `scripts/typecheck.sh` fail — 306e2a7
+- [x] 3.6 F-01 marked `done` in `context/foundation/roadmap.md` (status line and "At a glance" row) — 306e2a7
