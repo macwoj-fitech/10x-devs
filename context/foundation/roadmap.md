@@ -430,3 +430,4 @@ milestone requires. Everything below it is a PRD non-goal or a deliberate deploy
 ## Done
 
 - **F-02: (foundation) admin identity comes from operator config or the app refuses to boot** — Archived 2026-10-01 → `context/archive/2026-09-30-admin-credential-bootstrap/`. Lesson: —.
+- **F-01: (foundation) ledger app exists with money-as-minor-units and type/lint gates** — Archived 2026-10-01 → `context/archive/2026-10-01-ledger-app-foundation/`. Lesson: —.
