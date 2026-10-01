@@ -1,7 +1,7 @@
 ---
 change_id: admin-credential-bootstrap
 title: Admin identity supplied by the operator, or the app refuses to start
-status: implemented
+status: impl_reviewed
 created: 2026-09-30
 updated: 2026-10-01
 archived_at: null

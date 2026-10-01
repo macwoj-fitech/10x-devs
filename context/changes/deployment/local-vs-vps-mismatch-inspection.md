@@ -278,3 +278,36 @@ environment-specific bug appears.
 port, 20541). Not discoverable from the server — it came from the mikr.us panel/wiki, so a
 server reinstall does not change it but a server *move* would. TLS is terminated by the shared
 proxy, so the app itself serves plain HTTP.
+
+### `post_migrate` receiver masking — found 2026-10-01, resolved
+
+Not a database/driver mismatch like the rest of this file — an **application-layer** one, found
+live during `admin-credential-bootstrap`'s FROG rollout, and worth recording here because it
+fooled local testing for three phases before it surfaced.
+
+`ledger/apps.py` connected a `post_migrate` receiver as a local closure inside `AppConfig.ready()`
+with the default `post_migrate.connect(fn, sender=self)` — i.e. a **weak** reference. Nothing else
+holds a strong reference to that closure once `ready()` returns, so it is eligible for garbage
+collection before `migrate` ever emits the signal, and `sync_admin_account` silently never runs —
+no exception, no log line, `migrate` reports success either way.
+
+**Why it passed locally (Phases 2–4) but failed on FROG (live rename test):** Django's own
+`Signal.connect()` calls `django.utils.inspect._get_func_parameters` (an `@lru_cache(maxsize=512)`
+helper used to validate the receiver's signature) at connect time. That cache incidentally holds a
+**strong** reference to the closure, accidentally keeping a `weak=True` receiver alive — until
+unrelated cache churn evicts the entry. Locally, a short-lived `manage.py shell`/`manage.py
+migrate`/`manage.py test` process rarely pushes enough distinct functions through that cache to
+evict it, so the bug stayed masked. On FROG, by the time the signal was checked the entry was
+already gone (confirmed via `post_migrate.receivers`, which showed the closure's weakref as `dead`)
+— reproduced locally too, once the same cache was cleared with
+`_get_func_parameters.cache_clear()` before `gc.collect()`.
+
+**Lesson for this project specifically**: a signal receiver "working" in local/CI testing is not
+reliable evidence it is wired correctly — GC timing (and incidental caches that mask it) can differ
+between a short local process and a longer-lived one on FROG. Any `AppConfig.ready()` receiver that
+is a local closure must pass `weak=False` explicitly; don't rely on manual local/VPS testing to
+catch a dead weak reference, since the masking cache can hide it in exactly the environment you'd
+test in first. Fixed in `ledger/apps.py` (commit `a222be8`); regression test in
+`ledger/tests/test_admin_identity.py::PostMigrateReceiverSurvivesGcTests` clears the masking cache
+before asserting, so it is unaffected by the same masking it just described.
+
