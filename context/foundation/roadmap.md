@@ -132,7 +132,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 - **Blockers:** —
 - **Unknowns:**
   - Does the type/lint gate cover only the new app, or the whole repo including the existing
-    project package? — Owner: user. Block: no.
+    project package? — Answered: whole repo at default strictness, strict only on `ledger.money`.
 - **Risk:** Sequenced first because every later slice writes money, and retrofitting the integer
   representation after the first model exists means rewriting the arithmetic the split depends on.
   The risk is the opposite direction: a repo-wide type/lint gate turns into a scope sink under a

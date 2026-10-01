@@ -428,28 +428,28 @@ change.
 
 #### Automated
 
-- [x] 1.1 `scripts/lint.sh` exits 0 with no findings
-- [x] 1.2 `scripts/typecheck.sh` exits 0
-- [x] 1.3 `scripts/test.sh` still passes — the cleanup touched a test file
-- [x] 1.4 `scripts/check.sh --deploy` still passes
+- [x] 1.1 `scripts/lint.sh` exits 0 with no findings — 87a7b6c
+- [x] 1.2 `scripts/typecheck.sh` exits 0 — 87a7b6c
+- [x] 1.3 `scripts/test.sh` still passes — the cleanup touched a test file — 87a7b6c
+- [x] 1.4 `scripts/check.sh --deploy` still passes — 87a7b6c
 
 #### Manual
 
-- [x] 1.5 `ledger/tests/test_admin_identity.py` still reads sensibly after the import sort — the `_get_func_parameters` import survived
-- [x] 1.6 Both new scripts are executable from a fresh shell that has never sourced `.env`
+- [x] 1.5 `ledger/tests/test_admin_identity.py` still reads sensibly after the import sort — the `_get_func_parameters` import survived — 87a7b6c
+- [x] 1.6 Both new scripts are executable from a fresh shell that has never sourced `.env` — 87a7b6c
 
 ### Phase 2: CI enforcement
 
 #### Automated
 
-- [ ] 2.1 `uv sync --frozen` succeeds against the regenerated lock
+- [x] 2.1 `uv sync --frozen` succeeds against the regenerated lock
 - [ ] 2.2 The pushed CI run is green, with `Lint` and `Type check` visible as passing steps
 - [ ] 2.3 The DB-dependent steps still run and pass after the new gates
 
 #### Manual
 
-- [ ] 2.4 Deliberately introducing an unsorted import locally makes `scripts/lint.sh` fail — the gate is real, not vacuous
-- [ ] 2.5 `AGENTS.md` no longer tells a future agent to set up tooling that now exists
+- [x] 2.4 Deliberately introducing an unsorted import locally makes `scripts/lint.sh` fail — the gate is real, not vacuous
+- [x] 2.5 `AGENTS.md` no longer tells a future agent to set up tooling that now exists
 
 ### Phase 3: The money conversion boundary
 

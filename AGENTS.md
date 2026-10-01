@@ -99,20 +99,22 @@ database. The VPS sources `/etc/money-allocation.env` with the identical `set -a
 idiom. Do not add `python-dotenv`/`django-environ`: a second config path is how local and
 production start to disagree.
 
-For `check` and `test` specifically, use [scripts/check.sh](scripts/check.sh) and
-[scripts/test.sh](scripts/test.sh) instead of typing the `set -a; . ./.env; set +a; uv run
-python manage.py ...` preamble by hand — they do the same sourcing and forward any extra args
+For `check`, `test`, lint and type-check use [scripts/check.sh](scripts/check.sh),
+[scripts/test.sh](scripts/test.sh), [scripts/lint.sh](scripts/lint.sh) and
+[scripts/typecheck.sh](scripts/typecheck.sh) instead of typing the commands by hand. The first two
+do the `set -a; . ./.env; set +a; uv run python manage.py ...` sourcing for you; the last two need
+no `.env` because ruff and mypy never import settings. All forward any extra args
 (e.g. `scripts/check.sh --deploy`, `scripts/test.sh --verbosity 1`). This keeps the command a
 single stable string that tooling (e.g. an agent's terminal auto-approve allowlist) can
 recognize, instead of a new variant each time. `migrate` has no wrapper on purpose — it mutates
 the database, so it should keep getting a manual look each time.
 
-No CI workflow existed until [.github/workflows/tests.yml](.github/workflows/tests.yml); it runs
+CI ([.github/workflows/tests.yml](.github/workflows/tests.yml)) runs ruff and mypy first, then
 migrations, tests and `check --deploy` against a `mariadb:10.5` service container, and fails
-fast if the connection is not MariaDB. `tech-stack.md` records an intended convention of
-**type hints everywhere + mypy in CI**, but neither `mypy` nor `ruff` is configured yet in
-`pyproject.toml` — set that up as part of (not after) the first feature app, and add it to the
-workflow then.
+fast if the connection is not MariaDB. Both tools are configured in `pyproject.toml` and cover
+the whole repo: ruff selects `E,F,I,B,UP` at line length 100; mypy runs at default strictness
+with django, MySQLdb and whitenoise stubs waived, except `ledger.money`, which is held to
+`disallow_untyped_defs`. New money arithmetic belongs in that module.
 
 ## Where to look next
 
