@@ -47,3 +47,10 @@
   `curl` against `/healthz` or equivalent), not `rc-service status` alone. Treat `rc-service
   status` as a hint, not proof.
 - **Applies to**: implement, impl-review
+
+## Clear stale .pyc after a break-check restore before re-running tests
+
+- **Context**: Phases that run the deliberate-break check (edit production code, run tests, `git checkout -- <file>`) and then immediately run the full test suite.
+- **Problem**: The break and its restore produced a same-size file with an mtime in the same second as the test run, so Python reused the cached bytecode of the broken version. The full suite went red with exactly the break-check's failures (1 failure, 7 errors) even though the source was already restored and correct.
+- **Rule**: After a break-check restore, delete the restored module's `__pycache__/*.pyc` (and its test module's) before the next test run, and treat a red result that exactly matches the break-check's failures as stale bytecode before debugging the code.
+- **Applies to**: implement
