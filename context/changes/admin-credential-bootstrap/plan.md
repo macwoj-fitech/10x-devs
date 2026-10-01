@@ -496,11 +496,11 @@ unaffected by their presence.
 
 #### Automated
 
-- [ ] 4.1 `https://frog03-20541.wykr.es/healthz` returns 200 after restart
-- [ ] 4.2 `migrate` completes without error on FROG
-- [ ] 4.3 `auth_user` holds the single expected `macwoj` row
+- [x] 4.1 `https://frog03-20541.wykr.es/healthz` returns 200 after restart
+- [x] 4.2 `migrate` completes without error on FROG
+- [x] 4.3 `auth_user` holds the single expected `macwoj` row
 
 #### Manual
 
-- [ ] 4.4 Sign-in at the live `/admin/` succeeds
-- [ ] 4.5 Removing the variable and restarting makes the service refuse to start, then restore it
+- [x] 4.4 Sign-in at the live `/admin/` succeeds
+- [x] 4.5 Removing the variable and restarting makes the service refuse to start, then restore it
