@@ -14,5 +14,8 @@ class LedgerConfig(AppConfig):
         def _sync_admin_account(sender, using, **kwargs):
             sync_admin_account(using)
 
-        post_migrate.connect(_sync_admin_account, sender=self)
+        # weak=False: this is a local closure, and post_migrate's default weak
+        # reference has nothing else keeping it alive — it gets garbage collected
+        # (silently, no error) before migrate emits the signal, unless pinned here.
+        post_migrate.connect(_sync_admin_account, sender=self, weak=False)
         pre_delete.connect(guard_admin_deletion, sender=get_user_model())

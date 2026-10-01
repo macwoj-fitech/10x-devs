@@ -1,8 +1,13 @@
+import gc
+
+from django.apps import apps as django_apps
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models.signals import post_migrate
 from django.test import RequestFactory, TestCase, override_settings
+from django.utils.inspect import _get_func_parameters
 
 from ledger.admin import ProtectedAdminUserCreationForm, ProtectedUserAdmin
 from ledger.admin_identity import sync_admin_account, validate_not_admin_username
@@ -188,3 +193,32 @@ class HasDeletePermissionTests(TestCase):
         saver = get_user_model().objects.create_user(username='a-saver', password='irrelevant')
 
         self.assertTrue(self.model_admin.has_delete_permission(self.request, saver))
+
+
+@override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
+class PostMigrateReceiverSurvivesGcTests(TestCase):
+    def test_sync_runs_on_post_migrate_after_forced_gc(self):
+        # The receiver connected in LedgerConfig.ready() is a local closure; a plain
+        # (default weak=True) connect() leaves it with no intentional strong referrer, so
+        # it can be garbage-collected before `migrate` ever emits the signal, unless
+        # weak=False is passed. Django's own connect() incidentally caches this closure
+        # via @lru_cache in django.utils.inspect._get_func_parameters (receiver-signature
+        # validation), which can mask the bug by keeping it alive by accident — clear that
+        # cache first so only a real weak=False pins it.
+        _get_func_parameters.cache_clear()
+        gc.collect()
+        User = get_user_model()
+        self.assertFalse(User.objects.filter(username=TEST_USERNAME).exists())
+
+        ledger_config = django_apps.get_app_config('ledger')
+        post_migrate.send(
+            sender=ledger_config,
+            app_config=ledger_config,
+            using='default',
+            verbosity=0,
+            interactive=False,
+            apps=django_apps,
+            plan=[],
+        )
+
+        self.assertTrue(User.objects.filter(username=TEST_USERNAME).exists())
