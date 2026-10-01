@@ -29,6 +29,28 @@ def guard_admin_deletion(sender, instance, **kwargs):
         raise PermissionDenied('The configured admin account cannot be deleted.')
 
 
+def guard_admin_integrity(sender, instance, **kwargs):
+    """`pre_save` receiver: stop the protected admin from being demoted/renamed away via
+    an edit, and stop any other row from being renamed into the reserved admin username."""
+    if not instance.pk:
+        return  # new rows: the add form's validator already blocks the reserved name
+
+    try:
+        old = sender.objects.using(instance._state.db).get(pk=instance.pk)
+    except sender.DoesNotExist:
+        return
+
+    was_protected = is_protected_admin(old)
+    becomes_reserved_name = is_protected_admin(instance)
+
+    if was_protected and not becomes_reserved_name:
+        raise PermissionDenied('The configured admin account cannot be renamed.')
+    if was_protected and not (instance.is_staff and instance.is_superuser and instance.is_active):
+        raise PermissionDenied('The configured admin account cannot be demoted.')
+    if not was_protected and becomes_reserved_name:
+        raise PermissionDenied('This username is reserved for the configured admin account.')
+
+
 def sync_admin_account(using):
     User = get_user_model()
     username = get_admin_username()

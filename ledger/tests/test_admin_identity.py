@@ -175,6 +175,54 @@ class AdminDeletionGuardTests(TestCase):
 
 
 @override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
+class AdminIntegrityGuardTests(TestCase):
+    def test_demoting_the_protected_admin_via_save_is_blocked(self):
+        User = get_user_model()
+        sync_admin_account('default')
+        admin_user = User.objects.get(username=TEST_USERNAME)
+        admin_user.is_staff = False
+
+        with transaction.atomic():
+            with self.assertRaises(PermissionDenied):
+                admin_user.save()
+
+        self.assertTrue(User.objects.get(username=TEST_USERNAME).is_staff)
+
+    def test_renaming_the_protected_admin_via_save_is_blocked(self):
+        User = get_user_model()
+        sync_admin_account('default')
+        admin_user = User.objects.get(username=TEST_USERNAME)
+        admin_user.username = 'renamed-away'
+
+        with transaction.atomic():
+            with self.assertRaises(PermissionDenied):
+                admin_user.save()
+
+        self.assertTrue(User.objects.filter(username=TEST_USERNAME).exists())
+
+    def test_renaming_another_user_into_the_reserved_username_is_blocked(self):
+        User = get_user_model()
+        sync_admin_account('default')
+        saver = User.objects.create_user(username='a-saver', password='irrelevant')
+        saver.username = TEST_USERNAME
+
+        with transaction.atomic():
+            with self.assertRaises(PermissionDenied):
+                saver.save()
+
+        self.assertFalse(User.objects.filter(pk=saver.pk, username=TEST_USERNAME).exists())
+
+    def test_ordinary_saver_edits_are_unaffected(self):
+        User = get_user_model()
+        saver = User.objects.create_user(username='a-saver', password='irrelevant')
+        saver.first_name = 'Changed'
+
+        saver.save()  # must not raise
+
+        self.assertEqual(User.objects.get(pk=saver.pk).first_name, 'Changed')
+
+
+@override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
 class HasDeletePermissionTests(TestCase):
     def setUp(self):
         self.model_admin = ProtectedUserAdmin(get_user_model(), AdminSite())

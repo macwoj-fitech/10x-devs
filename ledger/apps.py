@@ -1,5 +1,5 @@
 from django.apps import AppConfig
-from django.db.models.signals import post_migrate, pre_delete
+from django.db.models.signals import post_migrate, pre_delete, pre_save
 
 
 class LedgerConfig(AppConfig):
@@ -9,7 +9,7 @@ class LedgerConfig(AppConfig):
     def ready(self):
         from django.contrib.auth import get_user_model
 
-        from .admin_identity import guard_admin_deletion, sync_admin_account
+        from .admin_identity import guard_admin_deletion, guard_admin_integrity, sync_admin_account
 
         def _sync_admin_account(sender, using, **kwargs):
             sync_admin_account(using)
@@ -19,3 +19,4 @@ class LedgerConfig(AppConfig):
         # (silently, no error) before migrate emits the signal, unless pinned here.
         post_migrate.connect(_sync_admin_account, sender=self, weak=False)
         pre_delete.connect(guard_admin_deletion, sender=get_user_model())
+        pre_save.connect(guard_admin_integrity, sender=get_user_model())
