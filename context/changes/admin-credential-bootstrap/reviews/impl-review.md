@@ -5,8 +5,14 @@
 - **Scope**: Full plan
 - **Reviewed phases**: 1, 2, 3, 4
 - **Date**: 2026-10-01
-- **Verdict**: NEEDS ATTENTION
+- **Verdict**: NEEDS ATTENTION (at the time — see status note below)
 - **Findings**: 0 critical, 2 warnings, 3 observations
+
+> **Status (2026-10-01)**: F1 and F2 were re-reasoned and fixed in `reviews/impl-review_v2.md`
+> (its own F1/F2, plus a related F6). F5 was fixed in the same stretch (see v2's "Note on F5").
+> F3 and F4 were never revisited and remain the live record for those two observations. A full
+> re-review of the plan's current state, including three further live-incident fixes (F7, F8,
+> F9) found after this file was written, lives in `reviews/impl-review_v3.md` (verdict: APPROVED).
 
 ## Verdicts
 
@@ -38,7 +44,7 @@
   - Tradeoff: More code than a permission check; a silently-reverted edit could confuse whoever made it.
   - Confidence: MEDIUM — straightforward with Django signals, but more surface area than Fix A.
   - Blind spot: Signal ordering relative to the form's own save flow isn't verified.
-- **Decision**: PENDING
+- **Decision**: SUPERSEDED — re-reasoned and fixed by the unified `pre_save` guard (`guard_admin_integrity`) in `reviews/impl-review_v2.md`'s F1, commit `4686361`.
 
 ### F2 — Reserved-username validator only wired to the admin add form, not the change form
 
@@ -52,7 +58,7 @@
   - Tradeoff: Requires picking a form-level vs. signal-level mechanism, which should be decided together with F1 rather than independently.
   - Confidence: HIGH — the validator itself is already correct and tested; this is purely a wiring gap.
   - Blind spot: None significant.
-- **Decision**: PENDING
+- **Decision**: SUPERSEDED — re-reasoned (narrower threat model: not exploitable in steady state, only around a username rotation) and fixed by the same unified `pre_save` guard in `reviews/impl-review_v2.md`'s F2, commit `4686361`.
 
 ### F3 — Two benign file touches outside the plan's "Changes Required" list
 
@@ -62,7 +68,7 @@
 - **Location**: .vscode/settings.json; context/changes/deployment/local-to-vps-deploy-instruction.md:52-56
 - **Detail**: Phase 2's commit (76aec66) also added `.vscode/settings.json` (auto-approve rules for `scripts/check.sh`/`scripts/test.sh` in the chat agent's terminal) and corrected the local dev runbook's stale `createsuperuser` step, which the new `post_migrate` behavior makes actively wrong (it would create a second, unmanaged admin). Both are outside the plan's listed files but were called out explicitly in the commit body, are small, and don't touch runtime behavior.
 - **Fix**: No action needed — both are accepted as sensible incidental fixes. Optionally note them in the plan as an addendum for future readers who diff the plan against the commit.
-- **Decision**: PENDING
+- **Decision**: ACCEPTED — no action taken; still the live record for this observation (not revisited in v2/v3).
 
 ### F4 — `pre_delete` guard disables Django's bulk "fast delete" for the whole `User` model
 
@@ -72,7 +78,7 @@
 - **Location**: ledger/apps.py:17
 - **Detail**: Connecting `pre_delete` for `get_user_model()` makes Django's deletion `Collector` disable the single-batch-`DELETE` fast path for the entire `User` model, so bulk-deleting many savers now issues one query per row instead of one batch statement. This is an accepted, essentially unavoidable trade-off for the deletion guarantee, and saver counts are expected to stay small per the PRD's scale.
 - **Fix**: No action needed at current/expected scale; revisit only if saver counts grow large enough for bulk-delete latency to matter.
-- **Decision**: PENDING
+- **Decision**: ACCEPTED — no action taken; still the live record for this observation. Note: `reviews/impl-review_v2.md` later connected a second `pre_save` receiver on the same model (`guard_admin_integrity`), which carries the identical fast-delete-disabling trade-off noted there as "consistent with F4's existing caveat."
 
 ### F5 — Rotating `DJANGO_ADMIN_USERNAME` leaves the old row as an orphaned, still-privileged superuser
 
@@ -86,4 +92,4 @@
   - Tradeoff: Still manual; doesn't close the gap in code.
   - Confidence: MEDIUM — reasonable stopgap, though a future change could automate it (e.g., demote any other `is_superuser=True` row that doesn't match the configured username).
   - Blind spot: Haven't checked whether username rotation is actually an anticipated operation anywhere in the roadmap.
-- **Decision**: PENDING
+- **Decision**: FIXED — automated (not just documented) in `reviews/impl-review_v2.md`'s "Note on F5": `sync_admin_account` now auto-deletes stale privileged rows on rotation, commit `341e615`.
