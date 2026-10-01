@@ -2,7 +2,7 @@
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied, ValidationError
 from django.db.models import Q
 
 
@@ -60,6 +60,23 @@ def sync_admin_account(using):
         username__iexact=username,
         defaults={'username': username},
     )
+
+    if not created and not (user.is_staff and user.is_superuser):
+        # Adopting a pre-existing non-privileged row is only safe at first boot, before
+        # any admin exists. Once one does, a username collision (e.g. DJANGO_ADMIN_USERNAME
+        # rotated to match an ordinary saver) must never be silently turned into a takeover.
+        admin_exists_elsewhere = (
+            User.objects.using(using)
+            .filter(Q(is_staff=True) | Q(is_superuser=True))
+            .exclude(pk=user.pk)
+            .exists()
+        )
+        if admin_exists_elsewhere:
+            raise ImproperlyConfigured(
+                f'DJANGO_ADMIN_USERNAME={username!r} collides with an existing, '
+                'non-admin account. Refusing to silently promote it — rename or delete '
+                'that account, or choose a different DJANGO_ADMIN_USERNAME.'
+            )
 
     changed = created
     if not user.is_staff:

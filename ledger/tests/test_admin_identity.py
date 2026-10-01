@@ -3,7 +3,7 @@ import gc
 from django.apps import apps as django_apps
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models.signals import post_migrate
 from django.test import RequestFactory, TestCase, override_settings
@@ -19,6 +19,12 @@ STRONG_PASSWORD = 'Correct-Horse-Battery-Staple-42'
 
 @override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
 class SyncAdminAccountTests(TestCase):
+    def setUp(self):
+        # The test DB's own initial migrate runs post_migrate (and sync_admin_account)
+        # against the real local .env admin username, leaving a baseline admin row that
+        # would otherwise masquerade as "an admin already exists elsewhere" in every test.
+        get_user_model().objects.all().delete()
+
     def test_creates_account_when_absent(self):
         User = get_user_model()
         self.assertFalse(User.objects.filter(username=TEST_USERNAME).exists())
@@ -93,6 +99,28 @@ class SyncAdminAccountTests(TestCase):
         sync_admin_account('default')
 
         self.assertTrue(User.objects.filter(pk=saver.pk).exists())
+
+    def test_refuses_to_promote_an_existing_saver_when_an_admin_already_exists(self):
+        User = get_user_model()
+        sync_admin_account('default')  # the real admin, under TEST_USERNAME
+        saver = User.objects.create_user(username='a-saver', password='irrelevant')
+
+        with override_settings(ADMIN_USERNAME='a-saver', ADMIN_PASSWORD=TEST_PASSWORD):
+            with self.assertRaises(ImproperlyConfigured):
+                sync_admin_account('default')
+
+        saver.refresh_from_db()
+        self.assertFalse(saver.is_staff)
+        self.assertFalse(saver.is_superuser)
+        self.assertTrue(User.objects.filter(username=TEST_USERNAME, is_superuser=True).exists())
+
+    def test_still_adopts_a_non_staff_row_at_first_boot(self):
+        User = get_user_model()
+        User.objects.create_user(username=TEST_USERNAME, password='irrelevant', is_staff=False)
+
+        sync_admin_account('default')  # must not raise: no other admin exists yet
+
+        self.assertTrue(User.objects.get(username=TEST_USERNAME).is_staff)
 
 
 @override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
