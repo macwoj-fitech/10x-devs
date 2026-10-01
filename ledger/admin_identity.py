@@ -3,6 +3,7 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
 
 
 def get_admin_username():
@@ -54,3 +55,13 @@ def sync_admin_account(using):
 
     if changed:
         user.save(using=using)
+
+    # The PRD's two-role model means only this one row may ever be staff/superuser.
+    # A prior DJANGO_ADMIN_USERNAME rotation can leave the old row behind under its
+    # old name, still privileged — remove it rather than let it linger as a zombie.
+    (
+        User.objects.using(using)
+        .filter(Q(is_staff=True) | Q(is_superuser=True))
+        .exclude(pk=user.pk)
+        .delete()
+    )

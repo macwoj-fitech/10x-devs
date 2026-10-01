@@ -71,6 +71,24 @@ class SyncAdminAccountTests(TestCase):
 
         self.assertEqual(User.objects.get(username=TEST_USERNAME).password, stored_hash)
 
+    def test_rotating_admin_username_deletes_the_stale_privileged_row(self):
+        User = get_user_model()
+        sync_admin_account('default')  # creates the original admin under TEST_USERNAME
+
+        with override_settings(ADMIN_USERNAME='renamed-admin', ADMIN_PASSWORD=TEST_PASSWORD):
+            sync_admin_account('default')
+
+        self.assertFalse(User.objects.filter(username=TEST_USERNAME).exists())
+        self.assertTrue(User.objects.filter(username='renamed-admin', is_superuser=True).exists())
+
+    def test_sync_does_not_touch_an_ordinary_saver(self):
+        User = get_user_model()
+        saver = User.objects.create_user(username='a-saver', password='irrelevant')
+
+        sync_admin_account('default')
+
+        self.assertTrue(User.objects.filter(pk=saver.pk).exists())
+
 
 @override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
 class ValidateNotAdminUsernameTests(TestCase):
