@@ -442,25 +442,25 @@ change.
 
 #### Automated
 
-- [x] 2.1 `uv sync --frozen` succeeds against the regenerated lock
-- [ ] 2.2 The pushed CI run is green, with `Lint` and `Type check` visible as passing steps
-- [ ] 2.3 The DB-dependent steps still run and pass after the new gates
+- [x] 2.1 `uv sync --frozen` succeeds against the regenerated lock — eb0a8d8
+- [x] 2.2 The pushed CI run is green, with `Lint` and `Type check` visible as passing steps — eb0a8d8
+- [x] 2.3 The DB-dependent steps still run and pass after the new gates — eb0a8d8
 
 #### Manual
 
-- [x] 2.4 Deliberately introducing an unsorted import locally makes `scripts/lint.sh` fail — the gate is real, not vacuous
-- [x] 2.5 `AGENTS.md` no longer tells a future agent to set up tooling that now exists
+- [x] 2.4 Deliberately introducing an unsorted import locally makes `scripts/lint.sh` fail — the gate is real, not vacuous — eb0a8d8
+- [x] 2.5 `AGENTS.md` no longer tells a future agent to set up tooling that now exists — eb0a8d8
 
 ### Phase 3: The money conversion boundary
 
 #### Automated
 
-- [ ] 3.1 `scripts/test.sh` passes, including the new `test_money` cases
-- [ ] 3.2 `scripts/typecheck.sh` passes — proving the strict override actually applies to the new module
-- [ ] 3.3 `scripts/lint.sh` passes
+- [x] 3.1 `scripts/test.sh` passes, including the new `test_money` cases
+- [x] 3.2 `scripts/typecheck.sh` passes — proving the strict override actually applies to the new module
+- [x] 3.3 `scripts/lint.sh` passes
 - [ ] 3.4 CI is green on the push
 
 #### Manual
 
-- [ ] 3.5 Temporarily dropping a return annotation in `ledger/money.py` makes `scripts/typecheck.sh` fail
-- [ ] 3.6 F-01 marked `done` in `context/foundation/roadmap.md` (status line and "At a glance" row)
+- [x] 3.5 Temporarily dropping a return annotation in `ledger/money.py` makes `scripts/typecheck.sh` fail
+- [x] 3.6 F-01 marked `done` in `context/foundation/roadmap.md` (status line and "At a glance" row)
