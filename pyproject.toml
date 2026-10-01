@@ -12,3 +12,31 @@ dependencies = [
     "gunicorn>=23.0.0",
     "whitenoise>=6.9.0",
 ]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "mypy>=1.13",
+]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["staticfiles", "*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["."]
+exclude = ["staticfiles", "migrations"]
+
+[[tool.mypy.overrides]]
+module = ["django.*", "MySQLdb.*", "whitenoise.*"]
+ignore_missing_imports = true
+
+# ledger.money is the one module that does money arithmetic, so it gets the strict standard.
+[[tool.mypy.overrides]]
+module = "ledger.money"
+disallow_untyped_defs = true
+disallow_untyped_calls = true

@@ -28,7 +28,8 @@ def _env(name, default=None):
 
 
 def _env_bool(name, default=False):
-    return os.environ.get(name, '1' if default else '0').strip().lower() in {'1', 'true', 'yes', 'on'}
+    value = os.environ.get(name, '1' if default else '0')
+    return value.strip().lower() in {'1', 'true', 'yes', 'on'}
 
 
 def _env_list(name):

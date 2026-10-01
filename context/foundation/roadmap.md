@@ -64,7 +64,7 @@ milestone matters if it does not work.
 
 | ID   | Change ID                          | Outcome (user can …)                                                           | Prerequisites     | PRD refs                        | Status   |
 | ---- | ---------------------------------- | ------------------------------------------------------------------------------ | ----------------- | ------------------------------- | -------- |
-| F-01 | `ledger-app-foundation`            | (foundation) ledger app exists with money-as-minor-units and type/lint gates    | —                 | Business Logic, NFR §durability | ready    |
+| F-01 | `ledger-app-foundation`            | (foundation) ledger app exists with money-as-minor-units and type/lint gates    | —                 | Business Logic, NFR §durability | in-progress |
 | F-02 | `admin-credential-bootstrap`       | (foundation) admin identity comes from operator config or the app refuses to boot | —               | Access Control, NFR §admin-credential | done |
 | S-01 | `admin-creates-saver-account`      | Admin creates a saver account with a username and an initial password           | F-02              | FR-001                          | proposed |
 | S-02 | `saver-sign-in-and-password-change`| Saver signs in, signs out, and changes their own password                       | S-01              | FR-002, FR-003                  | proposed |
@@ -137,7 +137,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   representation after the first model exists means rewriting the arithmetic the split depends on.
   The risk is the opposite direction: a repo-wide type/lint gate turns into a scope sink under a
   three-week budget — keep the enforcement scoped to the new app.
-- **Status:** ready
+- **Status:** in-progress
 
 ### F-02: Admin identity supplied by the operator, or the app refuses to start
 

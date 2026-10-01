@@ -10,7 +10,11 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.utils.inspect import _get_func_parameters
 
 from ledger.admin import ProtectedAdminUserCreationForm, ProtectedUserAdmin
-from ledger.admin_identity import check_admin_in_sync, sync_admin_account, validate_not_admin_username
+from ledger.admin_identity import (
+    check_admin_in_sync,
+    sync_admin_account,
+    validate_not_admin_username,
+)
 
 TEST_USERNAME = 'test-admin-identity'
 TEST_PASSWORD = 'first-configured-password'
@@ -66,7 +70,9 @@ class SyncAdminAccountTests(TestCase):
         User = get_user_model()
         sync_admin_account('default')
 
-        with override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD='second-configured-password'):
+        with override_settings(
+            ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD='second-configured-password'
+        ):
             sync_admin_account('default')
 
         user = User.objects.get(username=TEST_USERNAME)
