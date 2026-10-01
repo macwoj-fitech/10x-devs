@@ -3,6 +3,7 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured, PermissionDenied, ValidationError
+from django.db import DatabaseError
 from django.db.models import Q
 
 
@@ -49,6 +50,39 @@ def guard_admin_integrity(sender, instance, **kwargs):
         raise PermissionDenied('The configured admin account cannot be demoted.')
     if not was_protected and becomes_reserved_name:
         raise PermissionDenied('This username is reserved for the configured admin account.')
+
+
+def check_admin_in_sync(using='default'):
+    """Fail loudly at process boot (called from ``wsgi.py``) if the DB's privileged row
+    doesn't match the configured admin username — i.e. DJANGO_ADMIN_USERNAME was rotated
+    in the env file but `manage.py migrate` (which runs `sync_admin_account`) was never
+    re-run afterwards. Serving traffic in that drifted state is unsafe: the guards above
+    key off the *configured* username, not actual privilege, so a plain service restart
+    silently strips deletion protection from the real (still-privileged) admin row and
+    hands it to whatever unrelated account now happens to share the configured name."""
+    User = get_user_model()
+    username = get_admin_username()
+
+    try:
+        privileged_usernames = list(
+            User.objects.using(using)
+            .filter(Q(is_staff=True) | Q(is_superuser=True))
+            .values_list('username', flat=True)
+        )
+    except DatabaseError as exc:
+        raise ImproperlyConfigured(
+            f'Could not verify the configured admin account against the database ({exc}). '
+            'Run `manage.py migrate` before serving traffic.'
+        ) from exc
+
+    in_sync = len(privileged_usernames) == 1 and privileged_usernames[0].lower() == username.lower()
+    if not in_sync:
+        raise ImproperlyConfigured(
+            f'DJANGO_ADMIN_USERNAME={username!r} does not match the privileged account(s) '
+            f'currently in the database ({privileged_usernames!r}). DJANGO_ADMIN_USERNAME was '
+            'changed without running `manage.py migrate` afterwards — migrate reconciles the '
+            'admin account and must run before the service is restarted.'
+        )
 
 
 def sync_admin_account(using):

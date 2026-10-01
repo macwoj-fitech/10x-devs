@@ -10,7 +10,7 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.utils.inspect import _get_func_parameters
 
 from ledger.admin import ProtectedAdminUserCreationForm, ProtectedUserAdmin
-from ledger.admin_identity import sync_admin_account, validate_not_admin_username
+from ledger.admin_identity import check_admin_in_sync, sync_admin_account, validate_not_admin_username
 
 TEST_USERNAME = 'test-admin-identity'
 TEST_PASSWORD = 'first-configured-password'
@@ -298,3 +298,40 @@ class PostMigrateReceiverSurvivesGcTests(TestCase):
         )
 
         self.assertTrue(User.objects.filter(username=TEST_USERNAME).exists())
+
+
+@override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
+class CheckAdminInSyncTests(TestCase):
+    def setUp(self):
+        # Same baseline-row artifact as SyncAdminAccountTests: the test DB's own initial
+        # migrate already ran sync_admin_account under the real local .env admin username.
+        get_user_model().objects.all().delete()
+
+    def test_passes_when_the_admin_account_is_in_sync(self):
+        sync_admin_account('default')
+
+        check_admin_in_sync('default')  # must not raise
+
+    def test_raises_when_no_admin_account_exists_yet(self):
+        with self.assertRaises(ImproperlyConfigured):
+            check_admin_in_sync('default')
+
+    def test_raises_when_the_configured_username_was_rotated_without_a_migrate(self):
+        # Mirrors the real incident: an ordinary saver happens to share the username the
+        # env file now points at, but `migrate` (which would reconcile this) never ran.
+        User = get_user_model()
+        sync_admin_account('default')  # the real admin, still under TEST_USERNAME
+        User.objects.create_user(username='a-saver', password='irrelevant')
+
+        with override_settings(ADMIN_USERNAME='a-saver', ADMIN_PASSWORD=TEST_PASSWORD):
+            with self.assertRaises(ImproperlyConfigured):
+                check_admin_in_sync('default')
+
+    def test_raises_when_more_than_one_privileged_account_exists(self):
+        User = get_user_model()
+        sync_admin_account('default')
+        User.objects.create_superuser(username='a-second-admin', password='irrelevant')
+
+        with self.assertRaises(ImproperlyConfigured):
+            check_admin_in_sync('default')
+
