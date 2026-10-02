@@ -1,7 +1,7 @@
 ---
 change_id: admin-creates-saver-account
 title: Admin creates a saver account — confirm or close the gap left by Django's admin
-status: implemented
+status: impl_reviewed
 created: 2026-10-02
 updated: 2026-10-02
 archived_at: null
