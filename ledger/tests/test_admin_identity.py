@@ -173,6 +173,33 @@ class ProtectedAdminUserCreationFormTests(TestCase):
 
         self.assertTrue(form.is_valid(), form.errors)
 
+    def test_rejects_disabled_password_authentication(self):
+        data = {**self._form_data('brand-new-saver'), 'usable_password': 'false'}
+        form = ProtectedAdminUserCreationForm(data=data)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('usable_password', form.errors)
+        self.assertEqual(form.errors.as_data()['usable_password'][0].code,
+                         'unusable_password_not_allowed')
+
+    def test_accepts_an_absent_usable_password_key(self):
+        data = self._form_data('brand-new-saver')
+        del data['usable_password']
+        form = ProtectedAdminUserCreationForm(data=data)
+
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_save_creates_an_unprivileged_saver_with_a_working_password(self):
+        form = ProtectedAdminUserCreationForm(data=self._form_data('brand-new-saver'))
+        self.assertTrue(form.is_valid(), form.errors)
+
+        saver = form.save()
+
+        saver.refresh_from_db()
+        self.assertFalse(saver.is_staff)
+        self.assertFalse(saver.is_superuser)
+        self.assertTrue(saver.check_password(STRONG_PASSWORD))
+
 
 @override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
 class AdminDeletionGuardTests(TestCase):

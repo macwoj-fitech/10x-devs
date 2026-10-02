@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm
+from django.core.exceptions import ValidationError
 
 from .admin_identity import is_protected_admin, validate_not_admin_username
 
@@ -14,6 +15,17 @@ class ProtectedAdminUserCreationForm(AdminUserCreationForm):
         if username:
             validate_not_admin_username(username)
         return username
+
+    def clean_usable_password(self):
+        value = self.cleaned_data.get('usable_password')
+        # "" (key absent) reads as enabled in the mixin; only the literal "false" is unrecoverable.
+        if value == 'false':
+            raise ValidationError(
+                'Accounts must have a usable password: savers have no password reset, '
+                'and the admin cannot set one later.',
+                code='unusable_password_not_allowed',
+            )
+        return value
 
 
 class ProtectedUserAdmin(DjangoUserAdmin):
