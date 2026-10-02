@@ -487,27 +487,27 @@ have been deleted by `sync_admin_account`'s single-admin reconciliation.
 
 #### Automated
 
-- [x] 3.1 New form tests pass: `scripts/test.sh ledger.tests.test_admin_identity.ProtectedAdminUserCreationFormTests`
-- [x] 3.2 Whole suite stays green: `scripts/test.sh`
-- [x] 3.3 Linting passes: `scripts/lint.sh`
-- [x] 3.4 Type checking passes: `scripts/typecheck.sh`
+- [x] 3.1 New form tests pass: `scripts/test.sh ledger.tests.test_admin_identity.ProtectedAdminUserCreationFormTests` — 3df8d9b
+- [x] 3.2 Whole suite stays green: `scripts/test.sh` — 3df8d9b
+- [x] 3.3 Linting passes: `scripts/lint.sh` — 3df8d9b
+- [x] 3.4 Type checking passes: `scripts/typecheck.sh` — 3df8d9b
 
 #### Manual
 
-- [x] 3.5 On `/admin/auth/user/add/`, selecting "Disabled" and submitting re-renders the page with an explicit error and creates no account
-- [x] 3.6 Selecting "Enabled" with a matching password pair still creates the saver
+- [x] 3.5 On `/admin/auth/user/add/`, selecting "Disabled" and submitting re-renders the page with an explicit error and creates no account — 3df8d9b
+- [x] 3.6 Selecting "Enabled" with a matching password pair still creates the saver — 3df8d9b
 
 ### Phase 4: Pin the routes with HTTP-level tests
 
 #### Automated
 
-- [ ] 4.1 New HTTP tests pass: `scripts/test.sh ledger.tests.test_admin_http`
-- [ ] 4.2 Whole suite stays green: `scripts/test.sh`
-- [ ] 4.3 Linting passes: `scripts/lint.sh`
-- [ ] 4.4 Type checking passes: `scripts/typecheck.sh`
+- [x] 4.1 New HTTP tests pass: `scripts/test.sh ledger.tests.test_admin_http`
+- [x] 4.2 Whole suite stays green: `scripts/test.sh`
+- [x] 4.3 Linting passes: `scripts/lint.sh`
+- [x] 4.4 Type checking passes: `scripts/typecheck.sh`
 - [ ] 4.5 CI is green on the branch (`.github/workflows/tests.yml` against `mariadb:10.5`)
 
 #### Manual
 
-- [ ] 4.6 Deliberate-break check: removing the `has_change_permission` override fails tests 3, 4 and 5; restore, clear `__pycache__`, suite green again
-- [ ] 4.7 Deliberate-break check: removing the phase 2 signal branch fails the unit promotion tests while HTTP test 5 still passes
+- [x] 4.6 Deliberate-break check: removing the `has_change_permission` override fails tests 3, 4 and 5; restore, clear `__pycache__`, suite green again
+- [x] 4.7 Deliberate-break check: removing the phase 2 signal branch fails the unit promotion tests while HTTP test 5 still passes
