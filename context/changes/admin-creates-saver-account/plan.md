@@ -455,33 +455,33 @@ have been deleted by `sync_admin_account`'s single-admin reconciliation.
 
 #### Automated
 
-- [x] 1.1 New `HasChangePermissionTests` pass: `scripts/test.sh ledger.tests.test_admin_identity.HasChangePermissionTests`
-- [x] 1.2 Whole suite stays green: `scripts/test.sh`
-- [x] 1.3 Linting passes: `scripts/lint.sh`
-- [x] 1.4 Type checking passes: `scripts/typecheck.sh`
+- [x] 1.1 New `HasChangePermissionTests` pass: `scripts/test.sh ledger.tests.test_admin_identity.HasChangePermissionTests` — cbaa26a
+- [x] 1.2 Whole suite stays green: `scripts/test.sh` — cbaa26a
+- [x] 1.3 Linting passes: `scripts/lint.sh` — cbaa26a
+- [x] 1.4 Type checking passes: `scripts/typecheck.sh` — cbaa26a
 
 #### Manual
 
-- [x] 1.5 In the local admin, create a saver via `/admin/auth/user/add/` — creation still completes
-- [x] 1.6 Open that saver's row: fields render readonly, no Save buttons, "Close" and "Delete" present
-- [x] 1.7 Clicking "Reset password" on that row returns 403
-- [x] 1.8 The user changelist still lists the saver's username
+- [x] 1.5 In the local admin, create a saver via `/admin/auth/user/add/` — creation still completes — cbaa26a
+- [x] 1.6 Open that saver's row: fields render readonly, no Save buttons, "Close" and "Delete" present — cbaa26a
+- [x] 1.7 Clicking "Reset password" on that row returns 403 — cbaa26a
+- [x] 1.8 The user changelist still lists the saver's username — cbaa26a
 
 ### Phase 2: Make the promotion prohibition an invariant
 
 #### Automated
 
-- [ ] 2.1 New promotion tests pass: `scripts/test.sh ledger.tests.test_admin_identity.AdminIntegrityGuardTests`
-- [ ] 2.2 Bootstrap path unaffected: `scripts/test.sh ledger.tests.test_admin_identity.SyncAdminAccountTests`
-- [ ] 2.3 Whole suite stays green: `scripts/test.sh`
-- [ ] 2.4 The boot path still reconciles: `set -a; . ./.env; set +a; uv run python manage.py migrate` completes without raising
-- [ ] 2.5 Linting passes: `scripts/lint.sh`
-- [ ] 2.6 Type checking passes: `scripts/typecheck.sh`
+- [x] 2.1 New promotion tests pass: `scripts/test.sh ledger.tests.test_admin_identity.AdminIntegrityGuardTests`
+- [x] 2.2 Bootstrap path unaffected: `scripts/test.sh ledger.tests.test_admin_identity.SyncAdminAccountTests`
+- [x] 2.3 Whole suite stays green: `scripts/test.sh`
+- [x] 2.4 The boot path still reconciles: `set -a; . ./.env; set +a; uv run python manage.py migrate` completes without raising
+- [x] 2.5 Linting passes: `scripts/lint.sh`
+- [x] 2.6 Type checking passes: `scripts/typecheck.sh`
 
 #### Manual
 
-- [ ] 2.7 In `manage.py shell`, `u = User.objects.get(username='<saver>'); u.is_superuser = True; u.save()` raises `PermissionDenied`
-- [ ] 2.8 Restarting the local server still boots cleanly (`check_admin_in_sync` passes)
+- [x] 2.7 In `manage.py shell`, `u = User.objects.get(username='<saver>'); u.is_superuser = True; u.save()` raises `PermissionDenied`
+- [x] 2.8 Restarting the local server still boots cleanly (`check_admin_in_sync` passes)
 
 ### Phase 3: Refuse the unrecoverable-account escape hatch
 

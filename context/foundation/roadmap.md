@@ -3,7 +3,7 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-10-01
+updated: 2026-10-02
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -66,7 +66,7 @@ milestone matters if it does not work.
 | ---- | ---------------------------------- | ------------------------------------------------------------------------------ | ----------------- | ------------------------------- | -------- |
 | F-01 | `ledger-app-foundation`            | (foundation) ledger app exists with money-as-minor-units and type/lint gates    | —                 | Business Logic, NFR §durability | done        |
 | F-02 | `admin-credential-bootstrap`       | (foundation) admin identity comes from operator config or the app refuses to boot | —               | Access Control, NFR §admin-credential | done |
-| S-01 | `admin-creates-saver-account`      | Admin creates a saver account with a username and an initial password           | F-02              | FR-001                          | proposed |
+| S-01 | `admin-creates-saver-account`      | Admin creates a saver account with a username and an initial password           | F-02              | FR-001                          | in-progress |
 | S-02 | `saver-sign-in-and-password-change`| Saver signs in, signs out, and changes their own password                       | S-01              | FR-002, FR-003                  | proposed |
 | S-03 | `goals-with-balances`              | Saver creates a goal and sees every goal's balance plus the total               | F-01, S-02        | FR-006, FR-008, NFR §privacy    | proposed |
 | S-04 | `deposits-and-withdrawals`         | Saver records a deposit into, or a withdrawal from, one chosen goal             | S-03              | FR-010, FR-011                  | proposed |
@@ -179,7 +179,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   What makes it unforgiving rather than routine: the PRD has no password-reset path at all, so an
   account whose initial password is set wrong is unrecoverable by design and must be deleted and
   recreated.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-02: Saver signs in, signs out, and changes their own password
 

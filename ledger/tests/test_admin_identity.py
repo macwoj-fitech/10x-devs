@@ -246,6 +246,28 @@ class AdminIntegrityGuardTests(TestCase):
 
         self.assertFalse(User.objects.filter(pk=saver.pk, username=TEST_USERNAME).exists())
 
+    def test_promoting_a_saver_to_staff_is_blocked(self):
+        User = get_user_model()
+        saver = User.objects.create_user(username='a-saver', password='irrelevant')
+        saver.is_staff = True
+
+        with transaction.atomic():
+            with self.assertRaises(PermissionDenied):
+                saver.save()
+
+        self.assertFalse(User.objects.get(pk=saver.pk).is_staff)
+
+    def test_promoting_a_saver_to_superuser_is_blocked(self):
+        User = get_user_model()
+        saver = User.objects.create_user(username='a-saver', password='irrelevant')
+        saver.is_superuser = True
+
+        with transaction.atomic():
+            with self.assertRaises(PermissionDenied):
+                saver.save()
+
+        self.assertFalse(User.objects.get(pk=saver.pk).is_superuser)
+
     def test_ordinary_saver_edits_are_unaffected(self):
         User = get_user_model()
         saver = User.objects.create_user(username='a-saver', password='irrelevant')

@@ -54,3 +54,15 @@
 - **Problem**: The break and its restore produced a same-size file with an mtime in the same second as the test run, so Python reused the cached bytecode of the broken version. The full suite went red with exactly the break-check's failures (1 failure, 7 errors) even though the source was already restored and correct.
 - **Rule**: After a break-check restore, delete the restored module's `__pycache__/*.pyc` (and its test module's) before the next test run, and treat a red result that exactly matches the break-check's failures as stale bytecode before debugging the code.
 - **Applies to**: implement
+
+## Enumerate what a reused framework surface grants beyond the requirement
+
+- **Context**: any change that adopts a framework's built-in UI/admin surface instead of building one
+- **Problem**: F-02 reused Django's `UserAdmin` to satisfy FR-001, and that reuse silently also
+  granted the admin a password-reset route and a permissions block — powers the PRD forbids.
+  Nobody noticed until S-01 was questioned, and the gap was invisible to the one-admin startup
+  check because it never changed the privileged-row count.
+- **Rule**: When adopting a framework's built-in surface to satisfy a requirement, enumerate what
+  it grants beyond the requirement — not just what it satisfies — and narrow it before calling the
+  requirement done.
+- **Applies to**: frame, research, plan, plan-review, impl-review

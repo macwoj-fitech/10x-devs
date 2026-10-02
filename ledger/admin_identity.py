@@ -50,6 +50,12 @@ def guard_admin_integrity(sender, instance, **kwargs):
         raise PermissionDenied('The configured admin account cannot be demoted.')
     if not was_protected and becomes_reserved_name:
         raise PermissionDenied('This username is reserved for the configured admin account.')
+    # Gated on the transition so sync_admin_account's adopted row (protected by name) is unaffected.
+    if not was_protected and (
+        (instance.is_staff and not old.is_staff)
+        or (instance.is_superuser and not old.is_superuser)
+    ):
+        raise PermissionDenied('Only the configured admin account may be staff or superuser.')
 
 
 def check_admin_in_sync(using='default'):
