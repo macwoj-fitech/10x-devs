@@ -278,6 +278,31 @@ class HasDeletePermissionTests(TestCase):
 
 
 @override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
+class HasChangePermissionTests(TestCase):
+    def setUp(self):
+        self.model_admin = ProtectedUserAdmin(get_user_model(), AdminSite())
+        self.request = RequestFactory().get('/admin/auth/user/')
+        self.request.user = get_user_model().objects.create_superuser(
+            username='requesting-superuser', password='irrelevant',
+        )
+
+    def test_false_for_an_ordinary_saver(self):
+        saver = get_user_model().objects.create_user(username='a-saver', password='irrelevant')
+
+        self.assertFalse(self.model_admin.has_change_permission(self.request, saver))
+
+    def test_true_for_the_protected_admin(self):
+        sync_admin_account('default')
+        admin_user = get_user_model().objects.get(username=TEST_USERNAME)
+
+        self.assertTrue(self.model_admin.has_change_permission(self.request, admin_user))
+
+    def test_true_when_no_object_is_given(self):
+        # Django's add view checks change permission with no object; denying here breaks creation.
+        self.assertTrue(self.model_admin.has_change_permission(self.request))
+
+
+@override_settings(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD=TEST_PASSWORD)
 class PostMigrateReceiverSurvivesGcTests(TestCase):
     def test_sync_runs_on_post_migrate_after_forced_gc(self):
         # The receiver connected in LedgerConfig.ready() is a local closure; a plain

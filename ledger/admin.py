@@ -19,6 +19,12 @@ class ProtectedAdminUserCreationForm(AdminUserCreationForm):
 class ProtectedUserAdmin(DjangoUserAdmin):
     add_form = ProtectedAdminUserCreationForm
 
+    def has_change_permission(self, request, obj=None):
+        # obj is None on the add view and the changelist; denying there would break FR-001/FR-004.
+        if obj is not None and not is_protected_admin(obj):
+            return False
+        return super().has_change_permission(request, obj)
+
     def has_delete_permission(self, request, obj=None):
         if obj is not None and is_protected_admin(obj):
             return False
