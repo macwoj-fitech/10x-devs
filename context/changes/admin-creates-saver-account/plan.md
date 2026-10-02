@@ -44,7 +44,9 @@ An admin signed into `/admin/` can create a saver account with a username and an
 password, see that saver in the user list, and delete that saver — and can do nothing else to
 it. Opening a saver's row shows a readonly page with no Save buttons; the password route
 returns 403; submitting the change form returns 403. Promotion is refused from the admin UI
-*and* from a shell, a data migration, or any later code path. Choosing "Disabled" for
+*and* for any existing row saved through `User.save()`; `QuerySet.update()`, `bulk_*`, data
+migrations and new privileged rows bypass it and are caught by the boot-time
+`check_admin_in_sync` and `sync_admin_account` instead. Choosing "Disabled" for
 password-based authentication is refused with an explicit error instead of silently minting
 an unrecoverable account.
 
@@ -216,8 +218,10 @@ admin, `True` when `obj` is `None`.
 
 ### Overview
 
-Add the model-layer rule so "a saver may never become staff or superuser" holds from a shell
-session, a data migration, or any future code path — not only through the admin UI.
+Add the model-layer rule so "a saver may never become staff or superuser" holds for any
+existing row saved through `User.save()` — not only through the admin UI. Paths that skip
+`pre_save` (`QuerySet.update()`, `bulk_*`, data migrations, row creation) are backstopped by
+the boot-time `check_admin_in_sync` and `sync_admin_account` at `migrate`.
 
 ### Changes Required:
 

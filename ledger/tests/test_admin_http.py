@@ -94,6 +94,25 @@ class AdminSaverRoutesTests(TestCase):
         self.assertFalse(self.saver.is_staff)
         self.assertFalse(self.saver.is_superuser)
 
+    def test_a_harmless_edit_through_the_change_form_is_forbidden(self):
+        # No promotion here, so only the has_change_permission override can produce the 403.
+        response = self.client.post(
+            reverse('admin:auth_user_change', args=[self.saver.pk]),
+            {
+                'username': SAVER_USERNAME,
+                'first_name': 'Edited',
+                'is_active': 'on',
+                'last_login_0': '',
+                'last_login_1': '',
+                'date_joined_0': '2026-01-01',
+                'date_joined_1': '00:00:00',
+            },
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.saver.refresh_from_db()
+        self.assertEqual(self.saver.first_name, '')
+
     def test_changelist_lists_the_saver(self):
         response = self.client.get(reverse('admin:auth_user_changelist'))
 

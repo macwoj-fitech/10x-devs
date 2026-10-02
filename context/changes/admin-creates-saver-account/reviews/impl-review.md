@@ -33,7 +33,7 @@
   - Tradeoff: Leaves the bypass paths open; they are covered only by the boot check, which rejects the state rather than preventing it.
   - Confidence: HIGH — the receiver wiring in `ledger/apps.py` and the early return are directly readable.
   - Blind spot: Whether the owner wants a create-time rule instead; that would need `HasChangePermissionTests.setUp` and `HasDeletePermissionTests.setUp` (both call `create_superuser`) reworked.
-- **Decision**: PENDING
+- **Decision**: FIXED via narrowed wording in plan.md and docstring
 
 ### F2 — HTTP test 5 cannot prove the permission override works
 
@@ -47,7 +47,7 @@
   - Tradeoff: One more test; the change-form payload is long and must stay valid for the "override removed" case to fail meaningfully.
   - Confidence: HIGH — the mechanism was observed during the break-check.
   - Blind spot: None significant.
-- **Decision**: PENDING
+- **Decision**: FIXED via new HTTP test for harmless change-form edit
 
 ### F3 — Plan text is imprecise or out of date
 

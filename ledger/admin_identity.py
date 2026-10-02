@@ -32,7 +32,11 @@ def guard_admin_deletion(sender, instance, **kwargs):
 
 def guard_admin_integrity(sender, instance, **kwargs):
     """`pre_save` receiver: stop the protected admin from being demoted/renamed away via
-    an edit, and stop any other row from being renamed into the reserved admin username."""
+    an edit, and stop any other row from being renamed into the reserved admin username.
+
+    Covers existing rows saved through `User.save()` only. `.update()`, `bulk_*`, data
+    migrations and row creation skip it; `check_admin_in_sync` and `sync_admin_account` are
+    the backstop for those."""
     if not instance.pk:
         return  # new rows: the add form's validator already blocks the reserved name
 
