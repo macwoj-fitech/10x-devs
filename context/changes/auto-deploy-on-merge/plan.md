@@ -264,14 +264,14 @@ Forward-only: `migrate` is the only schema command; destructive migrations remai
 
 #### Automated
 
-- [x] 2.1 Both workflow files parse as YAML
-- [x] 2.2 `deploy.yml` has no `concurrency` key and no third-party deploy action
-- [ ] 2.3 The PR's own `Tests` run passes on its branch (gate unchanged)
-- [x] 2.4 Lint and type gates unaffected: `scripts/lint.sh && scripts/typecheck.sh`
+- [x] 2.1 Both workflow files parse as YAML — 7eb55d6
+- [x] 2.2 `deploy.yml` has no `concurrency` key and no third-party deploy action — 7eb55d6
+- [x] 2.3 The PR's own `Tests` run passes on its branch (gate unchanged) — 7eb55d6
+- [x] 2.4 Lint and type gates unaffected: `scripts/lint.sh && scripts/typecheck.sh` — 7eb55d6
 
 #### Manual
 
-- [ ] 2.5 The four repository secrets exist and `DEPLOY_KNOWN_HOSTS` contains the FROG host key line
+- [x] 2.5 The four repository secrets exist and `DEPLOY_KNOWN_HOSTS` contains the FROG host key line
 - [ ] 2.6 Merging this PR to `main` triggers exactly one `Deploy` run (and no separate `Tests` run) that goes green
 - [ ] 2.7 A `workflow_dispatch` run with an older `ref` skips the test job and redeploys that commit
 - [ ] 2.8 Dispatching with a SHA of an unmerged branch is rejected by the server script and the run is red
