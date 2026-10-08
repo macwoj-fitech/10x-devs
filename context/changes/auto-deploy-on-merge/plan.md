@@ -264,10 +264,10 @@ Forward-only: `migrate` is the only schema command; destructive migrations remai
 
 #### Automated
 
-- [ ] 2.1 Both workflow files parse as YAML
-- [ ] 2.2 `deploy.yml` has no `concurrency` key and no third-party deploy action
+- [x] 2.1 Both workflow files parse as YAML
+- [x] 2.2 `deploy.yml` has no `concurrency` key and no third-party deploy action
 - [ ] 2.3 The PR's own `Tests` run passes on its branch (gate unchanged)
-- [ ] 2.4 Lint and type gates unaffected: `scripts/lint.sh && scripts/typecheck.sh`
+- [x] 2.4 Lint and type gates unaffected: `scripts/lint.sh && scripts/typecheck.sh`
 
 #### Manual
 

@@ -1,6 +1,11 @@
 name: Tests
 
-on: [push, pull_request]
+on:
+  push:
+    # main is covered by deploy.yml, which calls this workflow as its gate.
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
 
 jobs:
   test:
