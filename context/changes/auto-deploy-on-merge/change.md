@@ -1,9 +1,9 @@
 ---
 change_id: auto-deploy-on-merge
 title: Merging to main deploys to the live server
-status: implementing
+status: impl_reviewed
 created: 2026-10-07
-updated: 2026-10-07
+updated: 2026-10-08
 archived_at: null
 ---
 

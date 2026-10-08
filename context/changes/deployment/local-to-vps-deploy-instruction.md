@@ -240,11 +240,18 @@ Done once by a human over the `ssh` + `sudo su` path from [Part 3](#0-connect); 
 it (the `sudo` password is human-only). The result: the CI key can run exactly one root-owned
 script, which takes a commit SHA, and nothing else. CI never gets a shell or root.
 
-**1. Install the deploy script, root-owned.** On the server, as root, from an up-to-date checkout:
+**1. Install the deploy script, root-owned.** On the server, as root. The script is read from
+`origin/main` without touching the checkout, because after the first deploy the checkout is a
+detached HEAD and `git pull` fails there:
 
 ```sh
-su app -s /bin/sh -c 'cd /opt/money-allocation/src; git pull --ff-only'
-install -o root -g root -m 0755 /opt/money-allocation/src/scripts/vps_deploy.sh /usr/local/sbin/deploy-money-allocation
+su app -s /bin/sh -c 'cd /opt/money-allocation/src; git fetch --quiet origin'
+tmp=$(mktemp)
+su app -s /bin/sh -c 'cd /opt/money-allocation/src; git show origin/main:scripts/vps_deploy.sh' > "$tmp"
+test ! -d /usr/local/sbin/deploy-money-allocation    # install would silently put the file inside a directory
+install -o root -g root -m 0755 "$tmp" /usr/local/sbin/deploy-money-allocation
+rm -f "$tmp"
+ls -l /usr/local/sbin/deploy-money-allocation        # must show one -rwxr-xr-x root root file
 command -v flock curl      # both must resolve; busybox ships flock, apk add curl if missing
 ```
 
@@ -314,6 +321,13 @@ tail -50 /var/log/money-allocation/app.log     # access log
 ```sh
 su app -s /bin/sh -c 'cd /opt/money-allocation/src; set -a; . /etc/money-allocation.env; set +a; .venv/bin/gunicorn money_allocation.wsgi:application --bind 0.0.0.0:20541 --workers 1 --threads 4'
 ```
+
+**Never cancel a running Deploy workflow.** `trap '' HUP PIPE` in the script protects only the
+shell; once the SSH client is gone, the next write by `migrate`, `uv` or `git` fails with
+BrokenPipe. MariaDB DDL is not transactional, so a cancelled `migrate` can leave the schema
+half-applied. The workflow has no `concurrency` group on purpose, so nothing cancels runs
+automatically. If a run was cancelled anyway, check `manage.py showmigrations`, then redeploy the
+same SHA.
 
 **Rolling back code** — the deploy is a git checkout, so:
 

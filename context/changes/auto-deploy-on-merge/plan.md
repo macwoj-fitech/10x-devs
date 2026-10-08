@@ -60,7 +60,7 @@ Replace `scripts/launch_vps.sh` with a validated, lock-serialised deploy script 
 **Contract**:
 - Single argument: a 40-hex-character commit SHA. Anything else exits 2 before touching git, the lock or the service. Input arrives via the forced command's `$SSH_ORIGINAL_COMMAND`.
 - Rejects a SHA that is not an ancestor of `origin/main` (after `git fetch`), so dispatch cannot deploy an unmerged branch.
-- Takes a blocking `flock` on a lock file before any mutation, and ignores SIGHUP so a dropped SSH session or cancelled run lets an in-flight deploy finish.
+- Takes a blocking `flock` on a lock file before any mutation, and ignores SIGHUP/SIGPIPE in the shell. That does not protect child processes writing to a closed channel, so cancelling a deploy run is unsafe and documented as such in the runbook.
 - As `app`: `git fetch`, `git checkout --detach <sha>`, `uv sync --frozen --python-preference only-system --no-install-package mysqlclient`, `uv pip install --no-deps` of the single `/opt/wheels/mysqlclient-*.whl` (fails unless exactly one matches), then `migrate` and `collectstatic --noinput` via `.venv/bin/python` after sourcing `/etc/money-allocation.env`. Never `uv run`.
 - As root: `rc-service money-allocation restart`; then polls `http://127.0.0.1:20541/healthz` with retries and fails unless it returns 200.
 - Runs `check --deploy` and fails if any warning ID other than `security.W004` and `security.W008` appears; the allowlist is a named constant at the top with a comment saying why (TLS terminates at FROG's proxy).
@@ -128,7 +128,7 @@ Add `deploy.yml`, make the existing CI callable as the gate, and wire plain `ssh
 
 **Contract**:
 - Triggers: `push` to `main`; `workflow_dispatch` with an optional string input `ref` (SHA, tag or branch; default empty meaning the run's own SHA).
-- `permissions: contents: read`. No `concurrency` group (queueing is the server lock's job).
+- `permissions: contents: read`. No `concurrency` group (queueing is the server lock's job; cancelling a deploy run is unsafe).
 - Job `test`: `uses: ./.github/workflows/tests.yml`, only for `push` events.
 - Job `deploy`: `needs: test`, runs when `test` succeeded or the event is `workflow_dispatch` (rollback skips the suite by decision). Checks out with full history, resolves `ref` (or `github.sha`) to a full 40-hex SHA with `git rev-parse --verify <ref>^{commit}`, writes the CI key and pinned `known_hosts` from secrets with strict host-key checking, and runs `ssh -p <port> frog@<host> <sha>`. Fails on any non-zero exit.
 - Then waits on `https://frog03-20541.wykr.es/healthz` with retries (`curl --fail --retry`) and fails unless it returns 200.
@@ -246,19 +246,19 @@ Forward-only: `migrate` is the only schema command; destructive migrations remai
 
 #### Automated
 
-- [x] 1.1 Script parses under busybox-style sh: `sh -n scripts/vps_deploy.sh`
-- [x] 1.2 Script rejects bad input before any side effect: `sh scripts/vps_deploy.sh not-a-sha; test $? -eq 2`
-- [x] 1.3 Script rejects missing input: `sh scripts/vps_deploy.sh; test $? -eq 2`
-- [x] 1.4 ShellCheck is clean: `shellcheck scripts/vps_deploy.sh` (runs in CI; locally only if installed)
-- [x] 1.5 Existing gates unaffected: `scripts/lint.sh && scripts/typecheck.sh`
-- [x] 1.6 `launch_vps.sh` is gone and nothing references it: `test ! -e scripts/launch_vps.sh`
+- [x] 1.1 Script parses under busybox-style sh: `sh -n scripts/vps_deploy.sh` — da0bd69
+- [x] 1.2 Script rejects bad input before any side effect: `sh scripts/vps_deploy.sh not-a-sha; test $? -eq 2` — da0bd69
+- [x] 1.3 Script rejects missing input: `sh scripts/vps_deploy.sh; test $? -eq 2` — da0bd69
+- [x] 1.4 ShellCheck is clean: `shellcheck scripts/vps_deploy.sh` (runs in CI; locally only if installed) — da0bd69
+- [x] 1.5 Existing gates unaffected: `scripts/lint.sh && scripts/typecheck.sh` — da0bd69
+- [x] 1.6 `launch_vps.sh` is gone and nothing references it: `test ! -e scripts/launch_vps.sh` — da0bd69
 
 #### Manual
 
-- [x] 1.7 Operator completed the one-time setup on the VPS and the script is installed root-owned
-- [x] 1.8 From the laptop with the CI key only, deploying the current `main` SHA exits 0
-- [x] 1.9 The same key with another command or a non-SHA argument is refused and gives no shell
-- [x] 1.10 Two simultaneous invocations run one after the other, not interleaved
+- [x] 1.7 Operator completed the one-time setup on the VPS and the script is installed root-owned — da0bd69
+- [x] 1.8 From the laptop with the CI key only, deploying the current `main` SHA exits 0 — da0bd69
+- [x] 1.9 The same key with another command or a non-SHA argument is refused and gives no shell — da0bd69
+- [x] 1.10 Two simultaneous invocations run one after the other, not interleaved — da0bd69
 
 ### Phase 2: Deploy workflow
 

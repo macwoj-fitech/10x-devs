@@ -32,7 +32,7 @@ esac
 
 [ "$(id -u)" -eq 0 ] || die "must run as root"
 
-# A dropped SSH session or cancelled run must not kill a deploy half-way.
+# Shell-only: children still hit BrokenPipe on a closed channel, so never cancel a deploy run.
 trap '' HUP PIPE
 
 as_app() {
@@ -51,6 +51,8 @@ as_app 'git fetch --quiet origin'
 as_app "git merge-base --is-ancestor $sha origin/main" \
     || die "$sha is not an ancestor of origin/main; refusing to deploy"
 
+# Recovery after a failed uv sync is to redeploy this commit, so record it first.
+say "previous commit $(as_app 'git rev-parse --short HEAD')"
 as_app "git checkout --quiet --detach $sha"
 
 # uv.lock has no Linux mysqlclient wheel, so sync without it and install the prebuilt one after.
@@ -89,13 +91,24 @@ done
 
 check_output=$(as_app_env '.venv/bin/python manage.py check --deploy 2>&1') \
     || die "check --deploy failed: $check_output"
+# Django exits 0 on warnings, so parsed IDs are the only gate; the count catches a missed ID.
+summary=$(printf '%s\n' "$check_output" | grep '^System check identified' || true)
+case $summary in
+    *"no issues"*) reported=0 ;;
+    *) reported=$(printf '%s\n' "$summary" | sed -n 's/^System check identified \([0-9][0-9]*\) issue.*/\1/p') ;;
+esac
+[ -n "$reported" ] || die "could not read the issue count from check --deploy: $check_output"
 unexpected=
-for id in $(printf '%s\n' "$check_output" | grep -oE '\([a-z_]+\.[A-Z][0-9]+\)' | tr -d '()'); do
+parsed=0
+for id in $(printf '%s\n' "$check_output" | grep -oE '\([a-z_0-9]+\.[A-Z][0-9]+\)' | tr -d '()'); do
+    parsed=$((parsed + 1))
     case " $ALLOWED_WARNINGS " in
         *" $id "*) ;;
         *) unexpected="$unexpected $id" ;;
     esac
 done
+[ "$parsed" -eq "$reported" ] \
+    || die "check --deploy reported $reported issues but $parsed IDs were parsed: $check_output"
 [ -z "$unexpected" ] || die "check --deploy reported unexpected warnings:$unexpected"
 
 say "deployed $(printf '%.7s' "$sha")"
