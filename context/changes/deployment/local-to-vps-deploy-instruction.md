@@ -234,6 +234,72 @@ automation currently covers and the most likely thing to break. Confirm the page
 
 ---
 
+## One-time CI access setup
+
+Done once by a human over the `ssh` + `sudo su` path from [Part 3](#0-connect); agents never run
+it (the `sudo` password is human-only). The result: the CI key can run exactly one root-owned
+script, which takes a commit SHA, and nothing else. CI never gets a shell or root.
+
+**1. Install the deploy script, root-owned.** On the server, as root, from an up-to-date checkout:
+
+```sh
+su app -s /bin/sh -c 'cd /opt/money-allocation/src; git pull --ff-only'
+install -o root -g root -m 0755 /opt/money-allocation/src/scripts/vps_deploy.sh /usr/local/sbin/deploy-money-allocation
+command -v flock curl      # both must resolve; busybox ships flock, apk add curl if missing
+```
+
+The copy is deliberate: `app` owns the checkout, so running the repo file directly as root would
+let `app` alter what root executes.
+
+**2. Generate a CI-only keypair** on the laptop, with no passphrase (CI cannot type one):
+
+```sh
+ssh-keygen -t ed25519 -N '' -C github-actions-deploy -f ~/.ssh/money-allocation-ci
+```
+
+**3. Restrict the key in `/home/frog/.ssh/authorized_keys`** — one line, public key from
+`money-allocation-ci.pub`:
+
+```
+restrict,command="sudo -n /usr/local/sbin/deploy-money-allocation \"$SSH_ORIGINAL_COMMAND\"" ssh-ed25519 AAAA... github-actions-deploy
+```
+
+`restrict` turns off pty, port/agent/X11 forwarding. Whatever the client asks to run arrives only as
+`$SSH_ORIGINAL_COMMAND`, which the script accepts only if it is a 40-character lowercase hex SHA.
+
+**4. Allow `frog` to run that script without a password, and nothing else:**
+
+```sh
+echo 'frog ALL=(root) NOPASSWD: /usr/local/sbin/deploy-money-allocation' > /etc/sudoers.d/money-allocation-deploy
+chmod 0440 /etc/sudoers.d/money-allocation-deploy
+visudo -cf /etc/sudoers.d/money-allocation-deploy
+```
+
+**5. Capture the host key** for the `DEPLOY_KNOWN_HOSTS` secret, and compare its fingerprint with
+the server's own before trusting it:
+
+```sh
+ssh-keyscan -p 10541 -t ed25519 frog03.mikr.us        # laptop; paste the output line into the secret
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub      # server; fingerprint must match
+```
+
+**6. Prove it from the laptop** with the CI key only (`<sha>` = a commit already on `origin/main`):
+
+```sh
+ssh -i ~/.ssh/money-allocation-ci -p 10541 frog@frog03.mikr.us <sha>     # deploys, exits 0
+ssh -i ~/.ssh/money-allocation-ci -p 10541 frog@frog03.mikr.us whoami    # refused (exit 2), no shell
+ssh -i ~/.ssh/money-allocation-ci -p 10541 frog@frog03.mikr.us           # refused (exit 2), no shell
+```
+
+Two deploys started at once must run one after the other: the second prints
+`deploy: waiting for deploy lock` until the first finishes.
+
+**Changing the deploy steps later** means editing `scripts/vps_deploy.sh` in git **and**
+re-running the `install` command from step 1 by hand. A deploy never updates its own script, the
+init script or `/etc/money-allocation.env`.
+
+---
+
 ## If something breaks
 
 **Check the logs first.** Alpine has no journald; everything is in files:

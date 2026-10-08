@@ -39,6 +39,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The script only ever runs on the VPS, so CI is the one place a shell mistake gets caught.
+      - name: ShellCheck
+        run: shellcheck scripts/vps_deploy.sh
+
       # Service containers start before checkout, so init.sql cannot be mounted as a volume the
       # way docker-compose.yml does it. Piping the same file keeps one source of truth.
       - name: Apply production-matching grants

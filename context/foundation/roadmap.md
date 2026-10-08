@@ -3,7 +3,7 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-10-02
+updated: 2026-10-07
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -75,7 +75,7 @@ milestone matters if it does not work.
 | S-07 | `goal-transaction-history`         | Saver sees one goal's transactions in chronological order                       | S-04              | FR-009                          | proposed |
 | S-08 | `delete-empty-goal`                | Saver deletes a goal whose balance is zero                                      | S-03              | FR-007                          | proposed |
 | S-09 | `admin-user-list-and-deletion`     | Admin lists usernames and deletes a saver with all their goals and transactions | F-02, S-01, S-04  | FR-004, FR-005                  | proposed |
-| S-10 | `auto-deploy-on-merge`             | Operator merges to `main` and the live server updates without an SSH session    | F-01              | MS-01                           | proposed |
+| S-10 | `auto-deploy-on-merge`             | Operator merges to `main` and the live server updates without an SSH session    | F-01              | MS-01                           | in-progress |
 
 ## Streams
 
@@ -350,7 +350,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   competes directly with the slices that prove the product. The real hazard is the one
   `infrastructure.md` already names — the pipeline only ever migrates forward and must never attempt
   to auto-reverse a migration, since there is no staging server to catch a destructive one.
-- **Status:** proposed
+- **Status:** in-progress
 
 ## Backlog Handoff
 
