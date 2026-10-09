@@ -11,8 +11,8 @@ related:
 # Local Development → VPS Deploy Runbook
 
 The working loop: **develop on a feature branch locally → verify everything verifiable locally →
-merge to `main` and push → pull and restart on the VPS.** Deployment is manual (Phase 1); a
-GitHub Actions `deploy.yml` is Phase 2 and will copy its commands verbatim from Part 3.
+merge to `main` and push → deploy to the VPS.** Pushing to `main` runs the `Deploy` GitHub Actions
+workflow automatically; Part 3 is the manual fallback that workflow was built from.
 
 Every command below was executed and verified on 2026-09-28. Commands are not interchangeable
 between environments — in particular `uv run` works locally and **must never** be used on the
@@ -156,6 +156,10 @@ engine and minor version FROG runs, so a green CI is real evidence about product
 ---
 
 ## Part 3 — Deploy to the VPS
+
+> Routine deploys are automated: a push to `main` runs `.github/workflows/deploy.yml`, which
+> runs `scripts/vps_deploy.sh` on the server. The manual steps below are the fallback (CI down,
+> or debugging the script).
 
 ### 0. Connect
 
@@ -329,13 +333,13 @@ half-applied. The workflow has no `concurrency` group on purpose, so nothing can
 automatically. If a run was cancelled anyway, check `manage.py showmigrations`, then redeploy the
 same SHA.
 
-**Rolling back code** — the deploy is a git checkout, so:
+**Rolling back code** — dispatch the `Deploy` workflow (Actions → Deploy → Run workflow) with
+`ref` set to the good commit SHA. It skips the test job and redeploys that commit. The commit
+must be an ancestor of `origin/main`.
 
-```sh
-su app -s /bin/sh -c 'cd /opt/money-allocation/src; git log --oneline -5'
-su app -s /bin/sh -c 'cd /opt/money-allocation/src; git checkout <good-commit>'
-# repeat steps 2–4
-```
+A manual `git checkout <good-commit>` on the server leaves a detached HEAD, which breaks the
+`git pull --ff-only` in step 1; return to the branch with `git checkout main` before using it.
+The automated script checks out by SHA and is unaffected.
 
 **Rolling back a migration is not symmetric with rolling back code.** Reverting the checkout
 does *not* undo schema changes, and a data-destroying migration is not recoverable — there is

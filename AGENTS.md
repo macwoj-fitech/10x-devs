@@ -116,6 +116,14 @@ the whole repo: ruff selects `E,F,I,B,UP` at line length 100; mypy runs at defau
 with django, MySQLdb and whitenoise stubs waived, except `ledger.money`, which is held to
 `disallow_untyped_defs`. New money arithmetic belongs in that module.
 
+## Deploy
+
+Pushing to `main` deploys to the VPS automatically: [.github/workflows/deploy.yml](.github/workflows/deploy.yml)
+gates on CI, then runs [scripts/vps_deploy.sh](scripts/vps_deploy.sh) on the server over SSH. A
+`workflow_dispatch` with `ref` redeploys an older commit. Never cancel a running Deploy run, and
+changing the script means the operator must re-install it on the server (see the runbook in
+[context/changes/deployment/local-to-vps-deploy-instruction.md](context/changes/deployment/local-to-vps-deploy-instruction.md)).
+
 ## Where to look next
 
 - [context/foundation/prd.md](context/foundation/prd.md) — requirements, acceptance
