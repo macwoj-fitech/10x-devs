@@ -272,21 +272,21 @@ Forward-only: `migrate` is the only schema command; destructive migrations remai
 #### Manual
 
 - [x] 2.5 The four repository secrets exist and `DEPLOY_KNOWN_HOSTS` contains the FROG host key line
-- [ ] 2.6 Merging this PR to `main` triggers exactly one `Deploy` run (and no separate `Tests` run) that goes green
-- [ ] 2.7 A `workflow_dispatch` run with an older `ref` skips the test job and redeploys that commit
-- [ ] 2.8 Dispatching with a SHA of an unmerged branch is rejected by the server script and the run is red
+- [x] 2.6 Merging this PR to `main` triggers exactly one `Deploy` run (and no separate `Tests` run) that goes green
+- [x] 2.7 A `workflow_dispatch` run with an older `ref` skips the test job and redeploys that commit
+- [x] 2.8 Dispatching with a SHA of an unmerged branch is rejected by the server script and the run is red
 
 ### Phase 3: Docs correction and live proof
 
 #### Automated
 
-- [ ] 3.1 No stale references remain: `! grep -rn 'django-app restart\|launch_vps' context/foundation AGENTS.md scripts`
-- [ ] 3.2 Edited docs reference the new workflow: `grep -c 'deploy.yml' context/foundation/infrastructure.md` returns at least 1
-- [ ] 3.3 Gates unaffected: `scripts/lint.sh && scripts/typecheck.sh`
+- [x] 3.1 No stale references remain: `! grep -rn 'django-app restart\|launch_vps' context/foundation AGENTS.md scripts`
+- [x] 3.2 Edited docs reference the new workflow: `grep -c 'deploy.yml' context/foundation/infrastructure.md` returns at least 1
+- [x] 3.3 Gates unaffected: `scripts/lint.sh && scripts/typecheck.sh`
 
 #### Manual
 
 - [ ] 3.4 A real push to `main` deploys end to end and the public `/healthz` returns 200
 - [ ] 3.5 The admin login works in a browser after an automated deploy (styled page, successful POST)
 - [ ] 3.6 A rollback dispatch to the previous SHA succeeds and the previous behaviour is live
-- [ ] 3.7 A deliberately failing step (for example a bad `ref`) leaves the run red and the server on its previous commit
+- [x] 3.7 A deliberately failing step (for example a bad `ref`) leaves the run red and the server on its previous commit
