@@ -307,7 +307,8 @@ Two deploys started at once must run one after the other: the second prints
 
 **Changing the deploy steps later** means editing `scripts/vps_deploy.sh` in git **and**
 re-running the `install` command from step 1 by hand. A deploy never updates its own script, the
-init script or `/etc/money-allocation.env`.
+init script or `/etc/money-allocation.env`. See [CD-setup.md](CD-setup.md) for when a re-install
+is needed and the exact procedure.
 
 ---
 
