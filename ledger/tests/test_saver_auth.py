@@ -1,8 +1,9 @@
-from django.contrib.auth import get_user_model
+from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.test import RequestFactory, TestCase, override_settings
+from django.urls import reverse
 from django.views import View
 
 from ledger.access import SaverRequiredMixin
@@ -81,3 +82,208 @@ class SaverAccessTests(TestCase):
 
         with self.assertRaises(PermissionDenied):
             _ProtectedView.as_view()(request)
+
+
+@override_settings(
+    ADMIN_USERNAME=TEST_USERNAME,
+    ADMIN_PASSWORD=TEST_PASSWORD,
+    SECURE_SSL_REDIRECT=False,
+)
+class SaverHttpTests(TestCase):
+    NEW_PASSWORD = 'Brand-New-Passphrase-42'
+
+    def setUp(self):
+        User = get_user_model()
+        User.objects.all().delete()
+        sync_admin_account('default')
+        self.admin_user = User.objects.get(username=TEST_USERNAME)
+        self.saver = User.objects.create_user(username=SAVER_USERNAME, password=SAVER_PASSWORD)
+
+    def _sign_in(self, username, password, **extra):
+        return self.client.post(
+            reverse('login'), {'username': username, 'password': password, **extra},
+        )
+
+    def _change_password(self, old, new1, new2=None):
+        return self.client.post(reverse('password_change'), {
+            'old_password': old,
+            'new_password1': new1,
+            'new_password2': new1 if new2 is None else new2,
+        })
+
+    def _is_signed_in(self):
+        return '_auth_user_id' in self.client.session
+
+    def _errors(self, response):
+        return response.context['form'].errors.as_json()
+
+    def _assert_password_is(self, password):
+        self.assertIsNotNone(authenticate(username=SAVER_USERNAME, password=password))
+
+    def test_valid_credentials_sign_in_and_redirect_home(self):
+        response = self._sign_in(SAVER_USERNAME, SAVER_PASSWORD)
+
+        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+        self.assertTrue(self._is_signed_in())
+
+    def test_wrong_password_and_unknown_username_get_the_same_error_and_no_session(self):
+        wrong = self._sign_in(SAVER_USERNAME, 'not-the-password')
+        unknown = self._sign_in('no-such-saver', 'not-the-password')
+
+        for response in (wrong, unknown):
+            self.assertEqual(response.status_code, 200)
+            self.assertFalse(self._is_signed_in())
+        self.assertEqual(self._errors(wrong), self._errors(unknown))
+
+    def test_admin_credentials_get_the_same_error_as_a_wrong_password(self):
+        admin_attempt = self._sign_in(TEST_USERNAME, TEST_PASSWORD)
+        wrong = self._sign_in(SAVER_USERNAME, 'not-the-password')
+
+        self.assertEqual(admin_attempt.status_code, 200)
+        self.assertFalse(self._is_signed_in())
+        self.assertEqual(self._errors(admin_attempt), self._errors(wrong))
+
+    def test_admin_sign_in_attempt_leaves_last_login_unchanged(self):
+        self._sign_in(TEST_USERNAME, TEST_PASSWORD)
+
+        self.admin_user.refresh_from_db()
+        self.assertIsNone(self.admin_user.last_login)
+
+    def test_a_local_next_is_honoured_after_sign_in(self):
+        response = self._sign_in(SAVER_USERNAME, SAVER_PASSWORD, next=reverse('password_change'))
+
+        self.assertRedirects(
+            response, reverse('password_change'), fetch_redirect_response=False,
+        )
+
+    def test_an_external_next_is_ignored_after_sign_in(self):
+        response = self._sign_in(
+            SAVER_USERNAME, SAVER_PASSWORD, next='https://evil.example/steal',
+        )
+
+        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+
+    def test_home_redirects_anonymous_visitors_to_login(self):
+        response = self.client.get(reverse('home'))
+
+        self.assertRedirects(response, '/accounts/login/?next=/', fetch_redirect_response=False)
+
+    def test_home_shows_the_signed_in_saver(self):
+        self.client.force_login(self.saver)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, SAVER_USERNAME)
+
+    def test_home_is_forbidden_to_the_admin_session(self):
+        self.client.force_login(self.admin_user)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_sign_out_rejects_get(self):
+        self.client.force_login(self.saver)
+
+        response = self.client.get(reverse('logout'))
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(self._is_signed_in())
+
+    def test_sign_out_post_ends_the_session_and_lands_on_login(self):
+        self.client.force_login(self.saver)
+
+        response = self.client.post(reverse('logout'))
+
+        self.assertRedirects(response, reverse('login'), fetch_redirect_response=False)
+        self.assertFalse(self._is_signed_in())
+
+    def test_home_offers_a_sign_out_form_posting_to_logout(self):
+        self.client.force_login(self.saver)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, f'<form method="post" action="{reverse("logout")}">')
+
+    def test_password_change_success_replaces_the_password_and_keeps_the_session(self):
+        self.client.force_login(self.saver)
+
+        response = self._change_password(SAVER_PASSWORD, self.NEW_PASSWORD)
+
+        self.assertRedirects(
+            response, reverse('password_change_done'), fetch_redirect_response=False,
+        )
+        self.assertIsNone(authenticate(username=SAVER_USERNAME, password=SAVER_PASSWORD))
+        self._assert_password_is(self.NEW_PASSWORD)
+        self.assertEqual(self.client.get(reverse('home')).status_code, 200)
+
+    def test_wrong_old_password_is_rejected_and_the_password_is_kept(self):
+        self.client.force_login(self.saver)
+
+        response = self._change_password('not-the-old-one', self.NEW_PASSWORD)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('old_password', response.context['form'].errors)
+        self._assert_password_is(SAVER_PASSWORD)
+
+    def test_weak_new_passwords_are_rejected_and_the_password_is_kept(self):
+        self.client.force_login(self.saver)
+        for weak in ('short', 'password', '12345678901'):
+            with self.subTest(weak=weak):
+                response = self._change_password(SAVER_PASSWORD, weak)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertIn('new_password2', response.context['form'].errors)
+                self._assert_password_is(SAVER_PASSWORD)
+
+    def test_mismatched_confirmation_is_rejected_and_the_password_is_kept(self):
+        self.client.force_login(self.saver)
+
+        response = self._change_password(
+            SAVER_PASSWORD, self.NEW_PASSWORD, 'Something-Else-Entirely-42',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('new_password2', response.context['form'].errors)
+        self._assert_password_is(SAVER_PASSWORD)
+
+    def test_anonymous_password_change_redirects_to_login_and_changes_nothing(self):
+        response = self._change_password(SAVER_PASSWORD, self.NEW_PASSWORD)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith('/accounts/login/'))
+        self._assert_password_is(SAVER_PASSWORD)
+
+    def test_admin_session_is_forbidden_from_password_change_and_keeps_its_password(self):
+        self.client.force_login(self.admin_user)
+
+        self.assertEqual(self.client.get(reverse('password_change')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('password_change_done')).status_code, 403)
+        response = self._change_password(TEST_PASSWORD, self.NEW_PASSWORD)
+
+        self.assertEqual(response.status_code, 403)
+        self.admin_user.refresh_from_db()
+        self.assertTrue(self.admin_user.check_password(TEST_PASSWORD))
+
+    def test_login_page_renders_the_project_template(self):
+        response = self.client.get(reverse('login'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'ledger/auth/login.html')
+        self.assertTemplateNotUsed(response, 'admin/base_site.html')
+
+    def test_saver_pages_render_project_templates_not_admin_chrome(self):
+        self.client.force_login(self.saver)
+        cases = [
+            ('home', 'ledger/home.html'),
+            ('password_change', 'ledger/auth/password_change.html'),
+            ('password_change_done', 'ledger/auth/password_change_done.html'),
+        ]
+        for name, template in cases:
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, template)
+                self.assertTemplateNotUsed(response, 'admin/base_site.html')

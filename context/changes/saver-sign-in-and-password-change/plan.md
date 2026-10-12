@@ -302,25 +302,25 @@ On production `CSRF_TRUSTED_ORIGINS` is already load-bearing for the admin login
 
 #### Automated
 
-- [x] 2.1 Existing and new tests pass: `scripts/test.sh`
-- [x] 2.2 Lint passes: `scripts/lint.sh`
-- [x] 2.3 Type check passes: `scripts/typecheck.sh`
-- [x] 2.4 System check passes: `scripts/check.sh`
+- [x] 2.1 Existing and new tests pass: `scripts/test.sh` — 79dbff1
+- [x] 2.2 Lint passes: `scripts/lint.sh` — 79dbff1
+- [x] 2.3 Type check passes: `scripts/typecheck.sh` — 79dbff1
+- [x] 2.4 System check passes: `scripts/check.sh` — 79dbff1
 
 #### Manual
 
-- [x] 2.5 `/accounts/login/` renders a readable unstyled form in a browser
-- [x] 2.6 Sign-in, the home page, sign-out and password change work end to end locally (private window if `/admin/` is also open)
+- [x] 2.5 `/accounts/login/` renders a readable unstyled form in a browser — 79dbff1
+- [x] 2.6 Sign-in, the home page, sign-out and password change work end to end locally (private window if `/admin/` is also open) — 79dbff1
 
 ### Phase 3: Tests and verification
 
 #### Automated
 
-- [ ] 3.1 Full suite passes on MariaDB 10.5: `scripts/test.sh`
-- [ ] 3.2 Lint passes: `scripts/lint.sh`
-- [ ] 3.3 Type check passes: `scripts/typecheck.sh`
-- [ ] 3.4 System check passes: `scripts/check.sh`
-- [ ] 3.5 The break-check (comment out the admin rejection in `SaverAuthenticationForm`) makes the admin-login test fail, and restoring it goes green again after deleting the stale `.pyc`
+- [x] 3.1 Full suite passes on MariaDB 10.5: `scripts/test.sh`
+- [x] 3.2 Lint passes: `scripts/lint.sh`
+- [x] 3.3 Type check passes: `scripts/typecheck.sh`
+- [x] 3.4 System check passes: `scripts/check.sh`
+- [x] 3.5 The break-check (comment out the admin rejection in `SaverAuthenticationForm`) makes the admin-login test fail, and restoring it goes green again after deleting the stale `.pyc`
 
 #### Manual
 
