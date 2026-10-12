@@ -29,10 +29,13 @@
   later output snapshots become interleaved/jumbled across calls, sometimes replaying a stale
   leftover run from earlier in the session (e.g. an old "24 tests" result shown next to a real
   "30 tests" run) that looks like a real regression but isn't.
-- **Rule**: For any command that takes more than a couple seconds, redirect output to a log
-  file with a trailing exit-code echo (`... > /tmp/x.log 2>&1; echo EXIT=$? >> /tmp/x.log`) and
-  read the file afterward with `read_file`, instead of relying on live terminal scrollback
-  snapshots as the result.
+- **Rule**: Run `scripts/verify.sh` (sync) and trust only its `VERDICT:` line / exit code. Do not
+  read a still-growing log with `read_file` (it returned stale snapshots, e.g. 8 dots of a
+  finished run), and do not add `while`-wait loops, `setsid`/`nohup` launches or "diagnostic"
+  commands while the shell is busy — each one queues behind the stuck command. The root cause was
+  a 73s suite (PBKDF2 hashing in every `setUp`) outlasting idle-detection; keep the suite fast
+  (test runner uses MD5) so no waiting is ever needed. Only if a command is genuinely long, use
+  `mode=async` and end the turn until the completion notification arrives.
 - **Applies to**: implement, impl-review
 
 ## `rc-service status` can lie right after a crash — verify with a real health check

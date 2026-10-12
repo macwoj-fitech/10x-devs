@@ -1,0 +1,12 @@
+{% extends "ledger/base.html" %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+<p>Signed in as {{ user.get_username }}.</p>
+<form method="post" action="{% url 'logout' %}">
+  {% csrf_token %}
+  <button type="submit">Sign out</button>
+</form>
+<p><a href="{% url 'password_change' %}">Change password</a></p>
+{% endblock %}

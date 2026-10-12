@@ -289,28 +289,28 @@ On production `CSRF_TRUSTED_ORIGINS` is already load-bearing for the admin login
 
 #### Automated
 
-- [x] 1.1 Guard and form unit tests pass: `scripts/test.sh ledger.tests.test_saver_auth`
-- [x] 1.2 Lint passes: `scripts/lint.sh`
-- [x] 1.3 Type check passes: `scripts/typecheck.sh`
-- [x] 1.4 Django system check passes: `scripts/check.sh`
+- [x] 1.1 Guard and form unit tests pass: `scripts/test.sh ledger.tests.test_saver_auth` — c90333a
+- [x] 1.2 Lint passes: `scripts/lint.sh` — c90333a
+- [x] 1.3 Type check passes: `scripts/typecheck.sh` — c90333a
+- [x] 1.4 Django system check passes: `scripts/check.sh` — c90333a
 
 #### Manual
 
-- [x] 1.5 Reading the settings diff shows no other auth knob changed (no session, throttle or backend settings)
+- [x] 1.5 Reading the settings diff shows no other auth knob changed (no session, throttle or backend settings) — c90333a
 
 ### Phase 2: Views, URLs and templates
 
 #### Automated
 
-- [ ] 2.1 Existing and new tests pass: `scripts/test.sh`
-- [ ] 2.2 Lint passes: `scripts/lint.sh`
-- [ ] 2.3 Type check passes: `scripts/typecheck.sh`
-- [ ] 2.4 System check passes: `scripts/check.sh`
+- [x] 2.1 Existing and new tests pass: `scripts/test.sh`
+- [x] 2.2 Lint passes: `scripts/lint.sh`
+- [x] 2.3 Type check passes: `scripts/typecheck.sh`
+- [x] 2.4 System check passes: `scripts/check.sh`
 
 #### Manual
 
-- [ ] 2.5 `/accounts/login/` renders a readable unstyled form in a browser
-- [ ] 2.6 Sign-in, the home page, sign-out and password change work end to end locally (private window if `/admin/` is also open)
+- [x] 2.5 `/accounts/login/` renders a readable unstyled form in a browser
+- [x] 2.6 Sign-in, the home page, sign-out and password change work end to end locally (private window if `/admin/` is also open)
 
 ### Phase 3: Tests and verification
 

@@ -99,6 +99,15 @@ database. The VPS sources `/etc/money-allocation.env` with the identical `set -a
 idiom. Do not add `python-dotenv`/`django-environ`: a second config path is how local and
 production start to disagree.
 
+To verify a change, run **`scripts/verify.sh`** once (sync, no redirects). It runs lint,
+typecheck, check and test in ~3 s and ends with `VERDICT: ALL GATES PASSED` or
+`VERDICT: FAILED`; trust only that line and the exit code, never partial scrollback or a log read
+mid-run. If a command returns "no output", the shell is still busy: issue nothing else until it
+finishes. Don't launch background/`setsid` runs or `while` wait loops — they jam the shared
+terminal. Tests use a fast password hasher via
+[money_allocation/test_runner.py](money_allocation/test_runner.py), which is why the suite is
+sub-second; don't remove it.
+
 For `check`, `test`, lint and type-check use [scripts/check.sh](scripts/check.sh),
 [scripts/test.sh](scripts/test.sh), [scripts/lint.sh](scripts/lint.sh) and
 [scripts/typecheck.sh](scripts/typecheck.sh) instead of typing the commands by hand. The first two
