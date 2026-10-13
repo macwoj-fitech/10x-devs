@@ -3,7 +3,7 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-10-09
+updated: 2026-10-12
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -67,7 +67,7 @@ milestone matters if it does not work.
 | F-01 | `ledger-app-foundation`            | (foundation) ledger app exists with money-as-minor-units and type/lint gates    | —                 | Business Logic, NFR §durability | done        |
 | F-02 | `admin-credential-bootstrap`       | (foundation) admin identity comes from operator config or the app refuses to boot | —               | Access Control, NFR §admin-credential | done |
 | S-01 | `admin-creates-saver-account`      | Admin creates a saver account with a username and an initial password           | F-02              | FR-001                          | done |
-| S-02 | `saver-sign-in-and-password-change`| Saver signs in, signs out, and changes their own password                       | S-01              | FR-002, FR-003                  | proposed |
+| S-02 | `saver-sign-in-and-password-change`| Saver signs in, signs out, and changes their own password                       | S-01              | FR-002, FR-003                  | in-progress |
 | S-03 | `goals-with-balances`              | Saver creates a goal and sees every goal's balance plus the total               | F-01, S-02        | FR-006, FR-008, NFR §privacy    | proposed |
 | S-04 | `deposits-and-withdrawals`         | Saver records a deposit into, or a withdrawal from, one chosen goal             | S-03              | FR-010, FR-011                  | proposed |
 | S-05 | `interest-capitalization-split`    | Saver records an interest capitalization and sees it split across goals         | S-04              | US-01, FR-012                   | proposed |
@@ -196,7 +196,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   it is the only thing that stops the admin-issued initial password from staying a permanent route
   into the saver's ledger. The real work is not the auth logic — Django supplies it — but the first
   HTML layout in a repository that currently has none.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-03: Saver creates a goal and sees balances and the total
 
