@@ -324,7 +324,7 @@ On production `CSRF_TRUSTED_ORIGINS` is already load-bearing for the admin login
 
 #### Manual
 
-- [ ] 3.6 Create a saver via `/admin/` and sign in as that saver at `/accounts/login/`
-- [ ] 3.7 Change the password, sign out, and sign in with the new password; the old one fails
-- [ ] 3.8 Admin credentials are rejected at `/accounts/login/`, and an admin session at `/` shows a 403
-- [ ] 3.9 Hand-check that nothing renders with admin chrome on any saver page
+- [x] 3.6 Create a saver via `/admin/` and sign in as that saver at `/accounts/login/`
+- [x] 3.7 Change the password, sign out, and sign in with the new password; the old one fails
+- [x] 3.8 Admin credentials are rejected at `/accounts/login/`, and an admin session at `/` shows a 403
+- [x] 3.9 Hand-check that nothing renders with admin chrome on any saver page
