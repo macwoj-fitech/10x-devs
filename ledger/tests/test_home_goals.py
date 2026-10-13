@@ -1,0 +1,110 @@
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from ledger.admin_identity import sync_admin_account
+from ledger.goals import create_goal, goals_with_balances
+from ledger.models import Goal
+from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
+from ledger.tests.test_admin_http import SAVER_USERNAME
+from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
+
+User = get_user_model()
+
+
+@override_settings(
+    ADMIN_USERNAME=TEST_USERNAME,
+    ADMIN_PASSWORD=TEST_PASSWORD,
+    SECURE_SSL_REDIRECT=False,
+)
+class HomeGoalsTests(TestCase):
+    def setUp(self):
+        User.objects.all().delete()
+        sync_admin_account('default')
+        self.saver = User.objects.create_user(username=SAVER_USERNAME, password=SAVER_PASSWORD)
+        self.client.force_login(self.saver)
+
+    def _post(self, name, starting_amount=''):
+        return self.client.post(
+            reverse('home'), {'name': name, 'starting_amount': starting_amount},
+        )
+
+    def test_a_new_saver_sees_the_empty_state_and_a_zero_total(self):
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, 'You have no goals yet.')
+        self.assertContains(response, 'Total: 0.00')
+
+    def test_goals_show_their_balances_and_the_total(self):
+        create_goal(self.saver, 'Holiday', 1250)
+        create_goal(self.saver, 'Car', 300)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, 'Holiday: 12.50')
+        self.assertContains(response, 'Car: 3.00')
+        self.assertContains(response, 'Total: 15.50')
+        self.assertNotContains(response, 'You have no goals yet.')
+
+    def test_a_valid_post_creates_the_goal_and_redirects_home(self):
+        response = self._post('Holiday', '12.50')
+
+        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+        [holiday] = goals_with_balances(self.saver)
+        self.assertEqual(holiday.balance_minor, 1250)
+        self.assertContains(self.client.get(reverse('home')), 'Holiday: 12.50')
+
+    def test_an_invalid_post_shows_the_error_creates_nothing_and_keeps_existing_goals(self):
+        create_goal(self.saver, 'Holiday', 1250)
+
+        response = self._post('', '5')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('name', response.context['form'].errors)
+        self.assertEqual(Goal.objects.filter(saver=self.saver).count(), 1)
+        self.assertContains(response, 'Holiday: 12.50')
+
+    def test_a_name_that_races_past_the_pre_check_shows_the_duplicate_error(self):
+        def concurrent_winner(saver, name, starting_minor):
+            Goal.objects.create(saver=saver, name=name)
+            return create_goal(saver, name, starting_minor)
+
+        with mock.patch('ledger.views.create_goal', side_effect=concurrent_winner):
+            response = self._post('Holiday')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            'You already have a goal with this name.',
+            response.context['form'].errors['name'],
+        )
+        self.assertEqual(Goal.objects.filter(saver=self.saver).count(), 1)
+
+    def test_an_unrelated_integrity_error_is_not_reported_as_a_duplicate(self):
+        with mock.patch(
+            'ledger.views.create_goal',
+            side_effect=IntegrityError('CHECK constraint failed'),
+        ):
+            with self.assertRaises(IntegrityError):
+                self._post('Holiday')
+
+    def test_a_saver_field_in_the_post_is_ignored(self):
+        other = User.objects.create_user(username='forged-other', password='unused')
+
+        self.client.post(
+            reverse('home'),
+            {'name': 'Holiday', 'starting_amount': '', 'saver': other.pk},
+        )
+
+        self.assertEqual(Goal.objects.get(name='Holiday').saver, self.saver)
+        self.assertFalse(Goal.objects.filter(saver=other).exists())
+
+    def test_a_goal_name_containing_markup_is_rendered_escaped(self):
+        self._post('<b>x</b>')
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, '&lt;b&gt;x&lt;/b&gt;')
+        self.assertNotContains(response, '<b>x</b>')

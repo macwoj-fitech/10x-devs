@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 
 from .admin_identity import is_protected_admin, validate_not_admin_username
@@ -45,3 +46,4 @@ class ProtectedUserAdmin(DjangoUserAdmin):
 
 admin.site.unregister(User)
 admin.site.register(User, ProtectedUserAdmin)
+admin.site.unregister(Group)

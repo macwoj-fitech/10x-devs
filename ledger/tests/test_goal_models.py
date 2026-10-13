@@ -1,0 +1,60 @@
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
+from django.db.models import ProtectedError
+from django.test import TestCase
+
+from ledger.models import Goal, Transaction
+
+User = get_user_model()
+
+
+class GoalModelTests(TestCase):
+    def setUp(self):
+        self.saver = User.objects.create_user(username='model-saver', password='unused')
+        self.other = User.objects.create_user(username='model-other', password='unused')
+
+    def test_same_name_for_one_saver_is_rejected(self):
+        Goal.objects.create(saver=self.saver, name='Holiday')
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Goal.objects.create(saver=self.saver, name='Holiday')
+
+    def test_same_name_for_different_savers_is_allowed(self):
+        Goal.objects.create(saver=self.saver, name='Holiday')
+        Goal.objects.create(saver=self.other, name='Holiday')
+
+        self.assertEqual(Goal.objects.filter(name='Holiday').count(), 2)
+
+    def test_deposit_with_zero_or_negative_amount_is_rejected(self):
+        goal = Goal.objects.create(saver=self.saver, name='Holiday')
+
+        for amount in (0, -1):
+            with self.subTest(amount=amount):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    Transaction.objects.create(
+                        goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=amount,
+                    )
+
+    def test_deposit_with_positive_amount_is_allowed(self):
+        goal = Goal.objects.create(saver=self.saver, name='Holiday')
+
+        Transaction.objects.create(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=1)
+
+        self.assertEqual(goal.transactions.count(), 1)
+
+    def test_deleting_a_saver_with_a_goal_is_protected(self):
+        Goal.objects.create(saver=self.saver, name='Holiday')
+
+        with self.assertRaises(ProtectedError):
+            self.saver.delete()
+
+        self.assertTrue(Goal.objects.filter(saver=self.saver).exists())
+
+    def test_deleting_a_goal_with_transactions_is_protected(self):
+        goal = Goal.objects.create(saver=self.saver, name='Holiday')
+        Transaction.objects.create(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=100)
+
+        with self.assertRaises(ProtectedError):
+            goal.delete()
+
+        self.assertEqual(goal.transactions.count(), 1)
