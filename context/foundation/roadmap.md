@@ -68,7 +68,7 @@ milestone matters if it does not work.
 | F-02 | `admin-credential-bootstrap`       | (foundation) admin identity comes from operator config or the app refuses to boot | —               | Access Control, NFR §admin-credential | done |
 | S-01 | `admin-creates-saver-account`      | Admin creates a saver account with a username and an initial password           | F-02              | FR-001                          | done |
 | S-02 | `saver-sign-in-and-password-change`| Saver signs in, signs out, and changes their own password                       | S-01              | FR-002, FR-003                  | done |
-| S-03 | `goals-with-balances`              | Saver creates a goal and sees every goal's balance plus the total               | F-01, S-02        | FR-006, FR-008, NFR §privacy    | in-progress |
+| S-03 | `goals-with-balances`              | Saver creates a goal and sees every goal's balance plus the total               | F-01, S-02        | FR-006, FR-008, NFR §privacy    | done |
 | S-04 | `deposits-and-withdrawals`         | Saver records a deposit into, or a withdrawal from, one chosen goal             | S-03              | FR-010, FR-011                  | proposed |
 | S-05 | `interest-capitalization-split`    | Saver records an interest capitalization and sees it split across goals         | S-04              | US-01, FR-012                   | proposed |
 | S-06 | `maintenance-fee-split`            | Saver records a maintenance fee and sees it deducted across goals               | S-05              | FR-013                          | proposed |
@@ -220,7 +220,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   slice rather than being bolted on once several read surfaces exist. One consequence follows from
   F-02's decision to reuse Django's built-in admin site: the goal and transaction models must not be
   registered there, or the admin gains precisely the visibility the PRD forbids.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-04: Saver records a deposit or a withdrawal
 
@@ -439,3 +439,4 @@ milestone requires. Everything below it is a PRD non-goal or a deliberate deploy
 - **S-01: Admin creates a saver account by supplying a unique username and an initial password.** — Archived 2026-10-02 → `context/archive/2026-10-02-admin-creates-saver-account/`. Lesson: —.
 - **S-10: Operator merges to `main` and the change reaches `https://frog03-20541.wykr.es` without an SSH session, gated on the test and type/lint run; re-running the same workflow against an older commit is the rollback.** — Archived 2026-10-09 → `context/archive/2026-10-07-auto-deploy-on-merge/`. Lesson: —.
 - **S-02: Saver signs in with their username and password, signs out, and changes their own password.** — Archived 2026-10-13 → `context/archive/2026-10-09-saver-sign-in-and-password-change/`. Lesson: —.
+- **S-03: Saver creates a goal with a name and an optional starting amount, and sees every goal's current balance plus the total across all goals.** — Archived 2026-10-13 → `context/archive/2026-10-13-goals-with-balances/`. Lesson: —.
