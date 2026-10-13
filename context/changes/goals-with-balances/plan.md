@@ -292,23 +292,23 @@ The home page runs one annotated query for goals and sums totals in Python. This
 
 #### Automated
 
-- [x] 1.1 Migration is in sync with models: `makemigrations --check --dry-run` exits 0
-- [x] 1.2 Model tests pass: `scripts/test.sh ledger.tests.test_goal_models`
-- [x] 1.3 Lint, typecheck and check gates pass
+- [x] 1.1 Migration is in sync with models: `makemigrations --check --dry-run` exits 0 — 98ad6ab
+- [x] 1.2 Model tests pass: `scripts/test.sh ledger.tests.test_goal_models` — 98ad6ab
+- [x] 1.3 Lint, typecheck and check gates pass — 98ad6ab
 
 #### Manual
 
-- [x] 1.4 `SHOW CREATE TABLE ledger_goal` shows the unique key on `(saver_id, name)` and the `name` collation; recorded
-- [x] 1.5 `SHOW CREATE TABLE ledger_transaction` shows the `deposit_amount_positive` CHECK constraint
+- [x] 1.4 `SHOW CREATE TABLE ledger_goal` shows the unique key on `(saver_id, name)` and the `name` collation; recorded — 98ad6ab
+- [x] 1.5 `SHOW CREATE TABLE ledger_transaction` shows the `deposit_amount_positive` CHECK constraint — 98ad6ab
 
 ### Phase 2: Create a goal with an optional starting deposit
 
 #### Automated
 
-- [ ] 2.1 Form and service tests pass: `scripts/test.sh ledger.tests.test_goal_creation`
-- [ ] 2.2 Case-insensitive duplicate rejection holds on MariaDB (`holiday` rejected after `Holiday`)
-- [ ] 2.3 Lint, typecheck and check gates pass
-- [ ] 2.4 Full suite passes: `scripts/test.sh`
+- [x] 2.1 Form and service tests pass: `scripts/test.sh ledger.tests.test_goal_creation`
+- [x] 2.2 Case-insensitive duplicate rejection holds on MariaDB (`holiday` rejected after `Holiday`)
+- [x] 2.3 Lint, typecheck and check gates pass
+- [x] 2.4 Full suite passes: `scripts/test.sh`
 
 ### Phase 3: Goals list, total and create form on the home page
 
