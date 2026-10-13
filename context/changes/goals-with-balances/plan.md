@@ -328,8 +328,8 @@ The home page runs one annotated query for goals and sums totals in Python. This
 
 #### Automated
 
-- [x] 4.1 Isolation tests pass: `scripts/test.sh ledger.tests.test_goal_isolation`
-- [x] 4.2 Full verification passes: `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`
+- [x] 4.1 Isolation tests pass: `scripts/test.sh ledger.tests.test_goal_isolation` — c39740d
+- [x] 4.2 Full verification passes: `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED` — c39740d
 
 #### Manual
 

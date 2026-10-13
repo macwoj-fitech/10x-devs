@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -79,6 +80,9 @@ class GoalIsolationTests(TestCase):
     def test_goal_and_transaction_are_not_registered_in_the_built_in_admin(self):
         self.assertFalse(admin.site.is_registered(Goal))
         self.assertFalse(admin.site.is_registered(Transaction))
+
+    def test_group_is_not_registered_in_the_built_in_admin(self):
+        self.assertFalse(admin.site.is_registered(Group))
 
     def test_goal_and_transaction_admin_pages_are_404_even_for_the_admin(self):
         self.client.force_login(self.admin_user)
