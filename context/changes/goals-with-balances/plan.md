@@ -305,24 +305,24 @@ The home page runs one annotated query for goals and sums totals in Python. This
 
 #### Automated
 
-- [x] 2.1 Form and service tests pass: `scripts/test.sh ledger.tests.test_goal_creation`
-- [x] 2.2 Case-insensitive duplicate rejection holds on MariaDB (`holiday` rejected after `Holiday`)
-- [x] 2.3 Lint, typecheck and check gates pass
-- [x] 2.4 Full suite passes: `scripts/test.sh`
+- [x] 2.1 Form and service tests pass: `scripts/test.sh ledger.tests.test_goal_creation` — de94e6d
+- [x] 2.2 Case-insensitive duplicate rejection holds on MariaDB (`holiday` rejected after `Holiday`) — de94e6d
+- [x] 2.3 Lint, typecheck and check gates pass — de94e6d
+- [x] 2.4 Full suite passes: `scripts/test.sh` — de94e6d
 
 ### Phase 3: Goals list, total and create form on the home page
 
 #### Automated
 
-- [ ] 3.1 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals`
-- [ ] 3.2 Lint, typecheck and check gates pass
-- [ ] 3.3 Full suite passes: `scripts/test.sh`
+- [x] 3.1 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals`
+- [x] 3.2 Lint, typecheck and check gates pass
+- [x] 3.3 Full suite passes: `scripts/test.sh`
 
 #### Manual
 
-- [ ] 3.4 Two goals with starting amounts show correct balances and total in the local app
-- [ ] 3.5 Goals and total persist after reload
-- [ ] 3.6 A new saver account shows the empty state and `0.00`
+- [x] 3.4 Two goals with starting amounts show correct balances and total in the local app
+- [x] 3.5 Goals and total persist after reload
+- [x] 3.6 A new saver account shows the empty state and `0.00`
 
 ### Phase 4: Isolation and admin-privacy tests
 

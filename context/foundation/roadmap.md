@@ -68,7 +68,7 @@ milestone matters if it does not work.
 | F-02 | `admin-credential-bootstrap`       | (foundation) admin identity comes from operator config or the app refuses to boot | —               | Access Control, NFR §admin-credential | done |
 | S-01 | `admin-creates-saver-account`      | Admin creates a saver account with a username and an initial password           | F-02              | FR-001                          | done |
 | S-02 | `saver-sign-in-and-password-change`| Saver signs in, signs out, and changes their own password                       | S-01              | FR-002, FR-003                  | done |
-| S-03 | `goals-with-balances`              | Saver creates a goal and sees every goal's balance plus the total               | F-01, S-02        | FR-006, FR-008, NFR §privacy    | proposed |
+| S-03 | `goals-with-balances`              | Saver creates a goal and sees every goal's balance plus the total               | F-01, S-02        | FR-006, FR-008, NFR §privacy    | in-progress |
 | S-04 | `deposits-and-withdrawals`         | Saver records a deposit into, or a withdrawal from, one chosen goal             | S-03              | FR-010, FR-011                  | proposed |
 | S-05 | `interest-capitalization-split`    | Saver records an interest capitalization and sees it split across goals         | S-04              | US-01, FR-012                   | proposed |
 | S-06 | `maintenance-fee-split`            | Saver records a maintenance fee and sees it deducted across goals               | S-05              | FR-013                          | proposed |
@@ -220,7 +220,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   slice rather than being bolted on once several read surfaces exist. One consequence follows from
   F-02's decision to reuse Django's built-in admin site: the goal and transaction models must not be
   registered there, or the admin gains precisely the visibility the PRD forbids.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-04: Saver records a deposit or a withdrawal
 

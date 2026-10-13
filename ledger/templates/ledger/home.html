@@ -9,4 +9,30 @@
   <button type="submit">Sign out</button>
 </form>
 <p><a href="{% url 'password_change' %}">Change password</a></p>
+
+<h1>Goals</h1>
+{% if goal_rows %}
+<ul>
+  {% for row in goal_rows %}
+  <li>{{ row.name }}: {{ row.balance }}</li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>You have no goals yet.</p>
+{% endif %}
+<p>Total: {{ total }}</p>
+
+<h2>Create a goal</h2>
+<form method="post" action="{% url 'home' %}">
+  {% csrf_token %}
+  {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+  {% for field in form %}
+  <div>
+    {{ field.label_tag }}
+    {{ field }}
+    {% for error in field.errors %}<span>{{ error }}</span>{% endfor %}
+  </div>
+  {% endfor %}
+  <button type="submit">Create goal</button>
+</form>
 {% endblock %}
