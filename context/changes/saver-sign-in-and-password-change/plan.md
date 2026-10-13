@@ -316,15 +316,15 @@ On production `CSRF_TRUSTED_ORIGINS` is already load-bearing for the admin login
 
 #### Automated
 
-- [x] 3.1 Full suite passes on MariaDB 10.5: `scripts/test.sh`
-- [x] 3.2 Lint passes: `scripts/lint.sh`
-- [x] 3.3 Type check passes: `scripts/typecheck.sh`
-- [x] 3.4 System check passes: `scripts/check.sh`
-- [x] 3.5 The break-check (comment out the admin rejection in `SaverAuthenticationForm`) makes the admin-login test fail, and restoring it goes green again after deleting the stale `.pyc`
+- [x] 3.1 Full suite passes on MariaDB 10.5: `scripts/test.sh` — bd5af3c
+- [x] 3.2 Lint passes: `scripts/lint.sh` — bd5af3c
+- [x] 3.3 Type check passes: `scripts/typecheck.sh` — bd5af3c
+- [x] 3.4 System check passes: `scripts/check.sh` — bd5af3c
+- [x] 3.5 The break-check (comment out the admin rejection in `SaverAuthenticationForm`) makes the admin-login test fail, and restoring it goes green again after deleting the stale `.pyc` — bd5af3c
 
 #### Manual
 
-- [ ] 3.6 Create a saver via `/admin/` and sign in as that saver at `/accounts/login/`
-- [ ] 3.7 Change the password, sign out, and sign in with the new password; the old one fails
-- [ ] 3.8 Admin credentials are rejected at `/accounts/login/`, and an admin session at `/` shows a 403
-- [ ] 3.9 Hand-check that nothing renders with admin chrome on any saver page
+- [x] 3.6 Create a saver via `/admin/` and sign in as that saver at `/accounts/login/` — bd5af3c
+- [x] 3.7 Change the password, sign out, and sign in with the new password; the old one fails — bd5af3c
+- [x] 3.8 Admin credentials are rejected at `/accounts/login/`, and an admin session at `/` shows a 403 — bd5af3c
+- [x] 3.9 Hand-check that nothing renders with admin chrome on any saver page — bd5af3c

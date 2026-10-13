@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Runs every gate (lint, typecheck, check, test) and prints one PASS/FAIL line per step plus a
-# final VERDICT line. Full logs go to /tmp/10x-verify/<step>.log; the tail of a failing step is
-# echoed. Exit code is non-zero if any step failed. stdin is closed so nothing can prompt.
+# final VERDICT line. Full logs go to a /tmp/10x-verify.* dir, kept only on failure; the tail of a
+# failing step is echoed. Exit code is non-zero if any step failed. stdin is closed so nothing can prompt.
 # A SLOW: line (not a failure) is printed above VERDICT when the total exceeds VERIFY_SLOW_SECONDS.
+# No `set -e` on purpose: every step must run even when an earlier one fails.
 cd "$(dirname "$0")/.."
 
-log_dir=/tmp/10x-verify
-mkdir -p "$log_dir"
+log_dir=$(mktemp -d /tmp/10x-verify.XXXXXX)
 failed=0
 slow_limit=${VERIFY_SLOW_SECONDS:-10}
 
@@ -28,6 +28,7 @@ if [ "$SECONDS" -gt "$slow_limit" ]; then
 fi
 
 if [ "$failed" -eq 0 ]; then
+    rm -rf "$log_dir"
     echo "VERDICT: ALL GATES PASSED"
 else
     echo "VERDICT: FAILED"
