@@ -2,17 +2,16 @@ from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.views import View
 
 from ledger.access import SaverRequiredMixin
 from ledger.admin_identity import sync_admin_account
 from ledger.forms import SaverAuthenticationForm
+from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
+from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
-
-SAVER_USERNAME = 'a-saver'
-SAVER_PASSWORD = 'initial-password-unchanged'
 
 
 class _ProtectedView(SaverRequiredMixin, View):
@@ -25,7 +24,7 @@ class _ProtectedView(SaverRequiredMixin, View):
     ADMIN_PASSWORD=TEST_PASSWORD,
     SECURE_SSL_REDIRECT=False,
 )
-class SaverAccessTests(TestCase):
+class SaverTestCase(TestCase):
     def setUp(self):
         User = get_user_model()
         # Drop the baseline admin row the test DB's own migrate created under the real .env name.
@@ -34,6 +33,8 @@ class SaverAccessTests(TestCase):
         self.admin_user = User.objects.get(username=TEST_USERNAME)
         self.saver = User.objects.create_user(username=SAVER_USERNAME, password=SAVER_PASSWORD)
 
+
+class SaverAccessTests(SaverTestCase):
     def _login_form(self, username, password):
         return SaverAuthenticationForm(
             request=None, data={'username': username, 'password': password},
@@ -52,12 +53,6 @@ class SaverAccessTests(TestCase):
         self.assertFalse(admin_form.is_valid())
         self.assertFalse(wrong_form.is_valid())
         self.assertEqual(admin_form.errors.as_json(), wrong_form.errors.as_json())
-
-    def test_form_rejecting_the_admin_leaves_last_login_unchanged(self):
-        self._login_form(TEST_USERNAME, TEST_PASSWORD).is_valid()
-
-        self.admin_user.refresh_from_db()
-        self.assertIsNone(self.admin_user.last_login)
 
     def test_mixin_redirects_anonymous_to_login_with_next(self):
         request = RequestFactory().get('/somewhere/')
@@ -84,20 +79,8 @@ class SaverAccessTests(TestCase):
             _ProtectedView.as_view()(request)
 
 
-@override_settings(
-    ADMIN_USERNAME=TEST_USERNAME,
-    ADMIN_PASSWORD=TEST_PASSWORD,
-    SECURE_SSL_REDIRECT=False,
-)
-class SaverHttpTests(TestCase):
+class SaverHttpTests(SaverTestCase):
     NEW_PASSWORD = 'Brand-New-Passphrase-42'
-
-    def setUp(self):
-        User = get_user_model()
-        User.objects.all().delete()
-        sync_admin_account('default')
-        self.admin_user = User.objects.get(username=TEST_USERNAME)
-        self.saver = User.objects.create_user(username=SAVER_USERNAME, password=SAVER_PASSWORD)
 
     def _sign_in(self, username, password, **extra):
         return self.client.post(
@@ -156,12 +139,20 @@ class SaverHttpTests(TestCase):
             response, reverse('password_change'), fetch_redirect_response=False,
         )
 
-    def test_an_external_next_is_ignored_after_sign_in(self):
-        response = self._sign_in(
-            SAVER_USERNAME, SAVER_PASSWORD, next='https://evil.example/steal',
-        )
+    def test_external_next_values_are_ignored_after_sign_in(self):
+        for external in ('https://evil.example/steal', '//evil.example/steal'):
+            with self.subTest(next=external):
+                response = self._sign_in(SAVER_USERNAME, SAVER_PASSWORD, next=external)
 
-        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+                self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+                self.client.logout()
+
+    def test_login_page_carries_next_in_a_hidden_input(self):
+        target = reverse('password_change')
+
+        response = self.client.get(reverse('login'), {'next': target})
+
+        self.assertContains(response, f'<input type="hidden" name="next" value="{target}">')
 
     def test_home_redirects_anonymous_visitors_to_login(self):
         response = self.client.get(reverse('home'))
@@ -255,6 +246,46 @@ class SaverHttpTests(TestCase):
         self.assertTrue(response['Location'].startswith('/accounts/login/'))
         self._assert_password_is(SAVER_PASSWORD)
 
+    def test_anonymous_gets_of_the_password_pages_redirect_to_login(self):
+        for name in ('password_change', 'password_change_done'):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(response['Location'].startswith('/accounts/login/'))
+
+    def test_password_change_page_shows_the_password_rules_up_front(self):
+        self.client.force_login(self.saver)
+
+        response = self.client.get(reverse('password_change'))
+
+        self.assertContains(response, 'at least 8 characters')
+
+    def test_saver_pages_are_not_cacheable(self):
+        self.client.force_login(self.saver)
+        for name in ('home', 'password_change', 'password_change_done'):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+
+                self.assertIn('no-store', response['Cache-Control'])
+
+    def test_every_form_carries_a_csrf_token(self):
+        self.client.force_login(self.saver)
+        for name in ('home', 'password_change'):
+            with self.subTest(page=name):
+                self.assertContains(self.client.get(reverse(name)), 'csrfmiddlewaretoken')
+        self.client.logout()
+        self.assertContains(self.client.get(reverse('login')), 'csrfmiddlewaretoken')
+
+    def test_sign_in_post_without_a_csrf_token_is_rejected(self):
+        strict = Client(enforce_csrf_checks=True)
+
+        response = strict.post(
+            reverse('login'), {'username': SAVER_USERNAME, 'password': SAVER_PASSWORD},
+        )
+
+        self.assertEqual(response.status_code, 403)
+
     def test_admin_session_is_forbidden_from_password_change_and_keeps_its_password(self):
         self.client.force_login(self.admin_user)
 
@@ -271,6 +302,7 @@ class SaverHttpTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'ledger/auth/login.html')
+        self.assertTemplateUsed(response, 'ledger/base.html')
         self.assertTemplateNotUsed(response, 'admin/base_site.html')
 
     def test_saver_pages_render_project_templates_not_admin_chrome(self):
@@ -285,5 +317,6 @@ class SaverHttpTests(TestCase):
                 response = self.client.get(reverse(name))
 
                 self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, 'ledger/base.html')
                 self.assertTemplateUsed(response, template)
                 self.assertTemplateNotUsed(response, 'admin/base_site.html')

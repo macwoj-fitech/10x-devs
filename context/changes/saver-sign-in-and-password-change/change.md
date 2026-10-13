@@ -1,7 +1,7 @@
 ---
 change_id: saver-sign-in-and-password-change
 title: Saver signs in, signs out, and changes their own password
-status: implemented
+status: impl_reviewed
 created: 2026-10-09
 updated: 2026-10-13
 archived_at: null
