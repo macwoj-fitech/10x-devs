@@ -333,4 +333,4 @@ The home page runs one annotated query for goals and sums totals in Python. This
 
 #### Manual
 
-- [ ] 4.3 Django admin lists only `User`; no Goal or Transaction entry
+- [x] 4.3 Django admin lists only `User`; no Goal or Transaction entry — d853de6
