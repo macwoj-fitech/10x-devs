@@ -68,7 +68,11 @@ class HomeGoalsTests(TestCase):
         self.assertContains(response, 'Holiday: 12.50')
 
     def test_a_name_that_races_past_the_pre_check_shows_the_duplicate_error(self):
-        with mock.patch('ledger.views.create_goal', side_effect=IntegrityError):
+        def concurrent_winner(saver, name, starting_minor):
+            Goal.objects.create(saver=saver, name=name)
+            return create_goal(saver, name, starting_minor)
+
+        with mock.patch('ledger.views.create_goal', side_effect=concurrent_winner):
             response = self._post('Holiday')
 
         self.assertEqual(response.status_code, 200)
@@ -76,7 +80,26 @@ class HomeGoalsTests(TestCase):
             'You already have a goal with this name.',
             response.context['form'].errors['name'],
         )
-        self.assertFalse(Goal.objects.filter(saver=self.saver).exists())
+        self.assertEqual(Goal.objects.filter(saver=self.saver).count(), 1)
+
+    def test_an_unrelated_integrity_error_is_not_reported_as_a_duplicate(self):
+        with mock.patch(
+            'ledger.views.create_goal',
+            side_effect=IntegrityError('CHECK constraint failed'),
+        ):
+            with self.assertRaises(IntegrityError):
+                self._post('Holiday')
+
+    def test_a_saver_field_in_the_post_is_ignored(self):
+        other = User.objects.create_user(username='forged-other', password='unused')
+
+        self.client.post(
+            reverse('home'),
+            {'name': 'Holiday', 'starting_amount': '', 'saver': other.pk},
+        )
+
+        self.assertEqual(Goal.objects.get(name='Holiday').saver, self.saver)
+        self.assertFalse(Goal.objects.filter(saver=other).exists())
 
     def test_a_goal_name_containing_markup_is_rendered_escaped(self):
         self._post('<b>x</b>')

@@ -1,6 +1,7 @@
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
 from django.test import TestCase
 
 from ledger.forms import GoalForm
@@ -88,6 +89,12 @@ class CreateGoalTests(TestCase):
                 create_goal(self.saver, 'Holiday', 1250)
 
         self.assertFalse(Goal.objects.filter(saver=self.saver).exists())
+
+    def test_a_case_variant_of_an_existing_name_is_rejected_by_the_database(self):
+        create_goal(self.saver, 'Holiday', 0)
+
+        with self.assertRaises(IntegrityError):
+            create_goal(self.saver, 'holiday', 0)
 
     def test_goals_with_balances_sums_only_this_savers_goals(self):
         other = User.objects.create_user(username='service-other', password='unused')

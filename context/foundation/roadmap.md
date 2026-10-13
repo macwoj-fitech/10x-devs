@@ -321,6 +321,11 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 - **Unknowns:**
   - Is deletion a hard database delete or a soft one? The PRD offers no export and no undo, which
     reads as hard. — Owner: user. Block: no.
+  - Admin-name rotation: an old privileged row that owns goals makes `sync_admin_account` `.delete()`
+    raise `ProtectedError`. It fails loudly; the cascade or handling must be decided here. — Owner:
+    user. Block: no.
+  - The built-in admin delete page for a saver with goals lists only `Goal object (<pk>)`, with no
+    names or amounts. Keep pk-only (privacy) or show more (usability)? — Owner: user. Block: no.
 - **Risk:** Sequenced after the ledger models exist because FR-005 deletes a saver together with
   their goals and transactions, so there is nothing to cascade before S-04. The action is
   irreversible with no export and no undo — the PRD flags this as the widest part of the admin role

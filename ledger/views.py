@@ -44,7 +44,9 @@ class HomeView(SaverRequiredMixin, TemplateView):
             create_goal(
                 request.user, form.cleaned_data["name"], form.cleaned_data["starting_amount"],
             )
-        except IntegrityError:
+        except IntegrityError as error:
+            if "unique_goal_name_per_saver" not in str(error):
+                raise
             # Lost a race with a concurrent create of the same name.
             form.add_error("name", "You already have a goal with this name.")
             return self.render_to_response(self.get_context_data(form=form))

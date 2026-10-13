@@ -233,6 +233,14 @@ Prove the cross-cutting guarantees: savers see only their own data, the admin is
 - `admin.site.is_registered(Goal)` and `admin.site.is_registered(Transaction)` are both false.
 - GET `/admin/ledger/goal/` and `/admin/ledger/transaction/` return 404.
 
+#### 2. Admin `Group` unregister (addendum, added during implementation)
+
+**File**: `ledger/admin.py`
+
+**Intent**: Django auto-registers `Group`; unregister it so the admin lists only `User`, as manual check 4.3 requires.
+
+**Contract**: `admin.site.unregister(Group)` after the `User` registration.
+
 ### Success Criteria:
 
 #### Automated Verification:
