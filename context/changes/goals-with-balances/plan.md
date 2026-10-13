@@ -314,22 +314,22 @@ The home page runs one annotated query for goals and sums totals in Python. This
 
 #### Automated
 
-- [x] 3.1 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals`
-- [x] 3.2 Lint, typecheck and check gates pass
-- [x] 3.3 Full suite passes: `scripts/test.sh`
+- [x] 3.1 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals` — f6e04c2
+- [x] 3.2 Lint, typecheck and check gates pass — f6e04c2
+- [x] 3.3 Full suite passes: `scripts/test.sh` — f6e04c2
 
 #### Manual
 
-- [x] 3.4 Two goals with starting amounts show correct balances and total in the local app
-- [x] 3.5 Goals and total persist after reload
-- [x] 3.6 A new saver account shows the empty state and `0.00`
+- [x] 3.4 Two goals with starting amounts show correct balances and total in the local app — f6e04c2
+- [x] 3.5 Goals and total persist after reload — f6e04c2
+- [x] 3.6 A new saver account shows the empty state and `0.00` — f6e04c2
 
 ### Phase 4: Isolation and admin-privacy tests
 
 #### Automated
 
-- [ ] 4.1 Isolation tests pass: `scripts/test.sh ledger.tests.test_goal_isolation`
-- [ ] 4.2 Full verification passes: `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`
+- [x] 4.1 Isolation tests pass: `scripts/test.sh ledger.tests.test_goal_isolation`
+- [x] 4.2 Full verification passes: `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
