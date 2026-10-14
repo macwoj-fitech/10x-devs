@@ -272,20 +272,20 @@ Migration 0002 changes the `kind` choices and swaps the sign constraint. Existin
 
 #### Automated
 
-- [x] 1.1 Migration 0002 applies on MariaDB 10.5 and `makemigrations --check` reports no further changes.
-- [x] 1.2 Model sign-rule tests pass.
-- [x] 1.3 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`.
+- [x] 1.1 Migration 0002 applies on MariaDB 10.5 and `makemigrations --check` reports no further changes. — a54ea64
+- [x] 1.2 Model sign-rule tests pass. — a54ea64
+- [x] 1.3 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`. — a54ea64
 
 ### Phase 2: Atomic apply service with locked balance check
 
 #### Automated
 
-- [ ] 2.1 Service tests for boundary, atomicity, same-batch rule, stale balance and lock ordering pass.
-- [ ] 2.2 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`.
+- [x] 2.1 Service tests for boundary, atomicity, same-batch rule, stale balance and lock ordering pass.
+- [x] 2.2 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`.
 
 #### Manual
 
-- [ ] 2.3 Using `docker compose exec` and the `mysql` client, open two sessions on the local MariaDB. In session 1, begin a transaction, run `SELECT ... FROM ledger_goal WHERE id = <goal> FOR UPDATE`, and insert a withdrawal that uses the whole balance but do not commit. In session 2, run the same locking select and confirm it blocks. Commit session 1, then confirm session 2 proceeds and its balance sum includes the committed withdrawal.
+- [x] 2.3 Using `docker compose exec` and the `mysql` client, open two sessions on the local MariaDB. In session 1, begin a transaction, run `SELECT ... FROM ledger_goal WHERE id = <goal> FOR UPDATE`, and insert a withdrawal that uses the whole balance but do not commit. In session 2, run the same locking select and confirm it blocks. Commit session 1, then confirm session 2 proceeds and its balance sum includes the committed withdrawal.
 
 ### Phase 3: Matrix form, view, route and home template
 
