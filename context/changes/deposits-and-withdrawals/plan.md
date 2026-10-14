@@ -2,7 +2,7 @@
 
 ## Overview
 
-A signed-in saver records deposits into, and withdrawals from, their goals. Entries are made on one home-page matrix: one row per goal, with a deposit column and a withdrawal column. The saver can fill in several cells and submit once with a single Apply button. Each submission is all-or-nothing. A withdrawal may never take a goal below zero, and that rule is enforced against the balance read from the database under a row lock, not the balance shown on the page.
+A signed-in saver records deposits into, and withdrawals from, their goals. Entries are made on one home-page matrix: one row per goal, with a Deposit/Withdraw selector and an Amount field. The saver can fill in several cells and submit once with a single Apply button. Each submission is all-or-nothing. A withdrawal may never take a goal below zero, and that rule is enforced against the balance read from the database under a row lock, not the balance shown on the page.
 
 This is roadmap slice S-04 (FR-010, FR-011). It is the first slice that enforces the non-negative guardrail, and it is the roadmap's named concurrency risk: a read-then-write across transactions lets two concurrent withdrawals both pass the cap on MariaDB `REPEATABLE-READ`.
 
@@ -26,7 +26,7 @@ This is roadmap slice S-04 (FR-010, FR-011). It is the first slice that enforces
 
 ## Desired End State
 
-- The home page shows a matrix with one row per goal. The columns are Goal, Balance, Deposit and Withdraw. One Apply button records every filled cell at once. With no goals, the page shows the empty state and no matrix.
+- The home page shows a matrix with one row per goal. The columns are Goal, Balance, Deposit/Withdraw and Amount. The Deposit/Withdraw selector has three options: `-` (default, do not edit), Deposit, and Withdraw. Amount is disabled while the selector is `-`. One Apply button records every row that is not `-` at once. With no goals, the page shows the empty state and no matrix.
 - A batch is applied in one database transaction. If any row fails, nothing is written and the form redisplays the errors, each on its own row.
 - A withdrawal above the goal's balance, read under lock, is rejected with the generic message `Withdrawal exceeds the goal's balance.`
 - A withdrawal of exactly the balance is accepted. A goal at zero rejects any withdrawal.
@@ -154,7 +154,7 @@ Expose the atomic service through a single matrix on the home page, with per-row
 
 **Intent**: Build one pair of amount fields per goal, and convert the entered values for the service.
 
-**Contract**: `MovementsForm(forms.Form)` takes `goals` in `__init__`. For each goal it adds `deposit_<pk>` and `withdraw_<pk>` as `DecimalField(required=False, max_digits=14, decimal_places=2, min_value=Decimal('0.01'))`. A method returns `(deposits, withdrawals)` as dicts of goal id to minor units via `from_decimal`. Blank fields are skipped. Fields for any other id are never created, so a forged field is ignored.
+**Contract**: `MovementsForm(forms.Form)` takes `goals` in `__init__`. For each goal it adds `action_<pk>` as a `ChoiceField` with choices `none` (`-`, the default), `deposit` and `withdrawal`, and `amount_<pk>` as `DecimalField(required=False, max_digits=14, decimal_places=2)`. A row with `none` is ignored. A row with an action needs an amount of at least 0.01. A method returns `(deposits, withdrawals)` as dicts of goal id to minor units via `from_decimal`. Fields for any other id are never created, so a forged field is ignored.
 
 #### 2. Movements view
 
@@ -162,7 +162,7 @@ Expose the atomic service through a single matrix on the home page, with per-row
 
 **Intent**: Accept the matrix submission and turn its outcome into a redirect or a re-rendered page with errors.
 
-**Contract**: Add `MovementsView(SaverRequiredMixin, View)` with a POST handler only. Move the context building from `HomeView.get` into a shared helper so both views render the same matrix. Invalid form or a `MovementRejected` re-renders the home template with status 200. Each error attaches to the `withdraw_<id>` or `deposit_<id>` field of its row. Success redirects to `home`. The view passes the form's goals as the signed-in saver's goals only.
+**Contract**: Add `MovementsView(SaverRequiredMixin, View)` with a POST handler only. Move the context building from `HomeView.get` into a shared helper so both views render the same matrix. Invalid form or a `MovementRejected` re-renders the home template with status 200. Each error attaches to the `amount_<id>` field of its row. Success redirects to `home`. The view passes the form's goals as the signed-in saver's goals only.
 
 #### 3. Route
 
@@ -178,7 +178,7 @@ Expose the atomic service through a single matrix on the home page, with per-row
 
 **Intent**: Replace the goal list with the matrix, and keep the existing empty state and total.
 
-**Contract**: The goal list becomes a table with columns Goal, Balance, Deposit and Withdraw. The form posts to `{% url 'movements' %}`. It has one Apply button, and its `onsubmit` disables that button once the form is submitted. With no goals, the template keeps `You have no goals yet.` and renders no matrix. The total stays. The balance cell uses the value from the view.
+**Contract**: The goal list becomes a table with columns Goal, Balance, Deposit/Withdraw and Amount, with a fixed table layout so error text in a cell does not move the headers. The form posts to `{% url 'movements' %}`. It has one Apply button, and its `onsubmit` disables that button once the form is submitted. With no goals, the template keeps `You have no goals yet.` and renders no matrix. The total stays. The balance cell uses the value from the view.
 
 #### 5. Home tests
 
@@ -280,24 +280,24 @@ Migration 0002 changes the `kind` choices and swaps the sign constraint. Existin
 
 #### Automated
 
-- [x] 2.1 Service tests for boundary, atomicity, same-batch rule, stale balance and lock ordering pass.
-- [x] 2.2 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`.
+- [x] 2.1 Service tests for boundary, atomicity, same-batch rule, stale balance and lock ordering pass. — 9adc030
+- [x] 2.2 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`. — 9adc030
 
 #### Manual
 
-- [x] 2.3 Using `docker compose exec` and the `mysql` client, open two sessions on the local MariaDB. In session 1, begin a transaction, run `SELECT ... FROM ledger_goal WHERE id = <goal> FOR UPDATE`, and insert a withdrawal that uses the whole balance but do not commit. In session 2, run the same locking select and confirm it blocks. Commit session 1, then confirm session 2 proceeds and its balance sum includes the committed withdrawal.
+- [x] 2.3 Using `docker compose exec` and the `mysql` client, open two sessions on the local MariaDB. In session 1, begin a transaction, run `SELECT ... FROM ledger_goal WHERE id = <goal> FOR UPDATE`, and insert a withdrawal that uses the whole balance but do not commit. In session 2, run the same locking select and confirm it blocks. Commit session 1, then confirm session 2 proceeds and its balance sum includes the committed withdrawal. — 9adc030
 
 ### Phase 3: Matrix form, view, route and home template
 
 #### Automated
 
-- [ ] 3.1 HTTP tests for the matrix, invalid batch, empty state and forged goal id pass.
-- [ ] 3.2 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`.
+- [x] 3.1 HTTP tests for the matrix, invalid batch, empty state and forged goal id pass.
+- [x] 3.2 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`.
 
 #### Manual
 
-- [ ] 3.3 Sign in as a saver with two goals. Enter a deposit on one goal and a withdrawal on the other in one submission. Both balances and the total update.
-- [ ] 3.4 Double-click Apply on a valid batch. The button is disabled after the first click, and the balances change once. This is best effort: a slow browser can still submit twice.
+- [x] 3.3 Sign in as a saver with two goals. Enter a deposit on one goal and a withdrawal on the other in one submission. Both balances and the total update.
+- [x] 3.4 Double-click Apply on a valid batch. The button is disabled after the first click, and the balances change once. This is best effort: a slow browser can still submit twice.
 
 ### Phase 4: Isolation and admin-privacy tests
 

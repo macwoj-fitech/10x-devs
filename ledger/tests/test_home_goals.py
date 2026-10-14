@@ -44,8 +44,10 @@ class HomeGoalsTests(TestCase):
 
         response = self.client.get(reverse('home'))
 
-        self.assertContains(response, 'Holiday: 12.50')
-        self.assertContains(response, 'Car: 3.00')
+        self.assertContains(response, '<td>Holiday</td>')
+        self.assertContains(response, '<td>12.50</td>')
+        self.assertContains(response, '<td>Car</td>')
+        self.assertContains(response, '<td>3.00</td>')
         self.assertContains(response, 'Total: 15.50')
         self.assertNotContains(response, 'You have no goals yet.')
 
@@ -55,7 +57,9 @@ class HomeGoalsTests(TestCase):
         self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
         [holiday] = goals_with_balances(self.saver)
         self.assertEqual(holiday.balance_minor, 1250)
-        self.assertContains(self.client.get(reverse('home')), 'Holiday: 12.50')
+        home = self.client.get(reverse('home'))
+        self.assertContains(home, '<td>Holiday</td>')
+        self.assertContains(home, '<td>12.50</td>')
 
     def test_an_invalid_post_shows_the_error_creates_nothing_and_keeps_existing_goals(self):
         create_goal(self.saver, 'Holiday', 1250)
@@ -65,7 +69,7 @@ class HomeGoalsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('name', response.context['form'].errors)
         self.assertEqual(Goal.objects.filter(saver=self.saver).count(), 1)
-        self.assertContains(response, 'Holiday: 12.50')
+        self.assertContains(response, '<td>12.50</td>')
 
     def test_a_name_that_races_past_the_pre_check_shows_the_duplicate_error(self):
         def concurrent_winner(saver, name, starting_minor):
