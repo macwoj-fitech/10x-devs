@@ -1,10 +1,10 @@
 ---
 change_id: deposits-and-withdrawals
 title: Deposits and withdrawals against a goal
-status: impl_reviewed
+status: archived
 created: 2026-10-13
 updated: 2026-10-14
-archived_at: null
+archived_at: 2026-10-14T10:41:22Z
 ---
 
 ## Notes

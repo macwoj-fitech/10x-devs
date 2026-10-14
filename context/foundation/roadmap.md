@@ -69,7 +69,7 @@ milestone matters if it does not work.
 | S-01 | `admin-creates-saver-account`      | Admin creates a saver account with a username and an initial password           | F-02              | FR-001                          | done |
 | S-02 | `saver-sign-in-and-password-change`| Saver signs in, signs out, and changes their own password                       | S-01              | FR-002, FR-003                  | done |
 | S-03 | `goals-with-balances`              | Saver creates a goal and sees every goal's balance plus the total               | F-01, S-02        | FR-006, FR-008, NFR §privacy    | done |
-| S-04 | `deposits-and-withdrawals`         | Saver records a deposit into, or a withdrawal from, one chosen goal             | S-03              | FR-010, FR-011                  | in-progress |
+| S-04 | `deposits-and-withdrawals`         | Saver records a deposit into, or a withdrawal from, one chosen goal             | S-03              | FR-010, FR-011                  | done |
 | S-05 | `interest-capitalization-split`    | Saver records an interest capitalization and sees it split across goals         | S-04              | US-01, FR-012                   | proposed |
 | S-06 | `maintenance-fee-split`            | Saver records a maintenance fee and sees it deducted across goals               | S-05              | FR-013                          | proposed |
 | S-07 | `goal-transaction-history`         | Saver sees one goal's transactions in chronological order                       | S-04              | FR-009                          | proposed |
@@ -237,7 +237,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   concurrent entries both pass the cap. This has to be correct on MariaDB under `REPEATABLE-READ`,
   which is the engine local, CI and production all run — there is no SQLite path where it would
   behave differently and hide the defect.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-05: Saver records an interest capitalization split across goals ★ north star
 
@@ -440,3 +440,4 @@ milestone requires. Everything below it is a PRD non-goal or a deliberate deploy
 - **S-10: Operator merges to `main` and the change reaches `https://frog03-20541.wykr.es` without an SSH session, gated on the test and type/lint run; re-running the same workflow against an older commit is the rollback.** — Archived 2026-10-09 → `context/archive/2026-10-07-auto-deploy-on-merge/`. Lesson: —.
 - **S-02: Saver signs in with their username and password, signs out, and changes their own password.** — Archived 2026-10-13 → `context/archive/2026-10-09-saver-sign-in-and-password-change/`. Lesson: —.
 - **S-03: Saver creates a goal with a name and an optional starting amount, and sees every goal's current balance plus the total across all goals.** — Archived 2026-10-13 → `context/archive/2026-10-13-goals-with-balances/`. Lesson: —.
+- **S-04: Saver records a deposit against a chosen goal, or a withdrawal from a chosen goal up to that goal's current balance.** — Archived 2026-10-14 → `context/archive/2026-10-13-deposits-and-withdrawals/`. Lesson: —.
