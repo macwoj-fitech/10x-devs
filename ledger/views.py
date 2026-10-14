@@ -4,8 +4,15 @@ from django.shortcuts import redirect, render
 from django.views.generic import TemplateView, View
 
 from ledger.access import SaverRequiredMixin
-from ledger.forms import GoalForm, MovementsForm, SaverAuthenticationForm
-from ledger.goals import MovementRejected, apply_movements, create_goal, goals_with_balances
+from ledger.forms import GoalForm, InterestForm, MovementsForm, SaverAuthenticationForm
+from ledger.goals import (
+    InterestRejected,
+    MovementRejected,
+    apply_interest,
+    apply_movements,
+    create_goal,
+    goals_with_balances,
+)
 from ledger.money import to_decimal
 
 
@@ -22,13 +29,14 @@ class SaverPasswordChangeDoneView(SaverRequiredMixin, PasswordChangeDoneView):
     template_name = "ledger/auth/password_change_done.html"
 
 
-def home_context(saver, goals, *, form=None, movements_form=None) -> dict:
-    # Shared by the home page and the matrix's re-render, so both show the same matrix.
+def home_context(saver, goals, *, form=None, movements_form=None, interest_form=None) -> dict:
+    # Shared by the home page and the re-renders, so every re-render shows the same page.
     if movements_form is None:
         movements_form = MovementsForm(goals=goals)
     return {
         "form": form if form is not None else GoalForm(saver=saver),
         "movements_form": movements_form,
+        "interest_form": interest_form if interest_form is not None else InterestForm(),
         "movement_rows": [
             {
                 "name": goal.name,
@@ -54,6 +62,7 @@ class HomeView(SaverRequiredMixin, TemplateView):
                 goals,
                 form=context.get("form"),
                 movements_form=context.get("movements_form"),
+                interest_form=context.get("interest_form"),
             ),
         )
         return context
@@ -99,4 +108,24 @@ class MovementsView(SaverRequiredMixin, View):
 
     def _render_matrix(self, request, goals, form):
         context = home_context(request.user, goals, movements_form=form)
+        return render(request, "ledger/home.html", context)
+
+
+class InterestView(SaverRequiredMixin, View):
+    http_method_names = ["post"]
+
+    def post(self, request, *args, **kwargs):
+        goals = goals_with_balances(request.user)
+        form = InterestForm(request.POST)
+        if not form.is_valid():
+            return self._render_page(request, goals, form)
+        try:
+            apply_interest(request.user, form.interest_minor())
+        except InterestRejected as rejected:
+            form.add_error(None, str(rejected))
+            return self._render_page(request, goals, form)
+        return redirect("home")
+
+    def _render_page(self, request, goals, form):
+        context = home_context(request.user, goals, interest_form=form)
         return render(request, "ledger/home.html", context)

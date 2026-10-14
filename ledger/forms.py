@@ -106,3 +106,13 @@ class GoalForm(forms.Form):
         if amount is None:
             return 0
         return from_decimal(amount)
+
+
+class InterestForm(forms.Form):
+    amount = forms.DecimalField(
+        label='Interest amount', max_digits=14, decimal_places=2, min_value=MIN_AMOUNT,
+        error_messages={'min_value': 'Amount must be at least 0.01.'},
+    )
+
+    def interest_minor(self) -> int:
+        return from_decimal(self.cleaned_data['amount'])

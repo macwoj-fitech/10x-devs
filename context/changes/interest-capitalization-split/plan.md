@@ -288,33 +288,33 @@ Migration 0003 is additive for existing data. Existing rows keep their `NULL` `e
 
 #### Automated
 
-- [x] 3.1 Service test passes: the stored interest shares sum exactly to the amount, and each goal balance rises by its share
-- [x] 3.2 Service test passes: the split uses balances written before the call, including a balance changed by a deposit made earlier
-- [x] 3.3 Service test passes: an all-zero total raises `InterestRejected`, and no rows are written
-- [x] 3.4 Service test passes: a goal with a zero share gets no row
-- [x] 3.5 Service test passes: every row of one entry shares one `entry_id`, and two entries get different ids
-- [x] 3.6 Service test passes: a forced failure during writes leaves no rows (atomicity)
-- [x] 3.7 Lock-order test passes: the locking query runs before the balance sum, mirroring the existing test in `ledger/tests/test_movements.py`
-- [x] 3.8 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`
+- [x] 3.1 Service test passes: the stored interest shares sum exactly to the amount, and each goal balance rises by its share — f131029
+- [x] 3.2 Service test passes: the split uses balances written before the call, including a balance changed by a deposit made earlier — f131029
+- [x] 3.3 Service test passes: an all-zero total raises `InterestRejected`, and no rows are written — f131029
+- [x] 3.4 Service test passes: a goal with a zero share gets no row — f131029
+- [x] 3.5 Service test passes: every row of one entry shares one `entry_id`, and two entries get different ids — f131029
+- [x] 3.6 Service test passes: a forced failure during writes leaves no rows (atomicity) — f131029
+- [x] 3.7 Lock-order test passes: the locking query runs before the balance sum, mirroring the existing test in `ledger/tests/test_movements.py` — f131029
+- [x] 3.8 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED` — f131029
 
 #### Manual
 
-- [x] 3.9 Two MariaDB sessions: session B blocks on the lock held by session A, then proceeds after A commits and splits using A's committed result
+- [x] 3.9 Two MariaDB sessions: session B blocks on the lock held by session A, then proceeds after A commits and splits using A's committed result — f131029
 
 ### Phase 4: Interest Form, View, Route and Home Template
 
 #### Automated
 
-- [ ] 4.1 Form tests pass: zero, negative, and more-than-two-decimal amounts are rejected; a valid amount converts to the expected minor units
-- [ ] 4.2 HTTP test passes: a valid POST redirects (302) and writes interest rows, and the home page shows the new balances
-- [ ] 4.3 HTTP test passes: a POST rejected because every balance is zero re-renders the page (200) with the error and writes no rows
-- [ ] 4.4 HTTP test passes: anonymous POST to `interest` is refused, and the request writes nothing
-- [ ] 4.5 HTTP test passes: the home page renders the interest form, positioned after the matrix
-- [ ] 4.6 HTTP test passes: a saver's interest never changes another saver's goals
-- [ ] 4.7 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`
+- [x] 4.1 Form tests pass: zero, negative, and more-than-two-decimal amounts are rejected; a valid amount converts to the expected minor units
+- [x] 4.2 HTTP test passes: a valid POST redirects (302) and writes interest rows, and the home page shows the new balances
+- [x] 4.3 HTTP test passes: a POST rejected because every balance is zero re-renders the page (200) with the error and writes no rows
+- [x] 4.4 HTTP test passes: anonymous POST to `interest` is refused, and the request writes nothing
+- [x] 4.5 HTTP test passes: the home page renders the interest form, positioned after the matrix
+- [x] 4.6 HTTP test passes: a saver's interest never changes another saver's goals
+- [x] 4.7 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 4.8 In a browser, with two goals holding non-zero balances, recording an interest amount raises both balances, and the increases sum to the amount entered
-- [ ] 4.9 Double-clicking Apply records the entry once, or the button is disabled after the first click (best effort, as with the matrix)
-- [ ] 4.10 The matrix and interest form both render correctly on a narrow window
+- [x] 4.8 In a browser, with two goals holding non-zero balances, recording an interest amount raises both balances, and the increases sum to the amount entered
+- [x] 4.9 Double-clicking Apply records the entry once, or the button is disabled after the first click (best effort, as with the matrix)
+- [x] 4.10 The matrix and interest form both render correctly on a narrow window

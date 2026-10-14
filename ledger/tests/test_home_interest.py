@@ -1,0 +1,141 @@
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from ledger.admin_identity import sync_admin_account
+from ledger.forms import InterestForm
+from ledger.goals import create_goal, goals_with_balances
+from ledger.models import Transaction
+from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
+from ledger.tests.test_admin_http import SAVER_USERNAME
+from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
+
+User = get_user_model()
+
+
+class InterestFormTests(TestCase):
+    def form_for(self, amount):
+        return InterestForm({'amount': amount})
+
+    def test_zero_negative_and_over_two_decimals_are_rejected(self):
+        for amount in ('0', '0.00', '-1.00', '1.001'):
+            with self.subTest(amount=amount):
+                self.assertFalse(self.form_for(amount).is_valid())
+
+    def test_a_valid_amount_converts_to_minor_units(self):
+        form = self.form_for('12.34')
+
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.interest_minor(), 1234)
+
+    def test_a_whole_amount_converts_to_minor_units(self):
+        form = self.form_for('5')
+
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.interest_minor(), 500)
+
+
+@override_settings(
+    ADMIN_USERNAME=TEST_USERNAME,
+    ADMIN_PASSWORD=TEST_PASSWORD,
+    SECURE_SSL_REDIRECT=False,
+)
+class HomeInterestTests(TestCase):
+    def setUp(self):
+        User.objects.all().delete()
+        sync_admin_account('default')
+        self.saver = User.objects.create_user(username=SAVER_USERNAME, password=SAVER_PASSWORD)
+        self.client.force_login(self.saver)
+
+    def _post(self, amount):
+        return self.client.post(reverse('interest'), {'amount': amount})
+
+    def interest_rows(self):
+        return Transaction.objects.filter(kind=Transaction.Kind.INTEREST)
+
+    def test_a_valid_post_redirects_and_the_home_page_shows_the_new_balance(self):
+        create_goal(self.saver, 'Holiday', 1000)
+
+        response = self._post('0.50')
+
+        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+        self.assertEqual(sum(self.interest_rows().values_list('amount_minor', flat=True)), 50)
+        home = self.client.get(reverse('home'))
+        self.assertContains(home, 'Total: 10.50')
+
+    def test_interest_raises_every_goal_and_the_increases_sum_to_the_amount(self):
+        create_goal(self.saver, 'First', 1000)
+        create_goal(self.saver, 'Second', 2000)
+
+        self._post('1.00')
+
+        balances = {goal.name: goal.balance_minor for goal in goals_with_balances(self.saver)}
+        self.assertEqual(balances['First'] + balances['Second'], 3000 + 100)
+        self.assertEqual(sum(self.interest_rows().values_list('amount_minor', flat=True)), 100)
+
+    def test_a_post_rejected_because_all_balances_are_zero_rerenders_with_error(self):
+        create_goal(self.saver, 'Empty', 0)
+
+        response = self._post('5.00')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Add interest')
+        self.assertFalse(self.interest_rows().exists())
+
+    def test_a_post_with_no_goals_rerenders_with_error(self):
+        response = self._post('5.00')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(self.interest_rows().exists())
+
+    def test_an_invalid_amount_rerenders_and_writes_nothing(self):
+        create_goal(self.saver, 'Holiday', 1000)
+
+        response = self._post('0')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(self.interest_rows().exists())
+
+    def test_anonymous_post_is_refused_and_writes_nothing(self):
+        create_goal(self.saver, 'Holiday', 1000)
+        self.client.logout()
+
+        response = self._post('5.00')
+
+        login_redirect = f'{reverse("login")}?next={reverse("interest")}'
+        self.assertRedirects(response, login_redirect, fetch_redirect_response=False)
+        self.assertFalse(self.interest_rows().exists())
+
+    def test_the_home_page_renders_the_interest_form_after_the_matrix(self):
+        create_goal(self.saver, 'Holiday', 1000)
+
+        response = self.client.get(reverse('home'))
+
+        content = response.content.decode()
+        matrix = content.index(f'action="{reverse("movements")}"')
+        interest = content.index(f'action="{reverse("interest")}"')
+        goals_section_end = content.index('Create a goal')
+        self.assertLess(matrix, interest)
+        self.assertLess(interest, goals_section_end)
+
+    def test_the_interest_form_carries_the_double_submit_handler(self):
+        create_goal(self.saver, 'Holiday', 1000)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(
+            response,
+            f'action="{reverse("interest")}" '
+            "onsubmit=\"this.querySelector('button[type=submit]').disabled = true;\"",
+        )
+
+    def test_a_savers_interest_never_changes_another_savers_goals(self):
+        other = User.objects.create_user(username='other-saver', password='unused')
+        create_goal(other, 'Theirs', 5000)
+        create_goal(self.saver, 'Mine', 1000)
+
+        self._post('2.00')
+
+        self.assertFalse(self.interest_rows().filter(goal__saver=other).exists())
+        other_balances = [goal.balance_minor for goal in goals_with_balances(other)]
+        self.assertEqual(other_balances, [5000])
