@@ -3,7 +3,7 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-10-13
+updated: 2026-10-14
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -69,7 +69,7 @@ milestone matters if it does not work.
 | S-01 | `admin-creates-saver-account`      | Admin creates a saver account with a username and an initial password           | F-02              | FR-001                          | done |
 | S-02 | `saver-sign-in-and-password-change`| Saver signs in, signs out, and changes their own password                       | S-01              | FR-002, FR-003                  | done |
 | S-03 | `goals-with-balances`              | Saver creates a goal and sees every goal's balance plus the total               | F-01, S-02        | FR-006, FR-008, NFR §privacy    | done |
-| S-04 | `deposits-and-withdrawals`         | Saver records a deposit into, or a withdrawal from, one chosen goal             | S-03              | FR-010, FR-011                  | proposed |
+| S-04 | `deposits-and-withdrawals`         | Saver records a deposit into, or a withdrawal from, one chosen goal             | S-03              | FR-010, FR-011                  | in-progress |
 | S-05 | `interest-capitalization-split`    | Saver records an interest capitalization and sees it split across goals         | S-04              | US-01, FR-012                   | proposed |
 | S-06 | `maintenance-fee-split`            | Saver records a maintenance fee and sees it deducted across goals               | S-05              | FR-013                          | proposed |
 | S-07 | `goal-transaction-history`         | Saver sees one goal's transactions in chronological order                       | S-04              | FR-009                          | proposed |
@@ -237,7 +237,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   concurrent entries both pass the cap. This has to be correct on MariaDB under `REPEATABLE-READ`,
   which is the engine local, CI and production all run — there is no SQLite path where it would
   behave differently and hide the defect.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-05: Saver records an interest capitalization split across goals ★ north star
 
