@@ -128,6 +128,10 @@ class HomeInterestTests(TestCase):
             f'action="{reverse("interest")}" '
             "onsubmit=\"this.querySelector('button[type=submit]').disabled = true;\"",
         )
+        content = response.content.decode()
+        start = content.index(f'action="{reverse("interest")}"')
+        interest_form = content[start:content.index('</form>', start)]
+        self.assertEqual(interest_form.count('>Apply</button>'), 1)
 
     def test_a_savers_interest_never_changes_another_savers_goals(self):
         other = User.objects.create_user(username='other-saver', password='unused')

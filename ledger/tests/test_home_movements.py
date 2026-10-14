@@ -237,6 +237,10 @@ class HomeMovementsTests(TestCase):
             f'action="{reverse("movements")}" '
             "onsubmit=\"this.querySelector('button[type=submit]').disabled = true;\"",
         )
+        content = response.content.decode()
+        start = content.index(f'action="{reverse("movements")}"')
+        movements_form = content[start:content.index('</form>', start)]
+        self.assertEqual(movements_form.count('>Apply</button>'), 1)
 
     def test_the_movements_route_rejects_get(self):
         response = self.client.get(reverse('movements'))
