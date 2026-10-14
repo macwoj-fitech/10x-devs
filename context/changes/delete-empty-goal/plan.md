@@ -322,27 +322,27 @@ they are.
 
 #### Automated
 
-- [x] 1.1 Lint passes: `scripts/lint.sh`
-- [x] 1.2 Typecheck passes: `scripts/typecheck.sh`
-- [x] 1.3 New tests pass: `scripts/test.sh ledger.tests.test_goal_deletion`
-- [x] 1.4 Full gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 1.1 Lint passes: `scripts/lint.sh` — bcdf6a2
+- [x] 1.2 Typecheck passes: `scripts/typecheck.sh` — bcdf6a2
+- [x] 1.3 New tests pass: `scripts/test.sh ledger.tests.test_goal_deletion` — bcdf6a2
+- [x] 1.4 Full gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — bcdf6a2
 
 #### Manual
 
-- [x] 1.5 Confirmation URL for a zero-balance goal shows name and count and deletes nothing until Delete is clicked
-- [x] 1.6 Confirmation URL for a goal with a balance shows the refusal and no Delete button
+- [x] 1.5 Confirmation URL for a zero-balance goal shows name and count and deletes nothing until Delete is clicked — bcdf6a2
+- [x] 1.6 Confirmation URL for a goal with a balance shows the refusal and no Delete button — bcdf6a2
 
 ### Phase 2: Home page Delete link and AGENTS.md update
 
 #### Automated
 
-- [ ] 2.1 Lint passes: `scripts/lint.sh`
-- [ ] 2.2 Typecheck passes: `scripts/typecheck.sh`
-- [ ] 2.3 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals`
-- [ ] 2.4 Full gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 2.1 Lint passes: `scripts/lint.sh`
+- [x] 2.2 Typecheck passes: `scripts/typecheck.sh`
+- [x] 2.3 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals`
+- [x] 2.4 Full gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 2.5 Zero-balance row shows Delete; a goal with a balance does not
-- [ ] 2.6 After confirming a delete, redirect home shows the goal gone; deleting the last goal shows the empty state and Total: 0.00
-- [ ] 2.7 Stale page submitting Delete for a goal that gained a balance gets the refusal page
+- [x] 2.5 Zero-balance row shows Delete; a goal with a balance does not
+- [x] 2.6 After confirming a delete, redirect home shows the goal gone; deleting the last goal shows the empty state and Total: 0.00
+- [x] 2.7 Stale page submitting Delete for a goal that gained a balance gets the refusal page

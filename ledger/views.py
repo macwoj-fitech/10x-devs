@@ -41,8 +41,11 @@ def home_context(saver, goals, *, form=None, movements_form=None) -> dict:
         "movements_form": movements_form,
         "movement_rows": [
             {
+                "pk": goal.pk,
                 "name": goal.name,
                 "balance": to_decimal(goal.balance_minor),
+                # Display only; delete_goal re-checks the balance under lock.
+                "deletable": goal.balance_minor == 0,
                 "action": movements_form[f"action_{goal.pk}"],
                 "amount": movements_form[f"amount_{goal.pk}"],
             }
