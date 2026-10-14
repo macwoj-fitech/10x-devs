@@ -303,5 +303,5 @@ Migration 0002 changes the `kind` choices and swaps the sign constraint. Existin
 
 #### Automated
 
-- [x] 4.1 Isolation tests for movements and the admin registration pass.
-- [x] 4.2 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`.
+- [x] 4.1 Isolation tests for movements and the admin registration pass. — 3a5e44b
+- [x] 4.2 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`. — 3a5e44b
