@@ -305,16 +305,16 @@ Migration 0003 is additive for existing data. Existing rows keep their `NULL` `e
 
 #### Automated
 
-- [x] 4.1 Form tests pass: zero, negative, and more-than-two-decimal amounts are rejected; a valid amount converts to the expected minor units
-- [x] 4.2 HTTP test passes: a valid POST redirects (302) and writes interest rows, and the home page shows the new balances
-- [x] 4.3 HTTP test passes: a POST rejected because every balance is zero re-renders the page (200) with the error and writes no rows
-- [x] 4.4 HTTP test passes: anonymous POST to `interest` is refused, and the request writes nothing
-- [x] 4.5 HTTP test passes: the home page renders the interest form, positioned after the matrix
-- [x] 4.6 HTTP test passes: a saver's interest never changes another saver's goals
-- [x] 4.7 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`
+- [x] 4.1 Form tests pass: zero, negative, and more-than-two-decimal amounts are rejected; a valid amount converts to the expected minor units — 2b19375
+- [x] 4.2 HTTP test passes: a valid POST redirects (302) and writes interest rows, and the home page shows the new balances — 2b19375
+- [x] 4.3 HTTP test passes: a POST rejected because every balance is zero re-renders the page (200) with the error and writes no rows — 2b19375
+- [x] 4.4 HTTP test passes: anonymous POST to `interest` is refused, and the request writes nothing — 2b19375
+- [x] 4.5 HTTP test passes: the home page renders the interest form, positioned after the matrix — 2b19375
+- [x] 4.6 HTTP test passes: a saver's interest never changes another saver's goals — 2b19375
+- [x] 4.7 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED` — 2b19375
 
 #### Manual
 
-- [x] 4.8 In a browser, with two goals holding non-zero balances, recording an interest amount raises both balances, and the increases sum to the amount entered
-- [x] 4.9 Double-clicking Apply records the entry once, or the button is disabled after the first click (best effort, as with the matrix)
-- [x] 4.10 The matrix and interest form both render correctly on a narrow window
+- [x] 4.8 In a browser, with two goals holding non-zero balances, recording an interest amount raises both balances, and the increases sum to the amount entered — 2b19375
+- [x] 4.9 Double-clicking Apply records the entry once, or the button is disabled after the first click (best effort, as with the matrix) — 2b19375
+- [x] 4.10 The matrix and interest form both render correctly on a narrow window — 2b19375
