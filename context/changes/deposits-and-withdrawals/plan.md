@@ -291,17 +291,17 @@ Migration 0002 changes the `kind` choices and swaps the sign constraint. Existin
 
 #### Automated
 
-- [x] 3.1 HTTP tests for the matrix, invalid batch, empty state and forged goal id pass.
-- [x] 3.2 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`.
+- [x] 3.1 HTTP tests for the matrix, invalid batch, empty state and forged goal id pass. — cd1411a
+- [x] 3.2 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`. — cd1411a
 
 #### Manual
 
-- [x] 3.3 Sign in as a saver with two goals. Enter a deposit on one goal and a withdrawal on the other in one submission. Both balances and the total update.
-- [x] 3.4 Double-click Apply on a valid batch. The button is disabled after the first click, and the balances change once. This is best effort: a slow browser can still submit twice.
+- [x] 3.3 Sign in as a saver with two goals. Enter a deposit on one goal and a withdrawal on the other in one submission. Both balances and the total update. — cd1411a
+- [x] 3.4 Double-click Apply on a valid batch. The button is disabled after the first click, and the balances change once. This is best effort: a slow browser can still submit twice. — cd1411a
 
 ### Phase 4: Isolation and admin-privacy tests
 
 #### Automated
 
-- [ ] 4.1 Isolation tests for movements and the admin registration pass.
-- [ ] 4.2 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`.
+- [x] 4.1 Isolation tests for movements and the admin registration pass.
+- [x] 4.2 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`.
