@@ -17,7 +17,7 @@
   {% for error in movements_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
   <table style="table-layout: fixed; width: 100%;">
     <thead>
-      <tr><th style="text-align: left;">Goal</th><th style="text-align: left;">Balance</th><th style="text-align: left;">Deposit/Withdraw</th><th style="text-align: left;">Amount</th></tr>
+      <tr><th style="text-align: left;">Goal</th><th style="text-align: left;">Balance</th><th style="text-align: left;">Deposit/Withdraw</th><th style="text-align: left;">Amount</th><th style="text-align: left; width: 10em;">Delete</th></tr>
     </thead>
     <tbody>
       {% for row in movement_rows %}
@@ -31,6 +31,9 @@
         <td>
           {{ row.amount }}
           {% for error in row.amount.errors %}<span>{{ error }}</span>{% endfor %}
+        </td>
+        <td>
+          {% if row.deletable %}<a href="{% url 'goal_delete' row.pk %}">Delete</a>{% else %}<span style="color: gray;">Goal not empty</span>{% endif %}
         </td>
       </tr>
       {% endfor %}

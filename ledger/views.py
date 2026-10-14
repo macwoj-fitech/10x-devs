@@ -1,11 +1,21 @@
 from django.contrib.auth.views import LoginView, PasswordChangeDoneView, PasswordChangeView
 from django.db import IntegrityError
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.generic import TemplateView, View
 
 from ledger.access import SaverRequiredMixin
 from ledger.forms import GoalForm, MovementsForm, SaverAuthenticationForm
-from ledger.goals import MovementRejected, apply_movements, create_goal, goals_with_balances
+from ledger.goals import (
+    GoalNotEmpty,
+    GoalNotFound,
+    MovementRejected,
+    apply_movements,
+    create_goal,
+    delete_goal,
+    goal_for_deletion,
+    goals_with_balances,
+)
 from ledger.money import to_decimal
 
 
@@ -31,8 +41,11 @@ def home_context(saver, goals, *, form=None, movements_form=None) -> dict:
         "movements_form": movements_form,
         "movement_rows": [
             {
+                "pk": goal.pk,
                 "name": goal.name,
                 "balance": to_decimal(goal.balance_minor),
+                # Display only; delete_goal re-checks the balance under lock.
+                "deletable": goal.balance_minor == 0,
                 "action": movements_form[f"action_{goal.pk}"],
                 "amount": movements_form[f"amount_{goal.pk}"],
             }
@@ -100,3 +113,33 @@ class MovementsView(SaverRequiredMixin, View):
     def _render_matrix(self, request, goals, form):
         context = home_context(request.user, goals, movements_form=form)
         return render(request, "ledger/home.html", context)
+
+
+class GoalDeleteView(SaverRequiredMixin, View):
+    http_method_names = ["get", "post"]
+
+    def get(self, request, pk, *args, **kwargs):
+        return self._render_confirmation(request, pk)
+
+    def post(self, request, pk, *args, **kwargs):
+        try:
+            delete_goal(request.user, pk)
+        except GoalNotFound:
+            raise Http404 from None
+        except GoalNotEmpty:
+            # Re-read so the refusal reflects the balance now stored, not the one the page showed.
+            return self._render_confirmation(request, pk)
+        return redirect("home")
+
+    def _render_confirmation(self, request, pk):
+        found = goal_for_deletion(request.user, pk)
+        if found is None:
+            raise Http404 from None
+        goal, balance_minor, transaction_count = found
+        context = {
+            "goal": goal,
+            "balance": to_decimal(balance_minor),
+            "transaction_count": transaction_count,
+            "can_delete": balance_minor == 0,
+        }
+        return render(request, "ledger/goal_delete.html", context)
