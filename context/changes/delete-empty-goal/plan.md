@@ -306,6 +306,17 @@ None. Delete touches one goal's rows. The home page adds one boolean and one lin
 No schema change. Existing goals and transactions are unaffected. The `PROTECT` constraints stay as
 they are.
 
+## Review Addenda
+
+Recorded from the implementation review in `reviews/impl-review.md`.
+
+- **Non-zero Delete cell (review F1)**: Phase 2 §2 says non-zero rows get an empty cell. The
+  implementation shows a gray "Goal not empty" span in that cell instead. This is intentional. It tells
+  the saver why no link is shown, and `test_home_goals.py` asserts it.
+- **Test file outside the plan list (review F2)**: `ledger/tests/test_home_movements.py` was updated
+  because the new Delete column changes the goals table header. The change is required by Phase 2 §2 and
+  is not extra scope.
+
 ## References
 
 - Roadmap item: `context/foundation/roadmap.md` (S-08, line ~297)
