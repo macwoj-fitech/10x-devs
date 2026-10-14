@@ -336,13 +336,13 @@ they are.
 
 #### Automated
 
-- [x] 2.1 Lint passes: `scripts/lint.sh`
-- [x] 2.2 Typecheck passes: `scripts/typecheck.sh`
-- [x] 2.3 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals`
-- [x] 2.4 Full gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 2.1 Lint passes: `scripts/lint.sh` — 79a9a30
+- [x] 2.2 Typecheck passes: `scripts/typecheck.sh` — 79a9a30
+- [x] 2.3 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals` — 79a9a30
+- [x] 2.4 Full gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 79a9a30
 
 #### Manual
 
-- [x] 2.5 Zero-balance row shows Delete; a goal with a balance does not
-- [x] 2.6 After confirming a delete, redirect home shows the goal gone; deleting the last goal shows the empty state and Total: 0.00
-- [x] 2.7 Stale page submitting Delete for a goal that gained a balance gets the refusal page
+- [x] 2.5 Zero-balance row shows Delete; a goal with a balance does not — 79a9a30
+- [x] 2.6 After confirming a delete, redirect home shows the goal gone; deleting the last goal shows the empty state and Total: 0.00 — 79a9a30
+- [x] 2.7 Stale page submitting Delete for a goal that gained a balance gets the refusal page — 79a9a30
