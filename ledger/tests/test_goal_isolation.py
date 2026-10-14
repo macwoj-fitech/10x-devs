@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from ledger.admin_identity import sync_admin_account
-from ledger.goals import create_goal
+from ledger.goals import create_goal, goals_with_balances
 from ledger.models import Goal, Transaction
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
@@ -57,6 +57,37 @@ class GoalIsolationTests(TestCase):
         self.assertContains(response, 'Total: 5.00')
         self.assertNotContains(response, 'Secret Fund')
         self.assertNotContains(response, '987.65')
+
+    def _post_movement_for_another_savers_goal(self, action, amount):
+        own_goal = create_goal(self.saver, 'Mine', 500)
+        their_goal = create_goal(self.other_saver, 'Their Fund', 1000)
+        transactions_before = Transaction.objects.count()
+        self.client.force_login(self.saver)
+
+        response = self.client.post(reverse('movements'), {
+            f'action_{own_goal.pk}': 'none',
+            f'amount_{own_goal.pk}': '',
+            f'action_{their_goal.pk}': action,
+            f'amount_{their_goal.pk}': amount,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            'Enter a deposit or withdrawal amount.',
+            response.context['movements_form'].non_field_errors(),
+        )
+        self.assertEqual(Transaction.objects.count(), transactions_before)
+        self.assertEqual(
+            {goal.name: goal.balance_minor for goal in goals_with_balances(self.other_saver)},
+            {'Their Fund': 1000},
+        )
+
+    def test_a_deposit_posted_for_another_savers_goal_writes_nothing(self):
+        self._post_movement_for_another_savers_goal('deposit', '9.00')
+
+    def test_a_withdrawal_posted_for_another_savers_goal_writes_nothing(self):
+        # 4.00 is within the other saver's 10.00 balance, so only ownership can stop it.
+        self._post_movement_for_another_savers_goal('withdrawal', '4.00')
 
     def test_the_protected_admin_is_forbidden_from_home_on_get_and_post(self):
         self.client.force_login(self.admin_user)

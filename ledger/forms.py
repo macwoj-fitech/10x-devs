@@ -17,6 +17,74 @@ class SaverAuthenticationForm(AuthenticationForm):
         super().confirm_login_allowed(user)
 
 
+NO_MOVEMENT = 'none'
+DEPOSIT = 'deposit'
+WITHDRAWAL = 'withdrawal'
+MIN_AMOUNT = Decimal('0.01')
+# Disabled inputs are not submitted, so an amount on a `-` row never reaches the server.
+TOGGLE_AMOUNT = (
+    f"this.closest('tr').querySelector('input[type=number]').disabled = "
+    f"this.value === '{NO_MOVEMENT}';"
+)
+
+
+class MovementsForm(forms.Form):
+    """Per goal: a `-`/Deposit/Withdraw action and an amount. Ids not in `goals` get no fields."""
+
+    def __init__(self, *args, goals, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.goal_ids = [goal.pk for goal in goals]
+        for goal in goals:
+            action_name = f'action_{goal.pk}'
+            amount_name = f'amount_{goal.pk}'
+            selected = self.data.get(action_name, NO_MOVEMENT)
+            self.fields[action_name] = forms.ChoiceField(
+                label=f'Deposit/Withdraw for {goal.name}',
+                choices=[(NO_MOVEMENT, '-'), (DEPOSIT, 'Deposit'), (WITHDRAWAL, 'Withdraw')],
+                initial=NO_MOVEMENT,
+                widget=forms.Select(attrs={
+                    'aria-label': f'Deposit/Withdraw for {goal.name}',
+                    'onchange': TOGGLE_AMOUNT,
+                }),
+            )
+            self.fields[amount_name] = forms.DecimalField(
+                label=f'Amount for {goal.name}',
+                required=False,
+                max_digits=14,
+                decimal_places=2,
+                widget=forms.NumberInput(attrs={
+                    'aria-label': f'Amount for {goal.name}',
+                    'disabled': selected == NO_MOVEMENT,
+                }),
+            )
+
+    def clean(self):
+        cleaned = super().clean()
+        for goal_id in self.goal_ids:
+            amount_name = f'amount_{goal_id}'
+            if cleaned.get(f'action_{goal_id}', NO_MOVEMENT) == NO_MOVEMENT:
+                continue
+            if amount_name in self.errors:
+                continue
+            amount = cleaned.get(amount_name)
+            if amount is None:
+                self.add_error(amount_name, 'Enter an amount.')
+            elif amount < MIN_AMOUNT:
+                self.add_error(amount_name, 'Amount must be at least 0.01.')
+        return cleaned
+
+    def movements(self) -> tuple[dict[int, int], dict[int, int]]:
+        deposits: dict[int, int] = {}
+        withdrawals: dict[int, int] = {}
+        for goal_id in self.goal_ids:
+            action = self.cleaned_data[f'action_{goal_id}']
+            if action == NO_MOVEMENT:
+                continue
+            target = deposits if action == DEPOSIT else withdrawals
+            target[goal_id] = from_decimal(self.cleaned_data[f'amount_{goal_id}'])
+        return deposits, withdrawals
+
+
 class GoalForm(forms.Form):
     name = forms.CharField(max_length=100)
     starting_amount = forms.DecimalField(

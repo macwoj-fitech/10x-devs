@@ -22,6 +22,7 @@ class Goal(models.Model):
 class Transaction(models.Model):
     class Kind(models.TextChoices):
         DEPOSIT = 'deposit', 'Deposit'
+        WITHDRAWAL = 'withdrawal', 'Withdrawal'
 
     goal = models.ForeignKey(
         Goal,
@@ -29,14 +30,17 @@ class Transaction(models.Model):
         related_name='transactions',
     )
     kind = models.CharField(max_length=20, choices=Kind.choices)
-    # Signed: later withdrawals are negative. This slice writes only positive deposits.
+    # Signed: deposits are positive, withdrawals are negative.
     amount_minor = models.BigIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
             models.CheckConstraint(
-                condition=~Q(kind='deposit') | Q(amount_minor__gt=0),
-                name='deposit_amount_positive',
+                condition=(
+                    Q(kind='deposit', amount_minor__gt=0)
+                    | Q(kind='withdrawal', amount_minor__lt=0)
+                ),
+                name='amount_sign_matches_kind',
             ),
         ]

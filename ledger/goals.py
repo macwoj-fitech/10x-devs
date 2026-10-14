@@ -21,3 +21,56 @@ def goals_with_balances(saver: AbstractBaseUser) -> list[Goal]:
         balance_minor=Coalesce(Sum('transactions__amount_minor'), Value(0)),
     )
     return list(goals)
+
+
+class MovementRejected(Exception):
+    def __init__(self, errors: dict[int, str]) -> None:
+        super().__init__(errors)
+        self.errors = errors
+
+
+def apply_movements(
+    saver: AbstractBaseUser,
+    deposits: dict[int, int],
+    withdrawals: dict[int, int],
+) -> None:
+    requested = set(deposits) | set(withdrawals)
+    errors: dict[int, str] = {}
+    with transaction.atomic():
+        # Locks come first: a balance read before them would not see a concurrent commit.
+        locked = Goal.objects.select_for_update().filter(
+            saver=saver, pk__in=requested,
+        ).order_by('pk')
+        found = {goal.pk for goal in locked}
+        for goal_id in requested - found:
+            errors[goal_id] = 'Unknown goal.'
+
+        for amounts in (deposits, withdrawals):
+            for goal_id, amount in amounts.items():
+                if amount <= 0:
+                    errors.setdefault(goal_id, 'Amount must be positive.')
+
+        for goal_id, amount in withdrawals.items():
+            if goal_id not in found:
+                continue
+            balance = Transaction.objects.filter(goal_id=goal_id).aggregate(
+                total=Coalesce(Sum('amount_minor'), Value(0)),
+            )['total']
+            if amount > balance:
+                errors.setdefault(goal_id, "Withdrawal exceeds the goal's balance.")
+
+        if errors:
+            raise MovementRejected(errors)
+
+        Transaction.objects.bulk_create(
+            [
+                Transaction(goal_id=goal_id, kind=Transaction.Kind.DEPOSIT, amount_minor=amount)
+                for goal_id, amount in deposits.items()
+            ]
+            + [
+                Transaction(
+                    goal_id=goal_id, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-amount,
+                )
+                for goal_id, amount in withdrawals.items()
+            ],
+        )

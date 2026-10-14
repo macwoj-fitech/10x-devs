@@ -3,6 +3,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 from django.test import TestCase
 
+from ledger.goals import goals_with_balances
 from ledger.models import Goal, Transaction
 
 User = get_user_model()
@@ -41,6 +42,43 @@ class GoalModelTests(TestCase):
         Transaction.objects.create(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=1)
 
         self.assertEqual(goal.transactions.count(), 1)
+
+    def test_withdrawal_with_negative_amount_is_allowed(self):
+        goal = Goal.objects.create(saver=self.saver, name='Holiday')
+
+        Transaction.objects.create(
+            goal=goal, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-1,
+        )
+
+        self.assertEqual(goal.transactions.count(), 1)
+
+    def test_withdrawal_with_zero_or_positive_amount_is_rejected(self):
+        goal = Goal.objects.create(saver=self.saver, name='Holiday')
+
+        for amount in (0, 1):
+            with self.subTest(amount=amount):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    Transaction.objects.create(
+                        goal=goal, kind=Transaction.Kind.WITHDRAWAL, amount_minor=amount,
+                    )
+
+    def test_deposit_with_negative_amount_is_rejected_by_sign_rule(self):
+        goal = Goal.objects.create(saver=self.saver, name='Holiday')
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Transaction.objects.create(
+                goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=-100,
+            )
+
+    def test_goal_balance_is_the_signed_sum_of_deposits_and_withdrawals(self):
+        goal = Goal.objects.create(saver=self.saver, name='Holiday')
+        Transaction.objects.create(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=1000)
+        Transaction.objects.create(goal=goal, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-250)
+        Transaction.objects.create(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=50)
+
+        balance = goals_with_balances(self.saver)[0].balance_minor
+
+        self.assertEqual(balance, 800)
 
     def test_deleting_a_saver_with_a_goal_is_protected(self):
         Goal.objects.create(saver=self.saver, name='Holiday')
