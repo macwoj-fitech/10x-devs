@@ -73,7 +73,7 @@ milestone matters if it does not work.
 | S-05 | `interest-capitalization-split`    | Saver records an interest capitalization and sees it split across goals         | S-04              | US-01, FR-012                   | proposed |
 | S-06 | `maintenance-fee-split`            | Saver records a maintenance fee and sees it deducted across goals               | S-05              | FR-013                          | proposed |
 | S-07 | `goal-transaction-history`         | Saver sees one goal's transactions in chronological order                       | S-04              | FR-009                          | proposed |
-| S-08 | `delete-empty-goal`                | Saver deletes a goal whose balance is zero                                      | S-03              | FR-007                          | proposed |
+| S-08 | `delete-empty-goal`                | Saver deletes a goal whose balance is zero                                      | S-03              | FR-007                          | in-progress |
 | S-09 | `admin-user-list-and-deletion`     | Admin lists usernames and deletes a saver with all their goals and transactions | F-02, S-01, S-04  | FR-004, FR-005                  | proposed |
 | S-10 | `auto-deploy-on-merge`             | Operator merges to `main` and the live server updates without an SSH session    | F-01              | MS-01                           | done |
 
@@ -307,7 +307,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   three-week budget tightens. Worth stating because it is not obvious: deleting a goal discards
   transaction history that the ledger otherwise never loses, so this is the one sanctioned exception
   to the append-only rule and the zero-balance precondition is what bounds it.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-09: Admin lists usernames and deletes a saver account
 
