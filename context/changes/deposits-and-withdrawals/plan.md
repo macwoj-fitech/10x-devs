@@ -75,7 +75,7 @@ Extend the `Transaction` model so withdrawals can be stored, and replace the dep
 
 **Intent**: Record the choice change, the constraint swap and nothing else. Generate it with `makemigrations` and review it.
 
-**Contract**: Contains `AlterField` for `kind` choices, `RemoveConstraint` for `deposit_amount_positive`, and `AddConstraint` for `amount_sign_matches_kind`, in that order. Existing rows are positive deposits, so the new constraint holds on current data and no data migration is needed.
+**Contract**: Contains `RemoveConstraint` for `deposit_amount_positive`, `AlterField` for `kind` choices, and `AddConstraint` for `amount_sign_matches_kind`, in that order. The old constraint is dropped before `kind` changes, and the new one is added last. Existing rows are positive deposits, so the new constraint holds on current data and no data migration is needed.
 
 #### 3. Model tests
 
