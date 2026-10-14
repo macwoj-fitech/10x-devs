@@ -273,33 +273,33 @@ Migration 0003 is additive for existing data. Existing rows keep their `NULL` `e
 
 #### Automated
 
-- [x] 2.1 Migration applies on the MariaDB 10.5 container: `scripts/check.sh` and `uv run python manage.py migrate` succeed
-- [x] 2.2 `makemigrations --check` reports no pending model changes
-- [x] 2.3 Model tests pass: a positive `interest` row is accepted, a zero or negative `interest` row is rejected by the constraint
-- [x] 2.4 Model tests pass: two interest rows with the same `entry_id` are accepted, and deposits or withdrawals with `entry_id` `NULL` are accepted
-- [x] 2.5 Existing deposit and withdrawal sign tests still pass unchanged
-- [x] 2.6 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`
+- [x] 2.1 Migration applies on the MariaDB 10.5 container: `scripts/check.sh` and `uv run python manage.py migrate` succeed — 3b6ef9e
+- [x] 2.2 `makemigrations --check` reports no pending model changes — 3b6ef9e
+- [x] 2.3 Model tests pass: a positive `interest` row is accepted, a zero or negative `interest` row is rejected by the constraint — 3b6ef9e
+- [x] 2.4 Model tests pass: two interest rows with the same `entry_id` are accepted, and deposits or withdrawals with `entry_id` `NULL` are accepted — 3b6ef9e
+- [x] 2.5 Existing deposit and withdrawal sign tests still pass unchanged — 3b6ef9e
+- [x] 2.6 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED` — 3b6ef9e
 
 #### Manual
 
-- [x] 2.7 Reviewer reads `sqlmigrate ledger 0003` output against MariaDB 10.5 and confirms the constraint and the nullable UUID column
+- [x] 2.7 Reviewer reads `sqlmigrate ledger 0003` output against MariaDB 10.5 and confirms the constraint and the nullable UUID column — 3b6ef9e
 
 ### Phase 3: Atomic Apply Service with Locked Balances
 
 #### Automated
 
-- [ ] 3.1 Service test passes: the stored interest shares sum exactly to the amount, and each goal balance rises by its share
-- [ ] 3.2 Service test passes: the split uses balances written before the call, including a balance changed by a deposit made earlier
-- [ ] 3.3 Service test passes: an all-zero total raises `InterestRejected`, and no rows are written
-- [ ] 3.4 Service test passes: a goal with a zero share gets no row
-- [ ] 3.5 Service test passes: every row of one entry shares one `entry_id`, and two entries get different ids
-- [ ] 3.6 Service test passes: a forced failure during writes leaves no rows (atomicity)
-- [ ] 3.7 Lock-order test passes: the locking query runs before the balance sum, mirroring the existing test in `ledger/tests/test_movements.py`
-- [ ] 3.8 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`
+- [x] 3.1 Service test passes: the stored interest shares sum exactly to the amount, and each goal balance rises by its share
+- [x] 3.2 Service test passes: the split uses balances written before the call, including a balance changed by a deposit made earlier
+- [x] 3.3 Service test passes: an all-zero total raises `InterestRejected`, and no rows are written
+- [x] 3.4 Service test passes: a goal with a zero share gets no row
+- [x] 3.5 Service test passes: every row of one entry shares one `entry_id`, and two entries get different ids
+- [x] 3.6 Service test passes: a forced failure during writes leaves no rows (atomicity)
+- [x] 3.7 Lock-order test passes: the locking query runs before the balance sum, mirroring the existing test in `ledger/tests/test_movements.py`
+- [x] 3.8 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 3.9 Two MariaDB sessions: session B blocks on the lock held by session A, then proceeds after A commits and splits using A's committed result
+- [x] 3.9 Two MariaDB sessions: session B blocks on the lock held by session A, then proceeds after A commits and splits using A's committed result
 
 ### Phase 4: Interest Form, View, Route and Home Template
 

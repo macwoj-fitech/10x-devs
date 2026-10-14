@@ -1,9 +1,12 @@
+from uuid import UUID, uuid4
+
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
 from django.db.models import Sum, Value
 from django.db.models.functions import Coalesce
 
 from ledger.models import Goal, Transaction
+from ledger.money import split_proportionally
 
 
 def create_goal(saver: AbstractBaseUser, name: str, starting_minor: int) -> Goal:
@@ -74,3 +77,43 @@ def apply_movements(
                 for goal_id, amount in withdrawals.items()
             ],
         )
+
+
+class InterestRejected(Exception):
+    pass
+
+
+def apply_interest(saver: AbstractBaseUser, amount_minor: int) -> UUID:
+    if amount_minor <= 0:
+        raise InterestRejected('Interest must be positive.')
+    with transaction.atomic():
+        # Locks come first, so the balances read below cannot be stale against a concurrent write.
+        goals = list(
+            Goal.objects.select_for_update().filter(saver=saver).order_by('pk'),
+        )
+        totals = {
+            row['goal_id']: row['total']
+            for row in Transaction.objects.filter(goal_id__in=[goal.pk for goal in goals])
+            .order_by()
+            .values('goal_id')
+            .annotate(total=Sum('amount_minor'))
+        }
+        balances = [totals.get(goal.pk, 0) for goal in goals]
+        if sum(balances) == 0:
+            raise InterestRejected('No goal has a balance to receive interest.')
+
+        shares = split_proportionally(amount_minor, balances)
+        entry_id = uuid4()
+        Transaction.objects.bulk_create(
+            [
+                Transaction(
+                    goal_id=goal.pk,
+                    kind=Transaction.Kind.INTEREST,
+                    amount_minor=share,
+                    entry_id=entry_id,
+                )
+                for goal, share in zip(goals, shares, strict=True)
+                if share > 0
+            ],
+        )
+    return entry_id
