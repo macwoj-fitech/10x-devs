@@ -260,29 +260,29 @@ Migration 0003 is additive for existing data. Existing rows keep their `NULL` `e
 
 #### Automated
 
-- [x] 1.1 Split tests pass: shares sum exactly to the amount for varied balances, including one goal, equal balances, and amounts that do not divide evenly
-- [x] 1.2 Split tests pass: the leftover goes to the largest balance, and when balances tie for largest the earlier index receives it
-- [x] 1.3 Split tests pass: a goal with a zero balance receives a zero share
-- [x] 1.4 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`, which includes mypy strict on `ledger/money.py`
+- [x] 1.1 Split tests pass: shares sum exactly to the amount for varied balances, including one goal, equal balances, and amounts that do not divide evenly — b10e743
+- [x] 1.2 Split tests pass: the leftover goes to the largest balance, and when balances tie for largest the earlier index receives it — b10e743
+- [x] 1.3 Split tests pass: a goal with a zero balance receives a zero share — b10e743
+- [x] 1.4 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`, which includes mypy strict on `ledger/money.py` — b10e743
 
 #### Manual
 
-- [x] 1.5 Reviewer confirms the split path uses only integers, with no `float` and no `Decimal` rounding
+- [x] 1.5 Reviewer confirms the split path uses only integers, with no `float` and no `Decimal` rounding — b10e743
 
 ### Phase 2: Interest Kind, Shared Entry Id and Migration 0003
 
 #### Automated
 
-- [ ] 2.1 Migration applies on the MariaDB 10.5 container: `scripts/check.sh` and `uv run python manage.py migrate` succeed
-- [ ] 2.2 `makemigrations --check` reports no pending model changes
-- [ ] 2.3 Model tests pass: a positive `interest` row is accepted, a zero or negative `interest` row is rejected by the constraint
-- [ ] 2.4 Model tests pass: two interest rows with the same `entry_id` are accepted, and deposits or withdrawals with `entry_id` `NULL` are accepted
-- [ ] 2.5 Existing deposit and withdrawal sign tests still pass unchanged
-- [ ] 2.6 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`
+- [x] 2.1 Migration applies on the MariaDB 10.5 container: `scripts/check.sh` and `uv run python manage.py migrate` succeed
+- [x] 2.2 `makemigrations --check` reports no pending model changes
+- [x] 2.3 Model tests pass: a positive `interest` row is accepted, a zero or negative `interest` row is rejected by the constraint
+- [x] 2.4 Model tests pass: two interest rows with the same `entry_id` are accepted, and deposits or withdrawals with `entry_id` `NULL` are accepted
+- [x] 2.5 Existing deposit and withdrawal sign tests still pass unchanged
+- [x] 2.6 `scripts/verify.sh` prints `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 2.7 Reviewer reads `sqlmigrate ledger 0003` output against MariaDB 10.5 and confirms the constraint and the nullable UUID column
+- [x] 2.7 Reviewer reads `sqlmigrate ledger 0003` output against MariaDB 10.5 and confirms the constraint and the nullable UUID column
 
 ### Phase 3: Atomic Apply Service with Locked Balances
 

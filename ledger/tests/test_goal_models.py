@@ -1,3 +1,5 @@
+import uuid
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
@@ -96,3 +98,45 @@ class GoalModelTests(TestCase):
             goal.delete()
 
         self.assertEqual(goal.transactions.count(), 1)
+
+    def test_interest_with_positive_amount_is_allowed(self):
+        goal = Goal.objects.create(saver=self.saver, name='Holiday')
+
+        Transaction.objects.create(goal=goal, kind=Transaction.Kind.INTEREST, amount_minor=1)
+
+        self.assertEqual(goal.transactions.count(), 1)
+
+    def test_interest_with_zero_or_negative_amount_is_rejected(self):
+        goal = Goal.objects.create(saver=self.saver, name='Holiday')
+
+        for amount in (0, -1):
+            with self.subTest(amount=amount):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    Transaction.objects.create(
+                        goal=goal, kind=Transaction.Kind.INTEREST, amount_minor=amount,
+                    )
+
+    def test_rows_of_one_interest_entry_share_an_entry_id(self):
+        first_goal = Goal.objects.create(saver=self.saver, name='Holiday')
+        second_goal = Goal.objects.create(saver=self.saver, name='Car')
+        entry_id = uuid.uuid4()
+
+        for goal, amount in ((first_goal, 60), (second_goal, 40)):
+            Transaction.objects.create(
+                goal=goal, kind=Transaction.Kind.INTEREST, amount_minor=amount,
+                entry_id=entry_id,
+            )
+
+        self.assertEqual(
+            set(Transaction.objects.filter(entry_id=entry_id).values_list('goal_id', flat=True)),
+            {first_goal.id, second_goal.id},
+        )
+
+    def test_deposits_and_withdrawals_have_no_entry_id(self):
+        goal = Goal.objects.create(saver=self.saver, name='Holiday')
+        Transaction.objects.create(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=100)
+        Transaction.objects.create(goal=goal, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-10)
+
+        self.assertEqual(
+            list(goal.transactions.values_list('entry_id', flat=True)), [None, None],
+        )
