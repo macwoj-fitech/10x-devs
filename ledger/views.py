@@ -16,7 +16,8 @@ from ledger.goals import (
     create_goal,
     delete_goal,
     goal_for_deletion,
-    goals_with_balances,
+    goals_with_balances
+)
 from ledger.money import to_decimal
 
 
