@@ -3,7 +3,7 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-10-14
+updated: 2026-10-15
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -72,7 +72,7 @@ milestone matters if it does not work.
 | S-04 | `deposits-and-withdrawals`         | Saver records a deposit into, or a withdrawal from, one chosen goal             | S-03              | FR-010, FR-011                  | done |
 | S-05 | `interest-capitalization-split`    | Saver records an interest capitalization and sees it split across goals         | S-04              | US-01, FR-012                   | done        |
 | S-06 | `maintenance-fee-split`            | Saver records a maintenance fee and sees it deducted across goals               | S-05              | FR-013                          | proposed |
-| S-07 | `goal-transaction-history`         | Saver sees one goal's transactions in chronological order                       | S-04              | FR-009                          | proposed |
+| S-07 | `goal-transaction-history`         | Saver sees one goal's history in order and creates goals from a separate page   | S-04              | FR-009                          | proposed |
 | S-08 | `delete-empty-goal`                | Saver deletes a goal whose balance is zero                                      | S-03              | FR-007                          | done        |
 | S-09 | `admin-user-list-and-deletion`     | Admin lists usernames and deletes a saver with all their goals and transactions | F-02, S-01, S-04  | FR-004, FR-005                  | proposed |
 | S-10 | `auto-deploy-on-merge`             | Operator merges to `main` and the live server updates without an SSH session    | F-01              | MS-01                           | done |
@@ -86,7 +86,7 @@ the dependency graph below; this table is the proposed reading order across para
 | ------ | --------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | A      | Identity & access                 | `F-02` → `S-01` → `S-02` → `S-09`                  | The only path to a real saver account, so it gates Stream B. `S-09` also waits on `S-04` from Stream B.            |
 | B      | Ledger core & the proportional split | `F-01` → `S-03` → `S-04` → `S-05` → `S-06`      | Holds the north star. `F-01` can start immediately, in parallel with all of Stream A; `S-03` joins after `S-02`.   |
-| C      | Per-goal history                  | `S-07`                                             | Branches off `S-04`; read-only, so it is the safest slice to run alongside the split work under a capacity squeeze. |
+| C      | Per-goal history                  | `S-07`                                             | Branches off `S-04`. Also moves goal creation off the home page, so it edits the home view and template and is no longer read-only. |
 | D      | Goal cleanup                      | `S-08`                                             | Branches off `S-03`; the smallest independent slice and the easiest thing to park if `speed` starts to bite.        |
 | E      | Delivery automation               | `S-10`                                             | Branches off `F-01`'s CI gate; touches no ledger code, so it never contends with Streams B–D.                       |
 
@@ -278,20 +278,25 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   clamped, because clamping would drive a goal below zero.
 - **Status:** proposed
 
-### S-07: Saver sees a goal's transactions in chronological order
+### S-07: Saver sees a goal's history and creates goals from a separate page
 
-- **Outcome:** Saver sees a goal's transactions in chronological order.
+- **Outcome:** Saver sees a goal's transactions in chronological order, and creates new goals from a
+  dedicated create-goal page instead of the home page.
 - **Change ID:** `goal-transaction-history`
 - **PRD refs:** FR-009
 - **Prerequisites:** S-04
-- **Parallel with:** S-05, S-06, S-08, S-09
+- **Parallel with:** S-08, S-09; S-06 only with a conflict plan for the home page (see Risk)
 - **Blockers:** —
 - **Unknowns:** —
-- **Risk:** Branches off S-04 and touches nothing the split slices write, so it is the safest slice
-  to hand to a second agent run while S-05 and S-06 are in flight — which is the main lever against
-  the recorded capacity blocker. Expect the history to read noisier than deposits alone would
-  suggest, since interest and fee entries fan out across every goal; the PRD accepted that
-  explicitly rather than filtering it.
+- **Risk:** Branches off S-04 and touches nothing the fee split writes, so it is a safe slice to hand
+  to a second agent run alongside S-08 and S-09 — which is the main lever against the recorded
+  capacity blocker. Expect the history to read noisier than deposits alone would suggest, since
+  interest and fee entries fan out across every goal; the PRD accepted that explicitly rather than
+  filtering it. The create-goal move is the coupling: `HomeView` loses its POST handler and
+  `home.html` swaps the inline form for an "Add goal" link to a new page. That edits the same view
+  and template that S-06 changes, so do not run S-06 concurrently without agreeing which slice
+  merges first. The archived `goals-with-balances` and `delete-empty-goal` records keep describing
+  the home-page form and stay unchanged.
 - **Status:** proposed
 
 ### S-08: Saver deletes a goal whose balance is zero
@@ -369,7 +374,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 | S-04       | `deposits-and-withdrawals`          | Saver records deposits and withdrawals against a goal               | no                    | Waits on S-03                                         |
 | S-05       | `interest-capitalization-split`     | Interest capitalization split proportionally across goals           | no                    | North star; waits on S-04                             |
 | S-06       | `maintenance-fee-split`             | Maintenance fee deducted proportionally across goals                | no                    | Waits on S-05                                         |
-| S-07       | `goal-transaction-history`          | Chronological transaction history for one goal                      | no                    | Waits on S-04; parallel-safe with S-05/S-06           |
+| S-07       | `goal-transaction-history`          | Chronological transaction history for one goal; create-goal page    | no                    | Waits on S-04; conflicts with S-06 on the home page    |
 | S-08       | `delete-empty-goal`                 | Delete a goal whose balance is zero                                 | no                    | Waits on S-03; smallest independent slice             |
 | S-09       | `admin-user-list-and-deletion`      | Admin lists usernames and deletes a saver with all their data       | no                    | Waits on F-02, S-01, S-04                             |
 | S-10       | `auto-deploy-on-merge`              | Auto-deploy to FROG on merge to main, gated on CI                   | no                    | Waits on F-01; operator-facing, traces to MS-01       |
