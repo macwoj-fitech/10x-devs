@@ -112,3 +112,23 @@ class HomeGoalsTests(TestCase):
 
         self.assertContains(response, '&lt;b&gt;x&lt;/b&gt;')
         self.assertNotContains(response, '<b>x</b>')
+
+    def test_a_zero_balance_goal_shows_a_delete_link_and_a_goal_with_balance_does_not(self):
+        empty = create_goal(self.saver, 'Empty', 0)
+        funded = create_goal(self.saver, 'Funded', 1250)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, reverse('goal_delete', args=[empty.pk]))
+        self.assertNotContains(response, reverse('goal_delete', args=[funded.pk]))
+        self.assertContains(response, 'Goal not empty')
+
+    def test_deleting_the_last_goal_returns_the_saver_to_the_empty_state(self):
+        goal = create_goal(self.saver, 'Empty', 0)
+
+        self.client.post(reverse('goal_delete', args=[goal.pk]))
+
+        response = self.client.get(reverse('home'))
+        self.assertContains(response, 'You have no goals yet.')
+        self.assertContains(response, 'Total: 0.00')
+        self.assertFalse(Goal.objects.filter(pk=goal.pk).exists())

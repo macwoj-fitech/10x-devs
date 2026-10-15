@@ -2,7 +2,7 @@ from uuid import UUID, uuid4
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.db.models import Sum, Value
+from django.db.models import Count, Sum, Value
 from django.db.models.functions import Coalesce
 
 from ledger.models import Goal, Transaction
@@ -30,6 +30,47 @@ class MovementRejected(Exception):
     def __init__(self, errors: dict[int, str]) -> None:
         super().__init__(errors)
         self.errors = errors
+
+
+class GoalNotFound(Exception):
+    pass
+
+
+class GoalNotEmpty(Exception):
+    def __init__(self, balance_minor: int) -> None:
+        super().__init__(balance_minor)
+        self.balance_minor = balance_minor
+
+
+def _balance_and_count(goal: Goal) -> tuple[int, int]:
+    totals = Transaction.objects.filter(goal=goal).aggregate(
+        balance=Coalesce(Sum('amount_minor'), Value(0)),
+        count=Count('id'),
+    )
+    return totals['balance'], totals['count']
+
+
+def goal_for_deletion(saver: AbstractBaseUser, goal_id: int) -> tuple[Goal, int, int] | None:
+    goal = Goal.objects.filter(saver=saver, pk=goal_id).first()
+    if goal is None:
+        return None
+    balance_minor, count = _balance_and_count(goal)
+    return goal, balance_minor, count
+
+
+def delete_goal(saver: AbstractBaseUser, goal_id: int) -> int:
+    with transaction.atomic():
+        # Lock before the balance read, as apply_movements does.
+        goal = Goal.objects.select_for_update().filter(saver=saver, pk=goal_id).first()
+        if goal is None:
+            raise GoalNotFound
+        balance_minor, count = _balance_and_count(goal)
+        if balance_minor != 0:
+            raise GoalNotEmpty(balance_minor)
+        # Transaction.goal is PROTECT, so the history goes first, in the same atomic block.
+        Transaction.objects.filter(goal=goal).delete()
+        goal.delete()
+    return count
 
 
 def apply_movements(

@@ -177,7 +177,7 @@ class HomeMovementsTests(TestCase):
         self.assertContains(response, f'name="action_{self.car.pk}"')
         self.assertNotContains(response, 'Someone else')
 
-    def test_the_matrix_has_the_four_columns(self):
+    def test_the_matrix_has_the_goal_balance_action_amount_and_delete_columns(self):
         response = self.client.get(reverse('home'))
 
         self.assertContains(
@@ -185,7 +185,8 @@ class HomeMovementsTests(TestCase):
             '<tr><th style="text-align: left;">Goal</th>'
             '<th style="text-align: left;">Balance</th>'
             '<th style="text-align: left;">Deposit/Withdraw</th>'
-            '<th style="text-align: left;">Amount</th></tr>',
+            '<th style="text-align: left;">Amount</th>'
+            '<th style="text-align: left; width: 10em;">Delete</th></tr>',
         )
 
     def test_the_matrix_uses_a_fixed_column_layout(self):

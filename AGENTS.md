@@ -29,7 +29,9 @@ before touching money-splitting or account logic:
 - Deposits/withdrawals are per-goal only (no proportional split); a goal's starting
   amount is recorded as its first deposit, not a bare opening balance.
 - Transactions are **append-only** — no editing/deleting past entries, no
-  saver-supplied or back-dated timestamps.
+  saver-supplied or back-dated timestamps. The one exception: deleting a goal whose
+  balance is zero also deletes that goal's transactions, and only then (see
+  `ledger.goals.delete_goal`).
 - Withdrawals and fee splits must never drive a goal balance negative.
 
 ## Access control model
