@@ -79,7 +79,7 @@ orchestrator updates Status as artifacts appear on disk.
 
 | # | Phase name                 | Goal (one line)                                                                                                    | Risks covered | Test types        | Status      | Change folder |
 |---|----------------------------|--------------------------------------------------------------------------------------------------------------------|---------------|-------------------|-------------|---------------|
-| 1 | Money arithmetic guardrails | Prove interest and fee shares always sum exactly to the entered amount under the rounding and tie rules            | #2            | unit              | change opened | context/changes/testing-money-arithmetic-guardrails/ |
+| 1 | Money arithmetic guardrails | Prove interest and fee shares always sum exactly to the entered amount under the rounding and tie rules            | #2            | unit + integration | planned | context/changes/testing-money-arithmetic-guardrails/ |
 | 2 | Balance boundaries         | Prove no balance goes negative, and a rejected action leaves stored and displayed balances consistent              | #1, #5        | integration       | not started | —             |
 | 3 | Access boundaries          | Prove no saver reaches another saver's money, admin cannot read saver money, and signed-out pages are not cached   | #3, #4, #6    | integration       | not started | —             |
 
