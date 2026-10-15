@@ -46,6 +46,20 @@
 {% endif %}
 <p>Total: {{ total }}</p>
 
+<h2>Add interest</h2>
+<form method="post" action="{% url 'interest' %}" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+  {% csrf_token %}
+  {% for error in interest_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+  {% for field in interest_form %}
+  <div>
+    {{ field.label_tag }}
+    {{ field }}
+    {% for error in field.errors %}<span>{{ error }}</span>{% endfor %}
+  </div>
+  {% endfor %}
+  <button type="submit">Apply</button>
+</form>
+
 <h2>Create a goal</h2>
 <form method="post" action="{% url 'home' %}">
   {% csrf_token %}

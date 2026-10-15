@@ -4,6 +4,7 @@ from django.urls import path
 from ledger.views import (
     GoalDeleteView,
     HomeView,
+    InterestView,
     MovementsView,
     SaverLoginView,
     SaverPasswordChangeDoneView,
@@ -13,6 +14,7 @@ from ledger.views import (
 urlpatterns = [
     path("", HomeView.as_view(), name="home"),
     path("movements/", MovementsView.as_view(), name="movements"),
+    path("interest/", InterestView.as_view(), name="interest"),
     path("goals/<int:pk>/delete/", GoalDeleteView.as_view(), name="goal_delete"),
     path("accounts/login/", SaverLoginView.as_view(), name="login"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),

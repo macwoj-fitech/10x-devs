@@ -23,6 +23,7 @@ class Transaction(models.Model):
     class Kind(models.TextChoices):
         DEPOSIT = 'deposit', 'Deposit'
         WITHDRAWAL = 'withdrawal', 'Withdrawal'
+        INTEREST = 'interest', 'Interest'
 
     goal = models.ForeignKey(
         Goal,
@@ -30,8 +31,10 @@ class Transaction(models.Model):
         related_name='transactions',
     )
     kind = models.CharField(max_length=20, choices=Kind.choices)
-    # Signed: deposits are positive, withdrawals are negative.
+    # Signed: deposits and interest are positive, withdrawals are negative.
     amount_minor = models.BigIntegerField()
+    # Shared by the rows of one interest entry; NULL for deposits and withdrawals.
+    entry_id = models.UUIDField(null=True, blank=True, editable=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -40,6 +43,7 @@ class Transaction(models.Model):
                 condition=(
                     Q(kind='deposit', amount_minor__gt=0)
                     | Q(kind='withdrawal', amount_minor__lt=0)
+                    | Q(kind='interest', amount_minor__gt=0)
                 ),
                 name='amount_sign_matches_kind',
             ),

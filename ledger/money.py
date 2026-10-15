@@ -23,3 +23,17 @@ def from_decimal(amount: Decimal) -> int:
 
 def to_decimal(minor_units: int) -> Decimal:
     return (Decimal(minor_units) / MINOR_UNITS_PER_UNIT).quantize(_TWO_PLACES)
+
+
+def split_proportionally(amount_minor: int, balances_minor: list[int]) -> list[int]:
+    """Split amount_minor across balances in proportion, rounding each share down.
+
+    The rounding leftover goes to the largest balance; on a tie, the earliest index wins.
+    Balances must be passed in a stable order (e.g. by primary key) for that tie-break to be
+    deterministic. Requires amount_minor > 0, every balance >= 0, and a positive balance total.
+    """
+    total = sum(balances_minor)
+    shares = [amount_minor * balance // total for balance in balances_minor]
+    largest = max(range(len(balances_minor)), key=lambda index: balances_minor[index])
+    shares[largest] += amount_minor - sum(shares)
+    return shares
