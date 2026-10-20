@@ -37,3 +37,21 @@ def split_proportionally(amount_minor: int, balances_minor: list[int]) -> list[i
     largest = max(range(len(balances_minor)), key=lambda index: balances_minor[index])
     shares[largest] += amount_minor - sum(shares)
     return shares
+
+
+def split_fee_oldest_first(amount_minor: int, balances_minor: list[int]) -> list[int]:
+    """Split a fee across balances so that no goal goes below zero.
+
+    Each goal takes its rounded-down proportional share. The leftover units then fill the goals
+    in order, oldest first, each up to its room (balance minus share). The leftover always fits:
+    when amount_minor <= total, the total room is at least the leftover. Balances must be
+    passed oldest first. Requires 0 < amount_minor <= sum(balances_minor).
+    """
+    total = sum(balances_minor)
+    shares = [amount_minor * balance // total for balance in balances_minor]
+    leftover = amount_minor - sum(shares)
+    for index, balance in enumerate(balances_minor):
+        taken = min(leftover, balance - shares[index])
+        shares[index] += taken
+        leftover -= taken
+    return shares

@@ -6,7 +6,7 @@ from fractions import Fraction
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 
-from ledger.money import from_decimal, split_proportionally, to_decimal
+from ledger.money import from_decimal, split_fee_oldest_first, split_proportionally, to_decimal
 
 
 class RoundTripTests(SimpleTestCase):
@@ -112,4 +112,45 @@ class SplitProportionallyTests(SimpleTestCase):
                 for index, share in enumerate(shares):
                     if index != leftover_index:
                         self.assertEqual(share, floors[index])
+
+
+class SplitFeeOldestFirstTests(SimpleTestCase):
+    def test_fee_spills_to_the_next_oldest_goal_once_an_older_goal_is_full(self):
+        # Floors are 0, 0, 0; the leftover 2 fills the two oldest goals, one unit each.
+        self.assertEqual(split_fee_oldest_first(2, [1, 1, 1]), [1, 1, 0])
+        # Floors are 4, 4, 4; the leftover 2 fills the first two goals' room of 1 each.
+        self.assertEqual(split_fee_oldest_first(14, [5, 5, 5]), [5, 5, 4])
+
+    def test_fee_equal_to_the_total_takes_every_goal_to_zero(self):
+        self.assertEqual(split_fee_oldest_first(10, [3, 0, 7]), [3, 0, 7])
+
+    def test_zero_balance_goal_in_the_middle_never_receives(self):
+        # Floors are 1, 0, 1; the leftover 1 goes to the oldest goal with room.
+        self.assertEqual(split_fee_oldest_first(3, [5, 0, 5]), [2, 0, 1])
+
+    def test_seeded_random_inputs_match_a_plain_loop_oracle(self):
+        rng = random.Random(20261020)
+        for case in range(500):
+            max_balance = rng.choice((20, 10**6))
+            balances = [rng.randint(0, max_balance) for _ in range(rng.randint(1, 6))]
+            if sum(balances) == 0:
+                balances[0] = 1
+            total = sum(balances)
+            amount = rng.randint(1, total)
+
+            with self.subTest(case=case, amount=amount, balances=balances):
+                # Oracle: exact floors via Fraction, then a plain oldest-first loop.
+                expected = [math.floor(Fraction(amount * balance, total)) for balance in balances]
+                leftover = amount - sum(expected)
+                for index, balance in enumerate(balances):
+                    taken = min(leftover, balance - expected[index])
+                    expected[index] += taken
+                    leftover -= taken
+
+                shares = split_fee_oldest_first(amount, balances)
+
+                self.assertEqual(shares, expected)
+                self.assertEqual(sum(shares), amount)
+                for share, balance in zip(shares, balances, strict=True):
+                    self.assertTrue(0 <= share <= balance)
 

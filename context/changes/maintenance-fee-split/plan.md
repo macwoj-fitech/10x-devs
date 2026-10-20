@@ -366,8 +366,8 @@ S-05 split.
 
 #### Automated
 
-- [ ] 1.1 Fee split tests pass
-- [ ] 1.2 Lint and type checks pass
+- [x] 1.1 Fee split tests pass
+- [x] 1.2 Lint and type checks pass
 
 ### Phase 2: FEE kind and migration
 
