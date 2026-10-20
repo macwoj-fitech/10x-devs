@@ -1,10 +1,10 @@
 ---
 change_id: testing-money-arithmetic-guardrails
 title: Money arithmetic guardrails
-status: impl_reviewed
+status: archived
 created: 2026-10-15
 updated: 2026-10-20
-archived_at: null
+archived_at: 2026-10-20T13:59:02Z
 ---
 
 ## Notes
