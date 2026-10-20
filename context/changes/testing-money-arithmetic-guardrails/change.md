@@ -1,9 +1,9 @@
 ---
 change_id: testing-money-arithmetic-guardrails
 title: Money arithmetic guardrails
-status: planned
+status: implementing
 created: 2026-10-15
-updated: 2026-10-15
+updated: 2026-10-20
 archived_at: null
 ---
 

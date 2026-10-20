@@ -197,14 +197,14 @@ None. No schema or data changes.
 
 #### Automated
 
-- [ ] 1.1 Split tests pass: `scripts/test.sh ledger.tests.test_money`
-- [ ] 1.2 Lint passes: `scripts/lint.sh`
-- [ ] 1.3 Typecheck passes: `scripts/typecheck.sh`
-- [ ] 1.4 Two consecutive runs of the split tests give the same result
+- [x] 1.1 Split tests pass: `scripts/test.sh ledger.tests.test_money`
+- [x] 1.2 Lint passes: `scripts/lint.sh`
+- [x] 1.3 Typecheck passes: `scripts/typecheck.sh`
+- [x] 1.4 Two consecutive runs of the split tests give the same result
 
 #### Manual
 
-- [ ] 1.5 Scratch mutation check fails the new tests, then production code is restored with `git diff ledger/money.py` empty
+- [x] 1.5 Scratch mutation check fails the new tests, then production code is restored with `git diff ledger/money.py` empty
 
 ### Phase 2: Interest service guardrails
 
