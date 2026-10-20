@@ -393,9 +393,9 @@ S-05 split.
 
 #### Automated
 
-- [x] 4.1 Full gate still passes
+- [x] 4.1 Full gate still passes — 16195f8
 
 #### Manual
 
-- [x] 4.2 PRD FR-013 and business-logic text match the implemented fee and single form
-- [x] 4.3 AGENTS.md domain rules match the implemented interest and fee rules
+- [x] 4.2 PRD FR-013 and business-logic text match the implemented fee and single form — 16195f8
+- [x] 4.3 AGENTS.md domain rules match the implemented interest and fee rules — 16195f8
