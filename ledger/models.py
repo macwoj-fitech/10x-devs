@@ -24,6 +24,7 @@ class Transaction(models.Model):
         DEPOSIT = 'deposit', 'Deposit'
         WITHDRAWAL = 'withdrawal', 'Withdrawal'
         INTEREST = 'interest', 'Interest'
+        FEE = 'fee', 'Fee'
 
     goal = models.ForeignKey(
         Goal,
@@ -44,6 +45,7 @@ class Transaction(models.Model):
                     Q(kind='deposit', amount_minor__gt=0)
                     | Q(kind='withdrawal', amount_minor__lt=0)
                     | Q(kind='interest', amount_minor__gt=0)
+                    | Q(kind='fee', amount_minor__lt=0)
                 ),
                 name='amount_sign_matches_kind',
             ),

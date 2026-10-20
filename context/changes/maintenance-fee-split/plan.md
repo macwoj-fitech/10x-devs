@@ -366,15 +366,15 @@ S-05 split.
 
 #### Automated
 
-- [x] 1.1 Fee split tests pass
-- [x] 1.2 Lint and type checks pass
+- [x] 1.1 Fee split tests pass — 5fb42f7
+- [x] 1.2 Lint and type checks pass — 5fb42f7
 
 ### Phase 2: FEE kind and migration
 
 #### Automated
 
-- [ ] 2.1 No pending model changes after the FEE kind and constraint
-- [ ] 2.2 Constraint tests pass
+- [x] 2.1 No pending model changes after the FEE kind and constraint
+- [x] 2.2 Constraint tests pass
 
 ### Phase 3: Fee service and the single entry form
 
