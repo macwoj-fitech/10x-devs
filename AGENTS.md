@@ -106,7 +106,8 @@ idiom. Do not add `python-dotenv`/`django-environ`: a second config path is how 
 production start to disagree.
 
 To verify a change, run **`scripts/verify.sh`** once (sync, no redirects). It runs lint,
-typecheck, check and test in ~3 s and ends with `VERDICT: ALL GATES PASSED` or
+typecheck, check, test and hooks-test (`scripts/hooks-test.sh`, the tests for the agent quality-gate
+hooks in [.github/hooks/](.github/hooks/)) in ~10 s and ends with `VERDICT: ALL GATES PASSED` or
 `VERDICT: FAILED`; trust only that line and the exit code, never partial scrollback or a log read
 mid-run. If a command returns "no output", the shell is still busy: issue nothing else until it
 finishes. Don't launch background/`setsid` runs or `while` wait loops — they jam the shared

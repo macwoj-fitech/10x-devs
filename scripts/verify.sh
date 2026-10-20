@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every gate (lint, typecheck, check, test) and prints one PASS/FAIL line per step plus a
+# Runs every gate (lint, typecheck, check, test, hooks-test) and prints one PASS/FAIL line per step plus a
 # final VERDICT line. Full logs go to a /tmp/10x-verify.* dir, kept only on failure; the tail of a
 # failing step is echoed. Exit code is non-zero if any step failed. stdin is closed so nothing can prompt.
 # A SLOW: line (not a failure) is printed above VERDICT when the total exceeds VERIFY_SLOW_SECONDS.
@@ -10,7 +10,7 @@ log_dir=$(mktemp -d /tmp/10x-verify.XXXXXX)
 failed=0
 slow_limit=${VERIFY_SLOW_SECONDS:-10}
 
-for step in lint typecheck check test; do
+for step in lint typecheck check test hooks-test; do
     started=$SECONDS
     if "scripts/$step.sh" > "$log_dir/$step.log" 2>&1 < /dev/null; then
         echo "PASS $step ($((SECONDS - started))s)"

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "type": "command",
+        "command": "python3 .github/hooks/quality_gate.py edit",
+        "timeout": 30
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "command": "python3 .github/hooks/quality_gate.py stop",
+        "timeout": 120
+      }
+    ]
+  }
+}
