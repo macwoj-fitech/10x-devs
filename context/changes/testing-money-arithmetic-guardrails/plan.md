@@ -218,10 +218,10 @@ None. No schema or data changes.
 
 #### Automated
 
-- [x] 3.1 The Phase 1 row no longer mentions fee as in scope and names S-06: `grep -n "S-06" context/foundation/test-plan.md`
-- [x] 3.2 §6.1 no longer contains "TBD": `grep -n "6.1" -A3 context/foundation/test-plan.md`
-- [x] 3.3 Gate still passes: `scripts/verify.sh`
+- [x] 3.1 The Phase 1 row no longer mentions fee as in scope and names S-06: `grep -n "S-06" context/foundation/test-plan.md` — cde0565
+- [x] 3.2 §6.1 no longer contains "TBD": `grep -n "6.1" -A3 context/foundation/test-plan.md` — cde0565
+- [x] 3.3 Gate still passes: `scripts/verify.sh` — cde0565
 
 #### Manual
 
-- [x] 3.4 The Phase 1 row and §6.1 match the scope in this plan
+- [x] 3.4 The Phase 1 row and §6.1 match the scope in this plan — cde0565
