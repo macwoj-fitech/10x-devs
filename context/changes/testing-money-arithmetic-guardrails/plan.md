@@ -197,22 +197,22 @@ None. No schema or data changes.
 
 #### Automated
 
-- [x] 1.1 Split tests pass: `scripts/test.sh ledger.tests.test_money`
-- [x] 1.2 Lint passes: `scripts/lint.sh`
-- [x] 1.3 Typecheck passes: `scripts/typecheck.sh`
-- [x] 1.4 Two consecutive runs of the split tests give the same result
+- [x] 1.1 Split tests pass: `scripts/test.sh ledger.tests.test_money` — 7dec2d0
+- [x] 1.2 Lint passes: `scripts/lint.sh` — 7dec2d0
+- [x] 1.3 Typecheck passes: `scripts/typecheck.sh` — 7dec2d0
+- [x] 1.4 Two consecutive runs of the split tests give the same result — 7dec2d0
 
 #### Manual
 
-- [x] 1.5 Scratch mutation check fails the new tests, then production code is restored with `git diff ledger/money.py` empty
+- [x] 1.5 Scratch mutation check fails the new tests, then production code is restored with `git diff ledger/money.py` empty — 7dec2d0
 
 ### Phase 2: Interest service guardrails
 
 #### Automated
 
-- [ ] 2.1 Interest tests pass: `scripts/test.sh ledger.tests.test_interest`
-- [ ] 2.2 Per-entry sums equal the entered amount in the new cases
-- [ ] 2.3 Full gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 2.1 Interest tests pass: `scripts/test.sh ledger.tests.test_interest`
+- [x] 2.2 Per-entry sums equal the entered amount in the new cases
+- [x] 2.3 Full gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 ### Phase 3: Test plan reconciliation
 
