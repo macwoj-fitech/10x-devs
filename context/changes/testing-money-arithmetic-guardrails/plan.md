@@ -210,18 +210,18 @@ None. No schema or data changes.
 
 #### Automated
 
-- [x] 2.1 Interest tests pass: `scripts/test.sh ledger.tests.test_interest`
-- [x] 2.2 Per-entry sums equal the entered amount in the new cases
-- [x] 2.3 Full gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 2.1 Interest tests pass: `scripts/test.sh ledger.tests.test_interest` — cc9f4c7
+- [x] 2.2 Per-entry sums equal the entered amount in the new cases — cc9f4c7
+- [x] 2.3 Full gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — cc9f4c7
 
 ### Phase 3: Test plan reconciliation
 
 #### Automated
 
-- [ ] 3.1 The Phase 1 row no longer mentions fee as in scope and names S-06: `grep -n "S-06" context/foundation/test-plan.md`
-- [ ] 3.2 §6.1 no longer contains "TBD": `grep -n "6.1" -A3 context/foundation/test-plan.md`
-- [ ] 3.3 Gate still passes: `scripts/verify.sh`
+- [x] 3.1 The Phase 1 row no longer mentions fee as in scope and names S-06: `grep -n "S-06" context/foundation/test-plan.md`
+- [x] 3.2 §6.1 no longer contains "TBD": `grep -n "6.1" -A3 context/foundation/test-plan.md`
+- [x] 3.3 Gate still passes: `scripts/verify.sh`
 
 #### Manual
 
-- [ ] 3.4 The Phase 1 row and §6.1 match the scope in this plan
+- [x] 3.4 The Phase 1 row and §6.1 match the scope in this plan

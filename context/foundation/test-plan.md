@@ -79,7 +79,7 @@ orchestrator updates Status as artifacts appear on disk.
 
 | # | Phase name                 | Goal (one line)                                                                                                    | Risks covered | Test types        | Status      | Change folder |
 |---|----------------------------|--------------------------------------------------------------------------------------------------------------------|---------------|-------------------|-------------|---------------|
-| 1 | Money arithmetic guardrails | Prove interest and fee shares always sum exactly to the entered amount under the rounding and tie rules            | #2            | unit + integration | implementing | context/changes/testing-money-arithmetic-guardrails/ |
+| 1 | Money arithmetic guardrails | Prove interest shares always sum exactly to the entered amount under the rounding and tie rules; fee-path tests belong to S-06 `maintenance-fee-split` | #2            | unit + integration | implementing | context/changes/testing-money-arithmetic-guardrails/ |
 | 2 | Balance boundaries         | Prove no balance goes negative, a goal holding money cannot be deleted while a zero-balance goal deletes cleanly, and a rejected action leaves stored and displayed balances consistent              | #1, #5        | integration       | not started | —             |
 | 3 | Access boundaries          | Prove no saver reaches another saver's money, admin cannot read saver money, and signed-out pages are not cached   | #3, #4, #6    | integration       | not started | —             |
 
@@ -152,7 +152,10 @@ the relevant rollout phase ships; before that, the sub-section reads
 
 ### 6.1 Adding a unit test
 
-TBD — see §3 Phase 1.
+- **Test location:** pure functions go in `ledger/tests/test_money.py` as `SimpleTestCase` (no database). DB-backed rules go in the matching service test file (e.g. `ledger/tests/test_interest.py`) as `TestCase`, which runs against MariaDB.
+- **Naming:** `*Tests` classes with `test_` methods, one behaviour per method.
+- **Reference test:** `SplitProportionallyTests.test_shares_sum_exactly_to_the_amount` in `ledger/tests/test_money.py`.
+- **Run:** `scripts/test.sh <dotted.path>`, e.g. `scripts/test.sh ledger.tests.test_money`.
 
 ### 6.2 Adding an integration test
 
