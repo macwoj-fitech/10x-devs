@@ -20,10 +20,14 @@ before touching money-splitting or account logic:
 
 - **Money is integer minor units** (cents), never floats. Two decimal places of
   presentation only.
-- **Interest/fee split**: distribute proportionally to each goal's balance *at the
+- **Interest split**: distribute proportionally to each goal's balance *at the
   instant the entry is recorded*. Round each share **down**, and assign the leftover
   remainder to the goal with the **largest balance**, so shares always sum exactly to
   the entered amount.
+- **Fee split**: distribute proportionally to each goal's balance at the same instant.
+  Round each share **down**, then take the leftover remainder oldest goal first, each goal
+  giving up no more than its balance after its share, spilling to the next goal when one
+  is full. The fee shares sum exactly to the fee entered and never drive a goal negative.
 - Reject an interest/fee entry if all goal balances are zero, or if a fee exceeds the
   total across all goals — never clamp or approximate.
 - Deposits/withdrawals are per-goal only (no proportional split); a goal's starting

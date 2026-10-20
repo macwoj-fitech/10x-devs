@@ -380,22 +380,22 @@ S-05 split.
 
 #### Automated
 
-- [x] 3.1 Fee and entry tests pass
-- [x] 3.2 Full gate passes
+- [x] 3.1 Fee and entry tests pass — a60eb7c
+- [x] 3.2 Full gate passes — a60eb7c
 
 #### Manual
 
-- [x] 3.3 Single form deducts a fee across goals and shows the new balances
-- [x] 3.4 An over-total fee shows the error and changes no balance
-- [x] 3.5 Interest entry through the same form still works
+- [x] 3.3 Single form deducts a fee across goals and shows the new balances — a60eb7c
+- [x] 3.4 An over-total fee shows the error and changes no balance — a60eb7c
+- [x] 3.5 Interest entry through the same form still works — a60eb7c
 
 ### Phase 4: Documentation
 
 #### Automated
 
-- [ ] 4.1 Full gate still passes
+- [x] 4.1 Full gate still passes
 
 #### Manual
 
-- [ ] 4.2 PRD FR-013 and business-logic text match the implemented fee and single form
-- [ ] 4.3 AGENTS.md domain rules match the implemented interest and fee rules
+- [x] 4.2 PRD FR-013 and business-logic text match the implemented fee and single form
+- [x] 4.3 AGENTS.md domain rules match the implemented interest and fee rules
