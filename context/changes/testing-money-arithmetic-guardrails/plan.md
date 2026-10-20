@@ -197,31 +197,31 @@ None. No schema or data changes.
 
 #### Automated
 
-- [x] 1.1 Split tests pass: `scripts/test.sh ledger.tests.test_money` — 7dec2d0
-- [x] 1.2 Lint passes: `scripts/lint.sh` — 7dec2d0
-- [x] 1.3 Typecheck passes: `scripts/typecheck.sh` — 7dec2d0
-- [x] 1.4 Two consecutive runs of the split tests give the same result — 7dec2d0
+- [x] 1.1 Split tests pass: `scripts/test.sh ledger.tests.test_money` — f446ff1
+- [x] 1.2 Lint passes: `scripts/lint.sh` — f446ff1
+- [x] 1.3 Typecheck passes: `scripts/typecheck.sh` — f446ff1
+- [x] 1.4 Two consecutive runs of the split tests give the same result — f446ff1
 
 #### Manual
 
-- [x] 1.5 Scratch mutation check fails the new tests, then production code is restored with `git diff ledger/money.py` empty — 7dec2d0
+- [x] 1.5 Scratch mutation check fails the new tests, then production code is restored with `git diff ledger/money.py` empty — f446ff1
 
 ### Phase 2: Interest service guardrails
 
 #### Automated
 
-- [x] 2.1 Interest tests pass: `scripts/test.sh ledger.tests.test_interest` — cc9f4c7
-- [x] 2.2 Per-entry sums equal the entered amount in the new cases — cc9f4c7
-- [x] 2.3 Full gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — cc9f4c7
+- [x] 2.1 Interest tests pass: `scripts/test.sh ledger.tests.test_interest` — b245d62
+- [x] 2.2 Per-entry sums equal the entered amount in the new cases — b245d62
+- [x] 2.3 Full gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — b245d62
 
 ### Phase 3: Test plan reconciliation
 
 #### Automated
 
-- [x] 3.1 The Phase 1 row no longer mentions fee as in scope and names S-06: `grep -n "S-06" context/foundation/test-plan.md` — cde0565
-- [x] 3.2 §6.1 no longer contains "TBD": `grep -n "6.1" -A3 context/foundation/test-plan.md` — cde0565
-- [x] 3.3 Gate still passes: `scripts/verify.sh` — cde0565
+- [x] 3.1 The Phase 1 row no longer mentions fee as in scope and names S-06: `grep -n "S-06" context/foundation/test-plan.md` — b6953b8
+- [x] 3.2 §6.1 no longer contains "TBD": `grep -n "6.1" -A3 context/foundation/test-plan.md` — b6953b8
+- [x] 3.3 Gate still passes: `scripts/verify.sh` — b6953b8
 
 #### Manual
 
-- [x] 3.4 The Phase 1 row and §6.1 match the scope in this plan — cde0565
+- [x] 3.4 The Phase 1 row and §6.1 match the scope in this plan — b6953b8
