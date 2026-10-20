@@ -373,21 +373,21 @@ S-05 split.
 
 #### Automated
 
-- [x] 2.1 No pending model changes after the FEE kind and constraint
-- [x] 2.2 Constraint tests pass
+- [x] 2.1 No pending model changes after the FEE kind and constraint — ca392a2
+- [x] 2.2 Constraint tests pass — ca392a2
 
 ### Phase 3: Fee service and the single entry form
 
 #### Automated
 
-- [ ] 3.1 Fee and entry tests pass
-- [ ] 3.2 Full gate passes
+- [x] 3.1 Fee and entry tests pass
+- [x] 3.2 Full gate passes
 
 #### Manual
 
-- [ ] 3.3 Single form deducts a fee across goals and shows the new balances
-- [ ] 3.4 An over-total fee shows the error and changes no balance
-- [ ] 3.5 Interest entry through the same form still works
+- [x] 3.3 Single form deducts a fee across goals and shows the new balances
+- [x] 3.4 An over-total fee shows the error and changes no balance
+- [x] 3.5 Interest entry through the same form still works
 
 ### Phase 4: Documentation
 

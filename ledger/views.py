@@ -5,12 +5,14 @@ from django.shortcuts import redirect, render
 from django.views.generic import TemplateView, View
 
 from ledger.access import SaverRequiredMixin
-from ledger.forms import GoalForm, InterestForm, MovementsForm, SaverAuthenticationForm
+from ledger.forms import EntryForm, GoalForm, MovementsForm, SaverAuthenticationForm
 from ledger.goals import (
+    FeeRejected,
     GoalNotEmpty,
     GoalNotFound,
     InterestRejected,
     MovementRejected,
+    apply_fee,
     apply_interest,
     apply_movements,
     create_goal,
@@ -34,14 +36,14 @@ class SaverPasswordChangeDoneView(SaverRequiredMixin, PasswordChangeDoneView):
     template_name = "ledger/auth/password_change_done.html"
 
 
-def home_context(saver, goals, *, form=None, movements_form=None, interest_form=None) -> dict:
+def home_context(saver, goals, *, form=None, movements_form=None, entry_form=None) -> dict:
     # Shared by the home page and the re-renders, so every re-render shows the same page.
     if movements_form is None:
         movements_form = MovementsForm(goals=goals)
     return {
         "form": form if form is not None else GoalForm(saver=saver),
         "movements_form": movements_form,
-        "interest_form": interest_form if interest_form is not None else InterestForm(),
+        "entry_form": entry_form if entry_form is not None else EntryForm(),
         "movement_rows": [
             {
                 "pk": goal.pk,
@@ -70,7 +72,7 @@ class HomeView(SaverRequiredMixin, TemplateView):
                 goals,
                 form=context.get("form"),
                 movements_form=context.get("movements_form"),
-                interest_form=context.get("interest_form"),
+                entry_form=context.get("entry_form"),
             ),
         )
         return context
@@ -119,23 +121,27 @@ class MovementsView(SaverRequiredMixin, View):
         return render(request, "ledger/home.html", context)
 
 
-class InterestView(SaverRequiredMixin, View):
+class EntryView(SaverRequiredMixin, View):
     http_method_names = ["post"]
 
     def post(self, request, *args, **kwargs):
         goals = goals_with_balances(request.user)
-        form = InterestForm(request.POST)
+        form = EntryForm(request.POST)
         if not form.is_valid():
             return self._render_page(request, goals, form)
+        amount_minor = form.amount_minor()
         try:
-            apply_interest(request.user, form.interest_minor())
-        except InterestRejected as rejected:
+            if form.cleaned_data["entry_type"] == "fee":
+                apply_fee(request.user, amount_minor)
+            else:
+                apply_interest(request.user, amount_minor)
+        except (InterestRejected, FeeRejected) as rejected:
             form.add_error(None, str(rejected))
             return self._render_page(request, goals, form)
         return redirect("home")
 
     def _render_page(self, request, goals, form):
-        context = home_context(request.user, goals, interest_form=form)
+        context = home_context(request.user, goals, entry_form=form)
         return render(request, "ledger/home.html", context)
   
   

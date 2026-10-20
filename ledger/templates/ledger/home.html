@@ -46,11 +46,11 @@
 {% endif %}
 <p>Total: {{ total }}</p>
 
-<h2>Add interest</h2>
-<form method="post" action="{% url 'interest' %}" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+<h2>Add interest/fee</h2>
+<form method="post" action="{% url 'entries' %}" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
   {% csrf_token %}
-  {% for error in interest_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
-  {% for field in interest_form %}
+  {% for error in entry_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+  {% for field in entry_form %}
   <div>
     {{ field.label_tag }}
     {{ field }}

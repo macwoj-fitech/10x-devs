@@ -3,7 +3,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from ledger.admin_identity import sync_admin_account
-from ledger.forms import InterestForm
+from ledger.forms import EntryForm
 from ledger.goals import create_goal, goals_with_balances
 from ledger.models import Transaction
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
@@ -15,7 +15,7 @@ User = get_user_model()
 
 class InterestFormTests(TestCase):
     def form_for(self, amount):
-        return InterestForm({'amount': amount})
+        return EntryForm({'entry_type': 'interest', 'amount': amount})
 
     def test_zero_negative_and_over_two_decimals_are_rejected(self):
         for amount in ('0', '0.00', '-1.00', '1.001'):
@@ -26,13 +26,13 @@ class InterestFormTests(TestCase):
         form = self.form_for('12.34')
 
         self.assertTrue(form.is_valid())
-        self.assertEqual(form.interest_minor(), 1234)
+        self.assertEqual(form.amount_minor(), 1234)
 
     def test_a_whole_amount_converts_to_minor_units(self):
         form = self.form_for('5')
 
         self.assertTrue(form.is_valid())
-        self.assertEqual(form.interest_minor(), 500)
+        self.assertEqual(form.amount_minor(), 500)
 
 
 @override_settings(
@@ -48,7 +48,7 @@ class HomeInterestTests(TestCase):
         self.client.force_login(self.saver)
 
     def _post(self, amount):
-        return self.client.post(reverse('interest'), {'amount': amount})
+        return self.client.post(reverse('entries'), {'entry_type': 'interest', 'amount': amount})
 
     def interest_rows(self):
         return Transaction.objects.filter(kind=Transaction.Kind.INTEREST)
@@ -102,7 +102,7 @@ class HomeInterestTests(TestCase):
 
         response = self._post('5.00')
 
-        login_redirect = f'{reverse("login")}?next={reverse("interest")}'
+        login_redirect = f'{reverse("login")}?next={reverse("entries")}'
         self.assertRedirects(response, login_redirect, fetch_redirect_response=False)
         self.assertFalse(self.interest_rows().exists())
 
@@ -113,7 +113,7 @@ class HomeInterestTests(TestCase):
 
         content = response.content.decode()
         matrix = content.index(f'action="{reverse("movements")}"')
-        interest = content.index(f'action="{reverse("interest")}"')
+        interest = content.index(f'action="{reverse("entries")}"')
         goals_section_end = content.index('Create a goal')
         self.assertLess(matrix, interest)
         self.assertLess(interest, goals_section_end)
@@ -125,11 +125,11 @@ class HomeInterestTests(TestCase):
 
         self.assertContains(
             response,
-            f'action="{reverse("interest")}" '
+            f'action="{reverse("entries")}" '
             "onsubmit=\"this.querySelector('button[type=submit]').disabled = true;\"",
         )
         content = response.content.decode()
-        start = content.index(f'action="{reverse("interest")}"')
+        start = content.index(f'action="{reverse("entries")}"')
         interest_form = content[start:content.index('</form>', start)]
         self.assertEqual(interest_form.count('>Apply</button>'), 1)
 

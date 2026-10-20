@@ -6,7 +6,7 @@ from django.db.models import Count, Sum, Value
 from django.db.models.functions import Coalesce
 
 from ledger.models import Goal, Transaction
-from ledger.money import split_proportionally
+from ledger.money import split_fee_oldest_first, split_proportionally
 
 
 def create_goal(saver: AbstractBaseUser, name: str, starting_minor: int) -> Goal:
@@ -155,6 +155,49 @@ def apply_interest(saver: AbstractBaseUser, amount_minor: int) -> UUID:
                 )
                 for goal, share in zip(goals, shares, strict=True)
                 if share > 0
+            ],
+        )
+    return entry_id
+
+
+class FeeRejected(Exception):
+    pass
+
+
+def apply_fee(saver: AbstractBaseUser, amount_minor: int) -> UUID:
+    if amount_minor <= 0:
+        raise FeeRejected('Fee must be positive.')
+    with transaction.atomic():
+        # Same lock-first order as apply_interest, so the balances below are current.
+        goals = list(
+            Goal.objects.select_for_update().filter(saver=saver).order_by('pk'),
+        )
+        totals = {
+            row['goal_id']: row['total']
+            for row in Transaction.objects.filter(goal_id__in=[goal.pk for goal in goals])
+            .order_by()
+            .values('goal_id')
+            .annotate(total=Sum('amount_minor'))
+        }
+        balances = [totals.get(goal.pk, 0) for goal in goals]
+        total = sum(balances)
+        if total == 0:
+            raise FeeRejected('There is no balance to take a fee from.')
+        if amount_minor > total:
+            raise FeeRejected('The fee is more than the total across all goals.')
+
+        takes = split_fee_oldest_first(amount_minor, balances)
+        entry_id = uuid4()
+        Transaction.objects.bulk_create(
+            [
+                Transaction(
+                    goal_id=goal.pk,
+                    kind=Transaction.Kind.FEE,
+                    amount_minor=-take,
+                    entry_id=entry_id,
+                )
+                for goal, take in zip(goals, takes, strict=True)
+                if take > 0
             ],
         )
     return entry_id
