@@ -1,4 +1,7 @@
+import math
+import random
 from decimal import Decimal
+from fractions import Fraction
 
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
@@ -69,13 +72,44 @@ class SplitProportionallyTests(SimpleTestCase):
         # Floors are 2, 1, 2 (sum 5); the leftover 2 goes to index 0, not index 2.
         self.assertEqual(split_proportionally(7, [5, 3, 5]), [4, 1, 2])
 
+    def test_tie_for_largest_not_at_index_zero_gives_leftover_to_earliest_tied(self):
+        # Floors are 1, 4, 4 (sum 9); the leftover 1 goes to index 1, the earlier of the tied 5s.
+        self.assertEqual(split_proportionally(10, [2, 5, 5]), [1, 5, 4])
+
     def test_equal_balances_give_the_leftover_to_the_first(self):
         self.assertEqual(split_proportionally(3, [1, 1]), [2, 1])
 
     def test_zero_balance_goal_receives_a_zero_share(self):
         self.assertEqual(split_proportionally(100, [0, 300, 700]), [0, 30, 70])
 
+    def test_zero_balance_goal_between_funded_goals_gets_no_leftover(self):
+        # Floors are 33, 0, 66 (sum 99); the leftover 1 goes to index 2, the largest balance.
+        self.assertEqual(split_proportionally(100, [1, 0, 2]), [33, 0, 67])
+
     def test_stays_exact_beyond_float_precision(self):
         amount = 2**53 + 1
         self.assertEqual(split_proportionally(amount, [1, 1]), [2**52 + 1, 2**52])
+
+    def test_seeded_random_inputs_keep_floor_shares_and_leftover_to_earliest_largest(self):
+        rng = random.Random(20261015)
+        for case in range(500):
+            amount = rng.randint(1, 10**9)
+            balances = [rng.randint(0, 10**6) for _ in range(rng.randint(1, 6))]
+            if sum(balances) == 0:
+                balances[0] = 1
+            with self.subTest(case=case, amount=amount, balances=balances):
+                total = sum(balances)
+                # Fraction, not //, so the expected values do not copy the formula under test.
+                floors = [math.floor(Fraction(amount * balance, total)) for balance in balances]
+                leftover = amount - sum(floors)
+                leftover_index = balances.index(max(balances))
+
+                shares = split_proportionally(amount, balances)
+
+                self.assertEqual(sum(shares), amount)
+                self.assertTrue(0 <= leftover < len(balances))
+                self.assertEqual(shares[leftover_index], floors[leftover_index] + leftover)
+                for index, share in enumerate(shares):
+                    if index != leftover_index:
+                        self.assertEqual(share, floors[index])
 

@@ -52,6 +52,31 @@ class ApplyInterestTests(TestCase):
 
         self.assertFalse(self.interest_rows().filter(goal=empty).exists())
 
+    def test_tie_for_largest_gives_the_leftover_to_the_first_created_goal(self):
+        tie_saver = User.objects.create_user(username='tie-saver', password='unused')
+        first = create_goal(tie_saver, 'Tie first', 100)
+        second = create_goal(tie_saver, 'Tie second', 100)
+
+        entry_id = apply_interest(tie_saver, 5)
+
+        # Floors are 2 and 2, so the leftover 1 goes to the earlier-created goal.
+        self.assertEqual(self.total_of(first), 100 + 3)
+        self.assertEqual(self.total_of(second), 100 + 2)
+        self.assertEqual(self.entry_total(entry_id), 5)
+
+    def test_zero_balance_goal_between_funded_goals_gets_no_row_and_exact_sum(self):
+        between_saver = User.objects.create_user(username='between-saver', password='unused')
+        funded_low = create_goal(between_saver, 'Low', 100)
+        empty = create_goal(between_saver, 'Empty', 0)
+        funded_high = create_goal(between_saver, 'High', 300)
+
+        entry_id = apply_interest(between_saver, 40)
+
+        self.assertFalse(self.interest_rows().filter(goal=empty).exists())
+        self.assertEqual(self.total_of(funded_low), 100 + 10)
+        self.assertEqual(self.total_of(funded_high), 300 + 30)
+        self.assertEqual(self.entry_total(entry_id), 40)
+
     def test_split_uses_balances_at_entry_time_including_earlier_deposits(self):
         goal_a = create_goal(self.other, 'A', 100)
         goal_b = create_goal(self.other, 'B', 0)
