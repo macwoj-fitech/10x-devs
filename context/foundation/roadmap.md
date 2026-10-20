@@ -276,7 +276,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   cheaper order under a `speed` bias. What S-05 does not teach, and is therefore easy to miss here,
   is the extra rejection case — a fee larger than the total across all goals must be refused, never
   clamped, because clamping would drive a goal below zero.
-- **Status:** planning
+- **Status:** done
 
 ### S-07: Saver sees a goal's history and creates goals from a separate page
 
@@ -448,3 +448,4 @@ milestone requires. Everything below it is a PRD non-goal or a deliberate deploy
 - **S-04: Saver records a deposit against a chosen goal, or a withdrawal from a chosen goal up to that goal's current balance.** — Archived 2026-10-14 → `context/archive/2026-10-13-deposits-and-withdrawals/`. Lesson: —.
 - **S-05: Saver records an interest capitalization for the amount their bank paid, and each goal's balance increases in proportion to that goal's balance at the moment the entry was recorded.** — Archived 2026-10-14 → `context/archive/2026-10-14-interest-capitalization-split/`. Lesson: —.
 - **S-08: Saver deletes a goal whose balance is zero.** — Archived 2026-10-14 → `context/archive/2026-10-14-delete-empty-goal/`. Lesson: —.
+- **S-06: Saver records an account maintenance fee, deducted from all goals in proportion to each goal's balance at the moment of entry.** — Archived 2026-10-20 → `context/archive/2026-10-20-maintenance-fee-split/`. Lesson: —.
