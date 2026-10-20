@@ -168,10 +168,8 @@ def apply_fee(saver: AbstractBaseUser, amount_minor: int) -> UUID:
     if amount_minor <= 0:
         raise FeeRejected('Fee must be positive.')
     with transaction.atomic():
-        # Same lock-first order as apply_interest, so the balances below are current.
-        goals = list(
-            Goal.objects.select_for_update().filter(saver=saver).order_by('pk'),
-        )
+        # Lock first so the balances below are current. Goal Meta ordering defines "oldest".
+        goals = list(Goal.objects.select_for_update().filter(saver=saver))
         totals = {
             row['goal_id']: row['total']
             for row in Transaction.objects.filter(goal_id__in=[goal.pk for goal in goals])
