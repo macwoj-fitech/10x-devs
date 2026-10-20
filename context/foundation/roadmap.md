@@ -3,7 +3,7 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-10-15
+updated: 2026-10-20
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -71,7 +71,7 @@ milestone matters if it does not work.
 | S-03 | `goals-with-balances`              | Saver creates a goal and sees every goal's balance plus the total               | F-01, S-02        | FR-006, FR-008, NFR §privacy    | done |
 | S-04 | `deposits-and-withdrawals`         | Saver records a deposit into, or a withdrawal from, one chosen goal             | S-03              | FR-010, FR-011                  | done |
 | S-05 | `interest-capitalization-split`    | Saver records an interest capitalization and sees it split across goals         | S-04              | US-01, FR-012                   | done        |
-| S-06 | `maintenance-fee-split`            | Saver records a maintenance fee and sees it deducted across goals               | S-05              | FR-013                          | proposed |
+| S-06 | `maintenance-fee-split`            | Saver records a maintenance fee and sees it deducted across goals               | S-05              | FR-013                          | done |
 | S-07 | `goal-transaction-history`         | Saver sees one goal's history in order and creates goals from a separate page   | S-04              | FR-009                          | proposed |
 | S-08 | `delete-empty-goal`                | Saver deletes a goal whose balance is zero                                      | S-03              | FR-007                          | done        |
 | S-09 | `admin-user-list-and-deletion`     | Admin lists usernames and deletes a saver with all their goals and transactions | F-02, S-01, S-04  | FR-004, FR-005                  | proposed |
@@ -276,7 +276,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   cheaper order under a `speed` bias. What S-05 does not teach, and is therefore easy to miss here,
   is the extra rejection case — a fee larger than the total across all goals must be refused, never
   clamped, because clamping would drive a goal below zero.
-- **Status:** proposed
+- **Status:** done
 
 ### S-07: Saver sees a goal's history and creates goals from a separate page
 
@@ -448,3 +448,4 @@ milestone requires. Everything below it is a PRD non-goal or a deliberate deploy
 - **S-04: Saver records a deposit against a chosen goal, or a withdrawal from a chosen goal up to that goal's current balance.** — Archived 2026-10-14 → `context/archive/2026-10-13-deposits-and-withdrawals/`. Lesson: —.
 - **S-05: Saver records an interest capitalization for the amount their bank paid, and each goal's balance increases in proportion to that goal's balance at the moment the entry was recorded.** — Archived 2026-10-14 → `context/archive/2026-10-14-interest-capitalization-split/`. Lesson: —.
 - **S-08: Saver deletes a goal whose balance is zero.** — Archived 2026-10-14 → `context/archive/2026-10-14-delete-empty-goal/`. Lesson: —.
+- **S-06: Saver records an account maintenance fee, deducted from all goals in proportion to each goal's balance at the moment of entry.** — Archived 2026-10-20 → `context/archive/2026-10-20-maintenance-fee-split/`. Lesson: —.

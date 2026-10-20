@@ -1,0 +1,99 @@
+import random
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+
+from ledger.goals import FeeRejected, apply_fee, apply_interest, create_goal, goals_with_balances
+from ledger.models import Transaction
+
+User = get_user_model()
+
+
+class FeeServiceTests(TestCase):
+    def setUp(self):
+        self.saver = User.objects.create_user(username='fee-saver', password='unused')
+
+    def balances(self):
+        return [goal.balance_minor for goal in goals_with_balances(self.saver)]
+
+    def fee_rows(self):
+        return Transaction.objects.filter(kind=Transaction.Kind.FEE)
+
+    def test_the_fee_remainder_spills_to_the_next_oldest_goal_when_the_oldest_has_no_room(self):
+        create_goal(self.saver, 'Oldest', 5)
+        create_goal(self.saver, 'Middle', 5)
+        create_goal(self.saver, 'Newest', 5)
+
+        apply_fee(self.saver, 14)
+
+        # Floors are 4, 4, 4 (sum 12). The 2 leftover units go oldest first: the oldest
+        # takes 1 (its room), the middle takes the spilled 1, and the newest takes nothing more.
+        self.assertEqual(self.balances(), [0, 0, 1])
+        self.assertEqual(sorted(self.fee_rows().values_list('amount_minor', flat=True)),
+                         [-5, -5, -4])
+
+    def test_the_rows_of_one_fee_share_an_entry_id_and_are_negative(self):
+        create_goal(self.saver, 'First', 1000)
+        create_goal(self.saver, 'Second', 2000)
+
+        entry_id = apply_fee(self.saver, 300)
+
+        rows = self.fee_rows()
+        self.assertEqual(rows.count(), 2)
+        self.assertEqual({row.entry_id for row in rows}, {entry_id})
+        self.assertTrue(all(row.amount_minor < 0 for row in rows))
+        self.assertEqual(sum(row.amount_minor for row in rows), -300)
+
+    def test_a_fee_with_no_balance_anywhere_is_rejected_and_writes_nothing(self):
+        create_goal(self.saver, 'Empty', 0)
+
+        with self.assertRaises(FeeRejected) as rejected:
+            apply_fee(self.saver, 100)
+
+        self.assertEqual(str(rejected.exception), 'There is no balance to take a fee from.')
+        self.assertFalse(self.fee_rows().exists())
+
+    def test_a_fee_equal_to_the_total_drains_every_goal_to_zero(self):
+        create_goal(self.saver, 'First', 700)
+        create_goal(self.saver, 'Second', 300)
+
+        apply_fee(self.saver, 1000)
+
+        self.assertEqual(self.balances(), [0, 0])
+
+    def test_no_goal_goes_negative_across_a_random_sequence_of_interest_and_fees(self):
+        rng = random.Random(20261021)
+        for index in range(3):
+            create_goal(self.saver, f'Goal {index}', rng.randint(0, 5000))
+        expected_total = sum(self.balances())
+
+        for _ in range(60):
+            total = sum(self.balances())
+            if rng.random() < 0.5:
+                amount = rng.randint(1, 500)
+                apply_interest(self.saver, amount)
+                expected_total += amount
+            else:
+                amount = rng.randint(1, max(1, total + 200))
+                try:
+                    apply_fee(self.saver, amount)
+                except FeeRejected:
+                    self.assertGreater(amount, total)
+                else:
+                    expected_total -= amount
+
+            balances = self.balances()
+            self.assertTrue(all(balance >= 0 for balance in balances), balances)
+            self.assertEqual(sum(balances), expected_total)
+
+    def test_a_fee_over_the_total_is_rejected_and_changes_no_balance(self):
+        create_goal(self.saver, 'First', 500)
+        create_goal(self.saver, 'Second', 300)
+
+        with self.assertRaises(FeeRejected) as rejected:
+            apply_fee(self.saver, 801)
+
+        self.assertEqual(str(rejected.exception),
+                         'The fee is more than the total across all goals.')
+        self.assertEqual(self.balances(), [500, 300])
+        self.assertFalse(self.fee_rows().exists())

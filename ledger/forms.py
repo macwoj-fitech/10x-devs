@@ -108,11 +108,17 @@ class GoalForm(forms.Form):
         return from_decimal(amount)
 
 
-class InterestForm(forms.Form):
+ENTRY_TYPE_CHOICES = [('interest', 'Interest'), ('fee', 'Fee')]
+
+
+class EntryForm(forms.Form):
+    entry_type = forms.ChoiceField(
+        label='Entry type', choices=ENTRY_TYPE_CHOICES, initial='interest',
+    )
     amount = forms.DecimalField(
-        label='Interest amount', max_digits=14, decimal_places=2, min_value=MIN_AMOUNT,
+        label='Amount', max_digits=14, decimal_places=2, min_value=MIN_AMOUNT,
         error_messages={'min_value': 'Amount must be at least 0.01.'},
     )
 
-    def interest_minor(self) -> int:
+    def amount_minor(self) -> int:
         return from_decimal(self.cleaned_data['amount'])

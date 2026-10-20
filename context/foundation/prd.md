@@ -164,10 +164,12 @@ dozen).
   > across goals leaves a fractional cent." Resolution: revised — each share rounds down
   > to the cent and the remainder goes to the goal with the largest balance, so the
   > split sums exactly to the amount entered.
-- FR-013: Saver can record an account maintenance fee, deducted from all goals in proportion to each goal's balance at the moment of entry. Priority: must-have
+- FR-013: Saver can record an account maintenance fee through the same "Add interest/fee" entry as interest, choosing the type, deducted from all goals in proportion to each goal's balance at the moment of entry, with the remainder taken oldest goal first and spilling into the next goal when a goal has no room. Priority: must-have
   > Socrates: Counter-argument considered: "this is FR-012 with a sign flip and shouldn't
-  > be a separate FR." Resolution: kept separate — two distinct user-facing actions over
-  > one shared business rule. A fee larger than the total across all goals is rejected.
+  > be a separate FR." Resolution: kept as a separate FR, but recorded through one
+  > "Add interest/fee" entry with a type choice (interest or fee), since both share one
+  > proportional rule. A fee larger than the total across all goals is rejected, and a fee
+  > is never clamped to what a goal holds.
 
 ## Non-Functional Requirements
 
@@ -195,10 +197,19 @@ deposits and withdrawals — bypass the rule entirely: the saver names the goal 
 full amount lands there.
 
 Amounts are currency-agnostic whole minor units with two decimal places of
-presentation; no currency is named by the product. Each goal's share is rounded down to
-the smallest unit and the leftover remainder is assigned to the goal holding the largest
-balance, so the distributed shares sum exactly to the amount entered and no money is
-created or destroyed. Two entries are refused rather than approximated: an interest or
+presentation; no currency is named by the product. The two account-level entries share the
+proportional idea but round differently:
+
+- **Interest** (a positive amount): each goal's share is rounded down to the smallest unit
+  and the leftover remainder is assigned to the goal holding the largest balance, so the
+  shares sum exactly to the amount entered and no money is created.
+- **Fee** (a negative adjustment): each goal's floor share is rounded down to the smallest
+  unit, and the leftover remainder is taken oldest goal first, each goal giving up no more
+  than its balance after its floor share. When an older goal cannot absorb its full room,
+  the rest spills to the next goal. The fee shares sum exactly to the fee entered, and no
+  goal goes negative.
+
+Two entries are refused rather than approximated: an interest or
 fee entry made while every goal balance is zero (there is no proportion to split by),
 and a fee larger than the total across all goals (it would drive a goal below zero).
 
