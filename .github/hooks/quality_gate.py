@@ -5,7 +5,7 @@ Usage: python3 .github/hooks/quality_gate.py {edit,stop}
 
 Reads the hook payload (JSON) on stdin and always exits 0. Prints one JSON object: `{}` when there
 is nothing to report. Copilot CLI reads the top-level keys; VS Code reads hookSpecificOutput for
-PostToolUse. Both are emitted so one script serves both harnesses.
+PostToolUse and Stop. Both are emitted so one script serves both harnesses.
 """
 
 from __future__ import annotations
@@ -183,7 +183,11 @@ def context_result(messages: list[str]) -> dict[str, Any]:
 def block(reasons: list[str]) -> dict[str, Any]:
     header = "Quality gate failed at the end of the turn. Fix these, then finish:\n\n"
     text = clip(header + "\n\n".join(reasons))
-    return {"decision": "block", "reason": text}
+    return {
+        "decision": "block",
+        "reason": text,
+        "hookSpecificOutput": {"hookEventName": "Stop", "decision": "block", "reason": text},
+    }
 
 
 def failure(mode: str, message: str) -> dict[str, Any]:

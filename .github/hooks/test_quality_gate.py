@@ -144,6 +144,10 @@ class HookTestCase(unittest.TestCase):
         self.assertEqual(result.get("decision"), "block", result)
         self.assertIn(label, result["reason"])
         self.assertIn(name, result["reason"])
+        vscode = result["hookSpecificOutput"]
+        self.assertEqual(vscode["hookEventName"], "Stop")
+        self.assertEqual(vscode["decision"], "block")
+        self.assertEqual(vscode["reason"], result["reason"])
 
 
 class EditHookTests(HookTestCase):
