@@ -1,0 +1,17 @@
+from django.contrib.auth.models import AbstractBaseUser
+from django.db import transaction
+
+from ledger.models import Goal, Transaction
+
+
+def delete_saver_account(user: AbstractBaseUser) -> tuple[int, int]:
+    with transaction.atomic():
+        # Lock the goals before deleting their history, as apply_movements and friends do.
+        goals = list(Goal.objects.select_for_update().filter(saver=user).order_by('pk'))
+        goal_pks = [goal.pk for goal in goals]
+        # Transaction.goal and Goal.saver are PROTECT, so each level goes before its parent.
+        _, per_model = Transaction.objects.filter(goal_id__in=goal_pks).delete()
+        Goal.objects.filter(pk__in=goal_pks).delete()
+        # The pre_delete guard refuses the protected admin here, which rolls back the block above.
+        user.delete()
+    return len(goal_pks), per_model.get(Transaction._meta.label, 0)
