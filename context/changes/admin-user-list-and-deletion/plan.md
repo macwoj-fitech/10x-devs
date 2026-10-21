@@ -263,9 +263,9 @@ No schema migration. Existing savers and goals are unchanged. The only data-leve
 
 #### Automated
 
-- [ ] 3.1 No written rule states append-only without the admin exception
-- [ ] 3.2 `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 3.1 No written rule states append-only without the admin exception
+- [x] 3.2 `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 3.3 Amended FR-005, FR-007, shape-notes and AGENTS.md wording matches the admin-only exception
+- [x] 3.3 Amended FR-005, FR-007, shape-notes and AGENTS.md wording matches the admin-only exception

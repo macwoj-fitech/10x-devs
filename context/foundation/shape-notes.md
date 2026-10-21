@@ -2,7 +2,7 @@
 project: "10x money allocation"
 context_type: greenfield
 created: 2026-09-21
-updated: 2026-09-22
+updated: 2026-10-21
 product_type: web-app
 target_scale:
   users: small
@@ -35,7 +35,7 @@ checkpoint:
     - topic: timeline
       decision: 3 weeks after-hours; no scope-cost gate triggered
     - topic: goal deletion semantics
-      decision: a goal can only be deleted when its balance is zero
+      decision: a saver can only delete a goal when its balance is zero; exception (admin-only): admin account deletion removes a saver with all goals and transactions regardless of balance
     - topic: interest/fee split when all balances are zero
       decision: reject the entry
     - topic: visible surface
@@ -307,7 +307,9 @@ the account unrecoverable; the only remedy is deletion by the admin and re-creat
 - **No bank integration or automatic transaction import** — manual entry is the
   deliberate design; it keeps the product tiny and avoids the hardest part.
 - **No editing or deleting past deposits and withdrawals** — recorded history is
-  append-only; a mistake is corrected with a new entry.
+  append-only; a mistake is corrected with a new entry. Exception: admin account deletion
+  removes a saver with all their goals and transactions regardless of balance; a saver's
+  own goal deletion stays limited to a zero balance.
 - **No saver-supplied or back-dated transaction dates** — entries are timestamped when
   recorded, so a late entry cannot retroactively change a past interest split.
 - **No charts, summaries, reports or exports** — the interface shows goal balances, the
@@ -381,4 +383,11 @@ operator-supplied at startup with a refuse-to-start rule. FRs renumbered (12 →
 Affected sections: Success Criteria, Functional Requirements, Non-Functional
 Requirements, Access Control, Non-Goals, Open Questions, Forward: tech-stack. All six
 greenfield elements remain present. Status unchanged: `accepted`.
+
+Revision 2026-10-21 (S-09 `admin-user-list-and-deletion`): admin account deletion removes a
+saver with all goals and transactions regardless of balance (admin-only exception to the
+zero-balance and append-only rules). A saver's own goal deletion stays zero-balance only.
+The admin delete confirmation shows goal counts and goal primary keys only. Affected
+sections: Functional Requirements (FR-005, FR-007), Non-Goals, goal deletion decision.
+Status unchanged: `accepted`.
 
