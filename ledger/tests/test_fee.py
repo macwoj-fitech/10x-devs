@@ -1,10 +1,11 @@
 import random
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from ledger.goals import FeeRejected, apply_fee, apply_interest, create_goal, goals_with_balances
-from ledger.models import Transaction
+from ledger.models import Goal, Transaction
 
 User = get_user_model()
 
@@ -31,6 +32,20 @@ class FeeServiceTests(TestCase):
         self.assertEqual(self.balances(), [0, 0, 1])
         self.assertEqual(sorted(self.fee_rows().values_list('amount_minor', flat=True)),
                          [-5, -5, -4])
+
+    def test_the_fee_remainder_goes_to_the_oldest_goal_even_when_it_has_the_higher_pk(self):
+        first_created = create_goal(self.saver, 'Created first', 5)
+        second_created = create_goal(self.saver, 'Created second', 5)
+        # Make the lower-pk goal the newer one, so pk order and age order disagree.
+        newer_than_second = second_created.created_at + timedelta(days=1)
+        Goal.objects.filter(pk=first_created.pk).update(created_at=newer_than_second)
+
+        apply_fee(self.saver, 1)
+
+        balances_by_name = {
+            goal.name: goal.balance_minor for goal in goals_with_balances(self.saver)
+        }
+        self.assertEqual(balances_by_name, {'Created first': 5, 'Created second': 4})
 
     def test_the_rows_of_one_fee_share_an_entry_id_and_are_negative(self):
         create_goal(self.saver, 'First', 1000)

@@ -168,8 +168,10 @@ def apply_fee(saver: AbstractBaseUser, amount_minor: int) -> UUID:
     if amount_minor <= 0:
         raise FeeRejected('Fee must be positive.')
     with transaction.atomic():
-        # Lock first so the balances below are current. Goal Meta ordering defines "oldest".
-        goals = list(Goal.objects.select_for_update().filter(saver=saver))
+        # Lock in pk order, like the other paths, so lock acquisition cannot deadlock against them.
+        # The split then runs oldest first, which is the fee rule's meaning of "oldest".
+        locked = Goal.objects.select_for_update().filter(saver=saver).order_by('pk')
+        goals = sorted(locked, key=lambda goal: (goal.created_at, goal.pk))
         totals = {
             row['goal_id']: row['total']
             for row in Transaction.objects.filter(goal_id__in=[goal.pk for goal in goals])

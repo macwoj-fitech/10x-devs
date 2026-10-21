@@ -3,6 +3,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from ledger.admin_identity import sync_admin_account
+from ledger.goals import apply_movements, create_goal
+from ledger.models import Goal, Transaction
 from ledger.tests.test_admin_identity import STRONG_PASSWORD, TEST_PASSWORD, TEST_USERNAME
 
 SAVER_USERNAME = 'a-saver'
@@ -126,6 +128,89 @@ class AdminSaverRoutesTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertFalse(get_user_model().objects.filter(pk=self.saver.pk).exists())
+
+    def test_deleting_a_saver_with_goals_removes_the_saver_goals_and_transactions(self):
+        holiday = create_goal(self.saver, 'Holiday fund', 5000)
+        emergency = create_goal(self.saver, 'Emergency fund', 1234)
+        apply_movements(self.saver, deposits={}, withdrawals={emergency.pk: 1234})
+        goal_ids = [holiday.pk, emergency.pk]
+
+        response = self.client.post(
+            reverse('admin:auth_user_delete', args=[self.saver.pk]), {'post': 'yes'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(get_user_model().objects.filter(pk=self.saver.pk).exists())
+        self.assertFalse(Goal.objects.filter(pk__in=goal_ids).exists())
+        self.assertFalse(Transaction.objects.filter(goal_id__in=goal_ids).exists())
+
+    def test_bulk_delete_selected_removes_selected_savers_with_goals_and_transactions(self):
+        second_saver = get_user_model().objects.create_user(
+            username='second-saver', password=SAVER_INITIAL_PASSWORD,
+        )
+        kept_saver = get_user_model().objects.create_user(
+            username='kept-saver', password=SAVER_INITIAL_PASSWORD,
+        )
+        goal_ids = [
+            create_goal(self.saver, 'Holiday fund', 5000).pk,
+            create_goal(second_saver, 'New car', 9000).pk,
+        ]
+        kept_goal = create_goal(kept_saver, 'Untouched', 700)
+
+        response = self.client.post(reverse('admin:auth_user_changelist'), {
+            'action': 'delete_selected',
+            '_selected_action': [self.saver.pk, second_saver.pk],
+            'post': 'yes',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(get_user_model().objects.filter(
+            pk__in=[self.saver.pk, second_saver.pk],
+        ).exists())
+        self.assertFalse(Goal.objects.filter(pk__in=goal_ids).exists())
+        self.assertFalse(Transaction.objects.filter(goal_id__in=goal_ids).exists())
+        self.assertTrue(get_user_model().objects.filter(pk=kept_saver.pk).exists())
+        self.assertTrue(Goal.objects.filter(pk=kept_goal.pk).exists())
+
+    def test_confirmation_page_lists_goal_counts_and_primary_keys_without_names_or_balances(self):
+        holiday = create_goal(self.saver, 'Holiday fund', 5000)
+        emergency = create_goal(self.saver, 'Emergency fund', 1234)
+        apply_movements(self.saver, deposits={}, withdrawals={holiday.pk: 1000})
+
+        response = self.client.get(reverse('admin:auth_user_delete', args=[self.saver.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn(
+            f'2 goals (primary keys: {holiday.pk}, {emergency.pk}), 3 transactions', content,
+        )
+        self.assertNotIn('Goal object', content)
+        self.assertNotIn('Holiday fund', content)
+        self.assertNotIn('Emergency fund', content)
+        self.assertNotIn('50.00', content)
+        self.assertNotIn('12.34', content)
+
+    def test_deleting_the_protected_admin_through_the_single_delete_page_is_forbidden(self):
+        response = self.client.post(
+            reverse('admin:auth_user_delete', args=[self.admin_user.pk]), {'post': 'yes'},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(get_user_model().objects.filter(pk=self.admin_user.pk).exists())
+
+    def test_bulk_delete_with_the_protected_admin_selected_removes_nothing(self):
+        goal = create_goal(self.saver, 'Holiday fund', 5000)
+
+        response = self.client.post(reverse('admin:auth_user_changelist'), {
+            'action': 'delete_selected',
+            '_selected_action': [self.saver.pk, self.admin_user.pk],
+            'post': 'yes',
+        })
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(get_user_model().objects.filter(pk=self.saver.pk).exists())
+        self.assertTrue(get_user_model().objects.filter(pk=self.admin_user.pk).exists())
+        self.assertTrue(Goal.objects.filter(pk=goal.pk).exists())
 
     def test_the_admins_own_password_page_is_still_reachable(self):
         response = self.client.get(

@@ -33,9 +33,11 @@ before touching money-splitting or account logic:
 - Deposits/withdrawals are per-goal only (no proportional split); a goal's starting
   amount is recorded as its first deposit, not a bare opening balance.
 - Transactions are **append-only** — no editing/deleting past entries, no
-  saver-supplied or back-dated timestamps. The one exception: deleting a goal whose
-  balance is zero also deletes that goal's transactions, and only then (see
-  `ledger.goals.delete_goal`).
+  saver-supplied or back-dated timestamps. Two exceptions: (1) a saver deleting a goal
+  whose balance is zero also deletes that goal's transactions, and only then (see
+  `ledger.goals.delete_goal`); (2) admin account deletion removes a saver together with
+  all their goals and transactions, regardless of balance (see
+  `ledger/accounts.py:delete_saver_account`). A saver's own goal deletion stays zero-balance only.
 - Withdrawals and fee splits must never drive a goal balance negative.
 
 ## Access control model
@@ -106,7 +108,8 @@ idiom. Do not add `python-dotenv`/`django-environ`: a second config path is how 
 production start to disagree.
 
 To verify a change, run **`scripts/verify.sh`** once (sync, no redirects). It runs lint,
-typecheck, check and test in ~3 s and ends with `VERDICT: ALL GATES PASSED` or
+typecheck, check, test and hooks-test (`scripts/hooks-test.sh`, the tests for the agent quality-gate
+hooks in [.github/hooks/](.github/hooks/)) in ~10 s and ends with `VERDICT: ALL GATES PASSED` or
 `VERDICT: FAILED`; trust only that line and the exit code, never partial scrollback or a log read
 mid-run. If a command returns "no output", the shell is still busy: issue nothing else until it
 finishes. Don't launch background/`setsid` runs or `while` wait loops — they jam the shared

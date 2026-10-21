@@ -113,7 +113,7 @@ dozen).
   > as holding more power than the product strictly needs (see `## Open Questions`).
   > The admin creates the accounts in the first place, so the membership list is not new
   > knowledge to them.
-- FR-005: Admin can delete a user account together with its goals and transactions. Priority: must-have
+- FR-005: Admin can delete a user account together with its goals and transactions, regardless of goal balance. This is the admin-only exception to the append-only and zero-balance rules. Priority: must-have
   > Socrates: Counter-argument considered: "deletion should be self-service — the saver
   > should be able to delete their own account." Resolution: kept as admin-only;
   > self-service deletion is explicitly out of MVP scope, consistent with admin-only
@@ -131,7 +131,7 @@ dozen).
   > Socrates: Counter-argument considered: "a starting amount with no transaction behind
   > it is unexplained money in the ledger." Resolution: revised — the starting amount is
   > recorded as an initial deposit, so every balance is explained by its transactions.
-- FR-007: Saver can delete a goal whose balance is zero. Priority: must-have
+- FR-007: Saver can delete a goal whose balance is zero. A saver's own goal deletion is limited to a zero balance; admin account deletion (FR-005) is the only route that removes goals regardless of balance. Priority: must-have
   > Socrates: Counter-arguments considered (deletion destroys audit history; archive
   > would be safer; the zero-balance precondition pushes work onto the saver).
   > Resolution: stands as written.
@@ -258,7 +258,9 @@ the account unrecoverable; the only remedy is deletion by the admin and re-creat
 - **No bank integration or automatic transaction import** — manual entry is the
   deliberate design; it keeps the product tiny and avoids the hardest part.
 - **No editing or deleting past deposits and withdrawals** — recorded history is
-  append-only; a mistake is corrected with a new entry.
+  append-only; a mistake is corrected with a new entry. Exception: admin account deletion
+  (FR-005) removes a saver with all their goals and transactions regardless of balance; a
+  saver's own goal deletion stays limited to a zero balance (FR-007).
 - **No saver-supplied or back-dated transaction dates** — entries are timestamped when
   recorded, so a late entry cannot retroactively change a past interest split.
 - **No charts, summaries, reports or exports** — the interface shows goal balances, the
