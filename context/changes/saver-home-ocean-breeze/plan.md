@@ -344,8 +344,8 @@ No database migration. Production already runs `collectstatic` on deploy ([vps_d
 
 #### Automated
 
-- [x] 1.1 `scripts/test.sh` passes with `staticfiles/` absent beforehand
-- [x] 1.2 `.github/workflows/tests.yml` runs `collectstatic` before the test step
+- [x] 1.1 `scripts/test.sh` passes with `staticfiles/` absent beforehand — 07205ff
+- [x] 1.2 `.github/workflows/tests.yml` runs `collectstatic` before the test step — 07205ff
 
 #### Manual
 
