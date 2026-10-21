@@ -1,0 +1,22 @@
+/* Ocean Breeze tokens (provisional values; see context/changes/saver-home-ocean-breeze/ocean-breeze-tokens.md). */
+:root {
+  --primary: #0e7490;
+  --surface: #f0f9ff;
+  --foreground: #0f172a;
+  --border: #bae6fd;
+  --muted: #64748b;
+  --destructive: #b91c1c;
+  --ring: #0891b2;
+  --radius: 0.5rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+  background: var(--surface);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}

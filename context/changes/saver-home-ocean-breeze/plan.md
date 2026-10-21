@@ -355,9 +355,9 @@ No database migration. Production already runs `collectstatic` on deploy ([vps_d
 
 #### Automated
 
-- [ ] 2.1 `scripts/test.sh` passes with the `theme.css` link present
-- [ ] 2.2 Gate proof: misspelled link fails with `Missing staticfiles manifest entry`; reverted passes
-- [ ] 2.3 `ocean-breeze-tokens.md` lists every custom property in `theme.css`, each marked `provisional`
+- [x] 2.1 `scripts/test.sh` passes with the `theme.css` link present
+- [x] 2.2 Gate proof: misspelled link fails with `Missing staticfiles manifest entry`; reverted passes
+- [x] 2.3 `ocean-breeze-tokens.md` lists every custom property in `theme.css`, each marked `provisional`
 
 #### Manual
 
