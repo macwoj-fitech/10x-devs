@@ -242,7 +242,7 @@ No schema migration. Existing savers and goals are unchanged. The only data-leve
 
 #### Manual
 
-- [x] 1.4 Lock order in `delete_saver_account` matches `apply_movements` and `apply_interest` (pk order); `apply_fee` predates this change and locks by `created_at, id` — follow-up — f2f05ab
+- [x] 1.4 Lock order in `delete_saver_account` matches `apply_movements` and `apply_interest` (pk order) — f2f05ab
 
 ### Phase 2: Admin deletion path
 
