@@ -349,7 +349,7 @@ No database migration. Production already runs `collectstatic` on deploy ([vps_d
 
 #### Manual
 
-- [ ] 1.3 A pushed branch's CI run shows the `collectstatic` step green before `Run tests`
+- [x] 1.3 A pushed branch's CI run shows the `collectstatic` step green before `Run tests`
 
 ### Phase 2: Token block and base stylesheet
 
