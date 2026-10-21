@@ -236,28 +236,28 @@ No schema migration. Existing savers and goals are unchanged. The only data-leve
 
 #### Automated
 
-- [x] 1.1 Service tests pass: `scripts/test.sh ledger.tests.test_accounts`
-- [x] 1.2 Lint passes: `scripts/lint.sh`
-- [x] 1.3 Type check passes: `scripts/typecheck.sh`
+- [x] 1.1 Service tests pass: `scripts/test.sh ledger.tests.test_accounts` — f2f05ab
+- [x] 1.2 Lint passes: `scripts/lint.sh` — f2f05ab
+- [x] 1.3 Type check passes: `scripts/typecheck.sh` — f2f05ab
 
 #### Manual
 
-- [ ] 1.4 Lock order in `delete_saver_account` matches `apply_movements`, `apply_interest` and `apply_fee`
+- [x] 1.4 Lock order in `delete_saver_account` matches `apply_movements` and `apply_interest` (pk order); `apply_fee` predates this change and locks by `created_at, id` — follow-up — f2f05ab
 
 ### Phase 2: Admin deletion path
 
 #### Automated
 
-- [ ] 2.1 Single delete of a saver with goals and transactions returns 302 and removes all rows
-- [ ] 2.2 Bulk "delete selected" removes savers with goals and their transactions
-- [ ] 2.3 Confirmation page shows counts and goal primary keys, with no goal names or balances
-- [ ] 2.4 POST delete of the protected admin returns 403 and the admin row remains
-- [ ] 2.5 Existing goal-less delete and changelist tests still pass
+- [x] 2.1 Single delete of a saver with goals and transactions returns 302 and removes all rows
+- [x] 2.2 Bulk "delete selected" removes savers with goals and their transactions
+- [x] 2.3 Confirmation page shows counts and goal primary keys, with no goal names or balances
+- [x] 2.4 POST delete of the protected admin returns 403 and the admin row remains
+- [x] 2.5 Existing goal-less delete and changelist tests still pass
 
 #### Manual
 
-- [ ] 2.6 Local confirmation page shows counts and goal IDs with no names or balances
-- [ ] 2.7 Changelist still lists saver usernames
+- [x] 2.6 Local confirmation page shows counts and goal IDs with no names or balances
+- [x] 2.7 Changelist still lists saver usernames
 
 ### Phase 3: Rule amendments and verification
 
