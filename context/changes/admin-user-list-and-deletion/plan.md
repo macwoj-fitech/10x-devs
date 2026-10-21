@@ -248,16 +248,16 @@ No schema migration. Existing savers and goals are unchanged. The only data-leve
 
 #### Automated
 
-- [x] 2.1 Single delete of a saver with goals and transactions returns 302 and removes all rows
-- [x] 2.2 Bulk "delete selected" removes savers with goals and their transactions
-- [x] 2.3 Confirmation page shows counts and goal primary keys, with no goal names or balances
-- [x] 2.4 POST delete of the protected admin returns 403 and the admin row remains
-- [x] 2.5 Existing goal-less delete and changelist tests still pass
+- [x] 2.1 Single delete of a saver with goals and transactions returns 302 and removes all rows — 7426253
+- [x] 2.2 Bulk "delete selected" removes savers with goals and their transactions — 7426253
+- [x] 2.3 Confirmation page shows counts and goal primary keys, with no goal names or balances — 7426253
+- [x] 2.4 POST delete of the protected admin returns 403 and the admin row remains — 7426253
+- [x] 2.5 Existing goal-less delete and changelist tests still pass — 7426253
 
 #### Manual
 
-- [x] 2.6 Local confirmation page shows counts and goal IDs with no names or balances
-- [x] 2.7 Changelist still lists saver usernames
+- [x] 2.6 Local confirmation page shows counts and goal IDs with no names or balances — 7426253
+- [x] 2.7 Changelist still lists saver usernames — 7426253
 
 ### Phase 3: Rule amendments and verification
 
