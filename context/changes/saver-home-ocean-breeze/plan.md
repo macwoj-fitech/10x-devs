@@ -367,27 +367,27 @@ No database migration. Production already runs `collectstatic` on deploy ([vps_d
 
 #### Automated
 
-- [x] 3.1 `scripts/test.sh` passes; the only test change is the header assertion in `ledger/tests/test_home_movements.py`, which checks header labels and order only
-- [x] 3.2 `grep -c 'style=' ledger/templates/ledger/home.html` returns 0
+- [x] 3.1 `scripts/test.sh` passes; the only test change is the header assertion in `ledger/tests/test_home_movements.py`, which checks header labels and order only — 3cd7215
+- [x] 3.2 `grep -c 'style=' ledger/templates/ledger/home.html` returns 0 — 3cd7215
 
 #### Manual
 
-- [x] 3.3 Home page at desktop width shows token colours, card and table styling, matching the reference structure
-- [x] 3.4 Apply and Create goal buttons still disable on submit (double-click is blocked; the grey state is not visible because the response replaces the page at once)
-- [x] 3.5 Login, password-change and goal-delete pages still render with the new base stylesheet
+- [x] 3.3 Home page at desktop width shows token colours, card and table styling, matching the reference structure — 3cd7215
+- [x] 3.4 Apply and Create goal buttons still disable on submit (double-click is blocked; the grey state is not visible because the response replaces the page at once) — 3cd7215
+- [x] 3.5 Login, password-change and goal-delete pages still render with the new base stylesheet — 3cd7215
 
 ### Phase 4: Kitchen-sink page
 
 #### Automated
 
-- [ ] 4.1 `ledger/tests/test_kitchen_sink.py` passes (404 with DEBUG off, 200 with DEBUG on, seven headings)
-- [ ] 4.2 `scripts/test.sh` passes
+- [x] 4.1 `ledger/tests/test_kitchen_sink.py` passes (404 with DEBUG off, 200 with DEBUG on, seven headings)
+- [x] 4.2 `scripts/test.sh` passes
 
 #### Manual
 
-- [ ] 4.3 Every cell of the seven-state matrix at desktop width is shown or marked N/A with a reason
-- [ ] 4.4 Tabbing through the kitchen-sink page shows a visible focus ring on every control
-- [ ] 4.5 Desktop screenshot saved to `context/changes/saver-home-ocean-breeze/screenshots/kitchen-sink-desktop.png`
+- [x] 4.3 Every cell of the seven-state matrix at desktop width is shown or marked N/A with a reason
+- [x] 4.4 Tabbing through the kitchen-sink page shows a visible focus ring on every control
+- [x] 4.5 Desktop screenshot saved to `context/changes/saver-home-ocean-breeze/screenshots/kitchen-sink-desktop.png`
 
 ### Phase 5: Rule and verification
 
