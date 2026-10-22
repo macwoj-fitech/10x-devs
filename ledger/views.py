@@ -104,7 +104,7 @@ class MovementsView(SaverRequiredMixin, View):
             return self._render_matrix(request, goals, form)
         deposits, withdrawals = form.movements()
         if not deposits and not withdrawals:
-            form.add_error(None, "Enter a deposit or withdrawal amount.")
+            form.add_error(None, "First pick Deposit/Withdraw option and enter a positive amount.")
             return self._render_matrix(request, goals, form)
         try:
             apply_movements(request.user, deposits, withdrawals)

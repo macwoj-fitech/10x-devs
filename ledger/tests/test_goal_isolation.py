@@ -73,7 +73,7 @@ class GoalIsolationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(
-            'Enter a deposit or withdrawal amount.',
+            'First pick Deposit/Withdraw option and enter a positive amount.',
             response.context['movements_form'].non_field_errors(),
         )
         self.assertEqual(Transaction.objects.count(), transactions_before)

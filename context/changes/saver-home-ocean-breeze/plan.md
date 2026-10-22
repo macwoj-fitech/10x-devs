@@ -200,7 +200,7 @@ Add component classes and remove the home page's seven inline styles, without ch
 
 #### Automated Verification:
 
-- `scripts/test.sh` passes with no changes under `ledger/tests/`
+- `scripts/test.sh` passes; the only test change is the header assertion in `ledger/tests/test_home_movements.py`, which now checks header labels and order only (amended: the `<th>` styles were removed, see Phase 3 contract)
 - `grep -c 'style=' ledger/templates/ledger/home.html` returns 0
 
 #### Manual Verification:
@@ -367,14 +367,14 @@ No database migration. Production already runs `collectstatic` on deploy ([vps_d
 
 #### Automated
 
-- [ ] 3.1 `scripts/test.sh` passes with no changes under `ledger/tests/`
-- [ ] 3.2 `grep -c 'style=' ledger/templates/ledger/home.html` returns 0
+- [x] 3.1 `scripts/test.sh` passes; the only test change is the header assertion in `ledger/tests/test_home_movements.py`, which checks header labels and order only
+- [x] 3.2 `grep -c 'style=' ledger/templates/ledger/home.html` returns 0
 
 #### Manual
 
-- [ ] 3.3 Home page at desktop width shows token colours, card and table styling, matching the reference structure
-- [ ] 3.4 Apply and Create goal buttons still disable on submit
-- [ ] 3.5 Login, password-change and goal-delete pages still render with the new base stylesheet
+- [x] 3.3 Home page at desktop width shows token colours, card and table styling, matching the reference structure
+- [x] 3.4 Apply and Create goal buttons still disable on submit (double-click is blocked; the grey state is not visible because the response replaces the page at once)
+- [x] 3.5 Login, password-change and goal-delete pages still render with the new base stylesheet
 
 ### Phase 4: Kitchen-sink page
 

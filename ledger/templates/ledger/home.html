@@ -10,14 +10,15 @@
 </form>
 <p><a href="{% url 'password_change' %}">Change password</a></p>
 
-<h1>Goals</h1>
+<h1 class="page-header">Goals</h1>
 {% if movement_rows %}
+<div class="card">
 <form method="post" action="{% url 'movements' %}" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
   {% csrf_token %}
-  {% for error in movements_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
-  <table style="table-layout: fixed; width: 100%;">
+  {% for error in movements_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
+  <table class="data-table">
     <thead>
-      <tr><th style="text-align: left;">Goal</th><th style="text-align: left;">Balance</th><th style="text-align: left;">Deposit/Withdraw</th><th style="text-align: left;">Amount</th><th style="text-align: left; width: 10em;">Delete</th></tr>
+      <tr><th>Goal</th><th>Balance</th><th>Deposit/Withdraw</th><th>Amount</th><th class="col-action">Delete</th></tr>
     </thead>
     <tbody>
       {% for row in movement_rows %}
@@ -26,14 +27,14 @@
         <td>{{ row.balance }}</td>
         <td>
           {{ row.action }}
-          {% for error in row.action.errors %}<span>{{ error }}</span>{% endfor %}
+          {% for error in row.action.errors %}<span class="error">{{ error }}</span>{% endfor %}
         </td>
         <td>
           {{ row.amount }}
-          {% for error in row.amount.errors %}<span>{{ error }}</span>{% endfor %}
+          {% for error in row.amount.errors %}<span class="error">{{ error }}</span>{% endfor %}
         </td>
         <td>
-          {% if row.deletable %}<a href="{% url 'goal_delete' row.pk %}">Delete</a>{% else %}<span style="color: gray;">Goal not empty</span>{% endif %}
+          {% if row.deletable %}<a href="{% url 'goal_delete' row.pk %}">Delete</a>{% else %}<span class="muted">Goal not empty</span>{% endif %}
         </td>
       </tr>
       {% endfor %}
@@ -41,36 +42,41 @@
   </table>
   <button type="submit">Apply</button>
 </form>
+</div>
 {% else %}
-<p>You have no goals yet.</p>
+<div class="card"><p>You have no goals yet.</p></div>
 {% endif %}
 <p>Total: {{ total }}</p>
 
+<div class="card">
 <h2>Add interest/fee</h2>
 <form method="post" action="{% url 'entries' %}" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
   {% csrf_token %}
-  {% for error in entry_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+  {% for error in entry_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
   {% for field in entry_form %}
-  <div>
+  <div class="field">
     {{ field.label_tag }}
     {{ field }}
-    {% for error in field.errors %}<span>{{ error }}</span>{% endfor %}
+    {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
   </div>
   {% endfor %}
   <button type="submit">Apply</button>
 </form>
+</div>
 
+<div class="card">
 <h2>Create a goal</h2>
 <form method="post" action="{% url 'home' %}">
   {% csrf_token %}
-  {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+  {% for error in form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
   {% for field in form %}
-  <div>
+  <div class="field">
     {{ field.label_tag }}
     {{ field }}
-    {% for error in field.errors %}<span>{{ error }}</span>{% endfor %}
+    {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
   </div>
   {% endfor %}
   <button type="submit">Create goal</button>
 </form>
+</div>
 {% endblock %}
