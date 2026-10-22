@@ -393,9 +393,9 @@ No database migration. Production already runs `collectstatic` on deploy ([vps_d
 
 #### Automated
 
-- [x] 5.1 `AGENTS.md` gains exactly one new `## UI` section and no other changed lines
-- [x] 5.2 `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 5.1 `AGENTS.md` gains exactly one new `## UI` section and no other changed lines — 2eb144a
+- [x] 5.2 `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 2eb144a
 
 #### Manual
 
-- [x] 5.3 User confirms the provisional tokens or supplies the real Ocean Breeze values
+- [x] 5.3 User confirms the provisional tokens or supplies the real Ocean Breeze values — 2eb144a
