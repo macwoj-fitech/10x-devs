@@ -380,22 +380,22 @@ No database migration. Production already runs `collectstatic` on deploy ([vps_d
 
 #### Automated
 
-- [x] 4.1 `ledger/tests/test_kitchen_sink.py` passes (404 with DEBUG off, 200 with DEBUG on, seven headings)
-- [x] 4.2 `scripts/test.sh` passes
+- [x] 4.1 `ledger/tests/test_kitchen_sink.py` passes (404 with DEBUG off, 200 with DEBUG on, seven headings) — f891bd4
+- [x] 4.2 `scripts/test.sh` passes — f891bd4
 
 #### Manual
 
-- [x] 4.3 Every cell of the seven-state matrix at desktop width is shown or marked N/A with a reason
-- [x] 4.4 Tabbing through the kitchen-sink page shows a visible focus ring on every control
-- [x] 4.5 Desktop screenshot saved to `context/changes/saver-home-ocean-breeze/screenshots/kitchen-sink-desktop.png`
+- [x] 4.3 Every cell of the seven-state matrix at desktop width is shown or marked N/A with a reason — f891bd4
+- [x] 4.4 Tabbing through the kitchen-sink page shows a visible focus ring on every control — f891bd4
+- [x] 4.5 Desktop screenshot saved to `context/changes/saver-home-ocean-breeze/screenshots/kitchen-sink-desktop.png` — f891bd4
 
 ### Phase 5: Rule and verification
 
 #### Automated
 
-- [ ] 5.1 `AGENTS.md` gains exactly one new `## UI` section and no other changed lines
-- [ ] 5.2 `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 5.1 `AGENTS.md` gains exactly one new `## UI` section and no other changed lines
+- [x] 5.2 `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 5.3 User confirms the provisional tokens or supplies the real Ocean Breeze values
+- [x] 5.3 User confirms the provisional tokens or supplies the real Ocean Breeze values

@@ -142,6 +142,20 @@ gates on CI, then runs [scripts/vps_deploy.sh](scripts/vps_deploy.sh) on the ser
 changing the script means the operator must re-install it on the server (see the runbook in
 [context/changes/deployment/local-to-vps-deploy-instruction.md](context/changes/deployment/local-to-vps-deploy-instruction.md)).
 
+## UI
+
+Styling is plain CSS with no build step or JavaScript dependency. Design tokens (colours, spacing,
+radius, font) live in [ledger/static/ledger/theme.css](ledger/static/ledger/theme.css) and component
+classes in [ledger/static/ledger/components.css](ledger/static/ledger/components.css). Use those:
+never add `style=` attributes or per-page colours, and add a token or a component class instead of an
+override. Token values are provisional Ocean Breeze approximations
+([context/changes/saver-home-ocean-breeze/ocean-breeze-tokens.md](context/changes/saver-home-ocean-breeze/ocean-breeze-tokens.md)).
+Don't pin exact tag markup in tests; assert on text and order so restyling doesn't break them.
+
+Review UI changes on `/ui/kitchen-sink/`, which shows each component in seven states (default, hover,
+focus-visible, disabled, error, empty, loading) and returns 404 unless `DEBUG` is on. Screenshots are
+desktop width only: the PRD excludes a mobile-optimized interface.
+
 ## Where to look next
 
 - [context/foundation/prd.md](context/foundation/prd.md) — requirements, acceptance
