@@ -404,42 +404,35 @@ Ordered: the first entries are the ones to pick up if the budget turns out to al
 milestone requires. Most entries are PRD non-goals or deliberate deployment decisions; unparking a
 PRD non-goal means revising the PRD first.
 
+- **Comment on each deposit, withdrawal, interest and fee transaction** — Why parked: not in the PRD,
+  so it needs an FR before it is planned. Whether the comment is required is decided at plan time.
+  The comment is shown in the transaction history, so it is visible only once S-07 exists.
+  **First thing to pick up if time allows.**
 - **Saver deletes their own account, without an admin** — Why parked: PRD FR-005 keeps account
   deletion admin-only and calls self-service deletion out of MVP scope. When picked up, it would
   remove the saver together with all their goals and transactions regardless of balance, the same
   cascade as admin deletion (S-09), behind its own confirmation step because the deletion is final.
-  **First thing to pick up if time allows.**
+  **Second thing to pick up if time allows.**
 - **Reset a forgotten password by email** — Why parked: PRD §Non-Goals rules out any password reset
   and any email, and AGENTS.md tells agents not to add either. Unparking it means revising those PRD
-  sections first. The "Password reset or recovery" and "Email of any kind" entries below are the same
-  non-goal and would be unparked together with this one. **Second thing to pick up if time allows.**
+  sections first. **Third thing to pick up if time allows.**
+- **Mobile-optimized interface** — Why parked: PRD §Non-Goals; the quality target is mainstream
+  desktop browsers only.  
+
+**=========vvv========= Very unlikely to implement (unlike the four above) =========vvv=========**
+
 - **Purpose-built admin console, replacing Django's built-in admin site** — Why parked: F-02 decided
   to reuse the built-in admin for now, which makes the PRD's "admin never sees saver data" guardrail
   depend on remembering not to register the goal and transaction models. A purpose-built console
-  would make that boundary structural instead of a convention. **Next to pick up after the two above.**
+  would make that boundary structural instead of a convention.
 - **Self-service signup** — Why parked: PRD §Non-Goals; the population is closed and known, so an
   open registration form adds only an abuse surface.
-- **Password reset or recovery, self-service or admin-triggered** — Why parked: PRD §Non-Goals;
-  dropped during shaping and re-confirmed when account creation moved to the admin.
+- **Multiple currencies** — Why parked: PRD §Non-Goals; amounts are currency-agnostic minor units.
 - **Editing or deleting past deposits and withdrawals** — Why parked: PRD §Non-Goals; history is
   append-only and a mistake is corrected with a new entry.
-- **Saver-supplied or back-dated transaction dates** — Why parked: PRD §Non-Goals; back-dating could
-  retroactively change a split that already happened.
-- **Charts, summaries, reports and exports** — Why parked: PRD §Non-Goals.
-- **Email of any kind** — Why parked: PRD §Non-Goals; consistent with having no password-reset path.
-- **Interest computed from a rate** — Why parked: PRD §Non-Goals; the saver types the amount the bank
-  actually paid.
-- **Multiple currencies** — Why parked: PRD §Non-Goals; amounts are currency-agnostic minor units.
-- **Shared or joint goals between savers** — Why parked: PRD §Non-Goals.
-- **Goal target amounts, deadlines and on-track projections** — Why parked: PRD §Non-Goals; a goal
-  is a name and a balance, not a plan.
-- **Mobile-optimized interface** — Why parked: PRD §Non-Goals; the quality target is mainstream
-  desktop browsers only.
 - **HSTS and HTTPS redirect (`security.W004` / `W008`)** — Why parked: both were consciously accepted
   during deployment — the `wykr.es` domain is shared, and the app is reachable over plaintext on its
   raw port, which makes trusting a forwarded-protocol header unsafe.
-- **Single-user local mode with no accounts and no admin** — Why parked: anticipated in shape-notes
-  as the intended real-world shape, but it removes the access-control model this milestone builds.
 
 ## Milestone History
 
