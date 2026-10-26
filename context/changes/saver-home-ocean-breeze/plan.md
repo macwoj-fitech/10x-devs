@@ -200,7 +200,7 @@ Add component classes and remove the home page's seven inline styles, without ch
 
 #### Automated Verification:
 
-- `scripts/test.sh` passes; the only test change is the header assertion in `ledger/tests/test_home_movements.py`, which now checks header labels and order only (amended: the `<th>` styles were removed, see Phase 3 contract)
+- `scripts/test.sh` passes; the test changes are the header assertion in `ledger/tests/test_home_movements.py`, which now checks header labels and order only (amended: the `<th>` styles were removed, see Phase 3 contract), and the matching error-copy string in `ledger/tests/test_home_movements.py` and `ledger/tests/test_goal_isolation.py` (amended: see the copy addendum below)
 - `grep -c 'style=' ledger/templates/ledger/home.html` returns 0
 
 #### Manual Verification:
@@ -210,6 +210,14 @@ Add component classes and remove the home page's seven inline styles, without ch
 - Login, password-change and goal-delete pages still render correctly with the new base stylesheet
 
 **Implementation Note**: pause for manual confirmation before Phase 4.
+
+#### Addendum (implementation review, 2026-10-26)
+
+Changes made during implementation and reviewed in [reviews/impl-review.md](reviews/impl-review.md). These extend the Phase 3 contract; they do not change the Overview or NOT Doing list.
+
+- **Error copy (F1, kept)**: the form error in [views.py](../../../ledger/views.py) for an entry with no Deposit/Withdraw option changed from "Enter a deposit or withdrawal amount." to "First pick Deposit/Withdraw option and enter a positive amount." (commit 3cd7215). The matching string is updated in `test_home_movements.py` and `test_goal_isolation.py`. The kitchen-sink Error state shows the same copy. This is copy only; the validation logic is unchanged.
+- **Muted token (F2)**: `--muted` changed from `#64748b` to `#5f6b7d` so muted text on `--surface` reaches 5.07:1 (WCAG AA for normal text). The token record is updated to match.
+- **Links and Sign out (F3)**: `a` now takes `--primary`. The `.btn` class from the contract is now defined and applied to the Sign out button, which sits outside `.card` and so would otherwise get no button styling. `.btn` shares the base and hover rules with `.card button`.
 
 ---
 
@@ -367,7 +375,7 @@ No database migration. Production already runs `collectstatic` on deploy ([vps_d
 
 #### Automated
 
-- [x] 3.1 `scripts/test.sh` passes; the only test change is the header assertion in `ledger/tests/test_home_movements.py`, which checks header labels and order only — 3cd7215
+- [x] 3.1 `scripts/test.sh` passes; the test changes are the header assertion in `ledger/tests/test_home_movements.py`, which checks header labels and order only, and the error-copy string in `ledger/tests/test_home_movements.py` and `ledger/tests/test_goal_isolation.py` (copy addendum below) — 3cd7215
 - [x] 3.2 `grep -c 'style=' ledger/templates/ledger/home.html` returns 0 — 3cd7215
 
 #### Manual

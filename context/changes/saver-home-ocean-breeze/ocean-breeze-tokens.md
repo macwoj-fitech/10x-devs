@@ -10,7 +10,7 @@ so each value is provisional until the real Ocean Breeze values are supplied.
 | `--surface` | `#f0f9ff` | approximated sky-50 (page background) | provisional |
 | `--foreground` | `#0f172a` | approximated slate-900 (body text; added so body text needs no literal colour) | provisional |
 | `--border` | `#bae6fd` | approximated sky-200 | provisional |
-| `--muted` | `#64748b` | approximated slate-500 | provisional |
+| `--muted` | `#5f6b7d` | slate-500 darkened to reach 4.5:1 AA on `--surface` (5.07:1) | provisional |
 | `--destructive` | `#b91c1c` | approximated red-700 | provisional |
 | `--ring` | `#0891b2` | approximated cyan-600 (focus ring) | provisional |
 | `--radius` | `0.5rem` | approximated | provisional |

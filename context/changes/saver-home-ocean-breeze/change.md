@@ -1,9 +1,9 @@
 ---
 change_id: saver-home-ocean-breeze
 title: Saver home page in Ocean Breeze theme
-status: implemented
+status: impl_reviewed
 created: 2026-10-21
-updated: 2026-10-22
+updated: 2026-10-26
 archived_at: null
 ---
 
