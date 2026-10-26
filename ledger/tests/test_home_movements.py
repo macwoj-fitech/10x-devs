@@ -1,3 +1,4 @@
+import re
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -131,7 +132,7 @@ class HomeMovementsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(
-            'Enter a deposit or withdrawal amount.',
+            'First pick Deposit/Withdraw option and enter a positive amount.',
             response.context['movements_form'].non_field_errors(),
         )
         self.assertEqual(Transaction.objects.count(), 2)
@@ -162,7 +163,7 @@ class HomeMovementsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(
-            'Enter a deposit or withdrawal amount.',
+            'First pick Deposit/Withdraw option and enter a positive amount.',
             response.context['movements_form'].non_field_errors(),
         )
         self.assertEqual(self._balances(other), {'Their goal': 1000})
@@ -180,14 +181,10 @@ class HomeMovementsTests(TestCase):
     def test_the_matrix_has_the_goal_balance_action_amount_and_delete_columns(self):
         response = self.client.get(reverse('home'))
 
-        self.assertContains(
-            response,
-            '<tr><th style="text-align: left;">Goal</th>'
-            '<th style="text-align: left;">Balance</th>'
-            '<th style="text-align: left;">Deposit/Withdraw</th>'
-            '<th style="text-align: left;">Amount</th>'
-            '<th style="text-align: left; width: 10em;">Delete</th></tr>',
-        )
+        thead = re.search(r'<thead>(.*?)</thead>', response.content.decode(), re.DOTALL)
+        self.assertIsNotNone(thead)
+        labels = re.findall(r'<th[^>]*>([^<]*)</th>', thead.group(1))
+        self.assertEqual(labels, ['Goal', 'Balance', 'Deposit/Withdraw', 'Amount', 'Delete'])
 
     def test_the_matrix_uses_a_fixed_column_layout(self):
         # Error text in a cell must not resize the columns and move the header.

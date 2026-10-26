@@ -1,0 +1,108 @@
+/* Component classes, built only from tokens in theme.css. */
+.page-header {
+  color: var(--primary);
+  font-size: 1.5rem;
+  margin: var(--space-3) 0;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.card h2 {
+  color: var(--primary);
+  font-size: 1.1rem;
+  margin-top: 0;
+}
+
+.data-table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.data-table th {
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-weight: 600;
+  padding: var(--space-2);
+  text-align: left;
+}
+
+.data-table td {
+  border-bottom: 1px solid var(--border);
+  padding: var(--space-2);
+}
+
+.data-table tbody tr:hover td,
+.data-table tbody tr.is-hover td {
+  background: var(--border);
+}
+
+.col-action {
+  width: 10em;
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.field label {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.field input,
+.field select {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  padding: var(--space-1) var(--space-2);
+}
+
+.card button,
+.btn {
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  color: var(--surface);
+  cursor: pointer;
+  font: inherit;
+  padding: var(--space-1) var(--space-3);
+}
+
+.card button:hover:not(:disabled),
+.card button.is-hover,
+.btn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+:focus-visible,
+.is-focus {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.card :disabled,
+.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+a {
+  color: var(--primary);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--destructive);
+}

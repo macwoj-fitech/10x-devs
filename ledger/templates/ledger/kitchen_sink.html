@@ -1,0 +1,87 @@
+{% extends "ledger/base.html" %}
+
+{% block title %}Kitchen sink{% endblock %}
+
+{% block content %}
+<h1 class="page-header">Kitchen sink</h1>
+<p class="muted">Review page for the home view's components. Served only when DEBUG is on. Hover, focus and disabled use the demo classes, not the real pseudo-classes.</p>
+
+<div class="card">
+<h2>Default</h2>
+<table class="data-table">
+  <thead>
+    <tr><th>Goal</th><th>Balance</th><th>Deposit/Withdraw</th><th>Amount</th><th class="col-action">Delete</th></tr>
+  </thead>
+  <tbody>
+    {% for goal in goals %}
+    <tr>
+      <td>{{ goal.name }}</td>
+      <td>{{ goal.balance }}</td>
+      <td><select><option>-</option><option>Deposit</option><option>Withdraw</option></select></td>
+      <td><input type="text"></td>
+      <td><a href="#">Delete</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<div class="field">
+  <label>Name:</label>
+  <input type="text" value="Holiday">
+</div>
+<button type="button">Apply</button>
+</div>
+
+<div class="card">
+<h2>Hover</h2>
+<table class="data-table">
+  <tbody>
+    <tr class="is-hover"><td>Holiday</td><td>1450.00</td></tr>
+    <tr><td>Car</td><td>300.00</td></tr>
+  </tbody>
+</table>
+<button type="button" class="is-hover">Apply</button>
+</div>
+
+<div class="card">
+<h2>Focus-visible</h2>
+<div class="field">
+  <label>Amount:</label>
+  <input type="text" class="is-focus">
+</div>
+<div class="field">
+  <label>Entry type:</label>
+  <select class="is-focus"><option>Interest</option><option>Fee</option></select>
+</div>
+<button type="button" class="is-focus">Apply</button>
+</div>
+
+<div class="card">
+<h2>Disabled</h2>
+<div class="field">
+  <label>Amount:</label>
+  <input type="text" class="is-disabled">
+</div>
+<button type="button" class="is-disabled">Apply</button>
+</div>
+
+<div class="card">
+<h2>Error</h2>
+<div class="error">First pick Deposit/Withdraw option and enter a positive amount.</div>
+<div class="field">
+  <label>Amount:</label>
+  <input type="text" value="0">
+  <span class="error">Amount must be at least 0.01.</span>
+</div>
+<span class="muted">Goal not empty</span>
+</div>
+
+<div class="card">
+<h2>Empty</h2>
+<p>You have no goals yet.</p>
+</div>
+
+<div class="card">
+<h2>Loading</h2>
+<p class="muted">N/A: server-rendered page, no async loading.</p>
+</div>
+{% endblock %}

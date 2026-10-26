@@ -87,6 +87,10 @@ jobs:
       - name: Run migrations
         run: uv run python manage.py migrate --noinput
 
+      # Test runs use the manifest-strict static storage, so the manifest must be built first.
+      - name: Collect static files
+        run: uv run python manage.py collectstatic --noinput
+
       - name: Run tests
         run: uv run python manage.py test --verbosity 2
 

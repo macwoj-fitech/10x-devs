@@ -8,4 +8,6 @@ set -a
 . ./.env
 set +a
 
+# Static storage is manifest-strict under tests, so the manifest must exist before the run.
+uv run python manage.py collectstatic --noinput
 uv run python manage.py test "$@"

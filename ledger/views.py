@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.views import LoginView, PasswordChangeDoneView, PasswordChangeView
 from django.db import IntegrityError
 from django.http import Http404
@@ -34,6 +35,14 @@ class SaverPasswordChangeView(SaverRequiredMixin, PasswordChangeView):
 
 class SaverPasswordChangeDoneView(SaverRequiredMixin, PasswordChangeDoneView):
     template_name = "ledger/auth/password_change_done.html"
+
+
+def kitchen_sink(request):
+    # Fixtures only, nothing user-specific, so no login; dev review aid, hidden in production.
+    if not settings.DEBUG:
+        raise Http404
+    goals = [{"name": "Holiday", "balance": "1450.00"}, {"name": "Car", "balance": "300.00"}]
+    return render(request, "ledger/kitchen_sink.html", {"goals": goals})
 
 
 def home_context(saver, goals, *, form=None, movements_form=None, entry_form=None) -> dict:
@@ -104,7 +113,7 @@ class MovementsView(SaverRequiredMixin, View):
             return self._render_matrix(request, goals, form)
         deposits, withdrawals = form.movements()
         if not deposits and not withdrawals:
-            form.add_error(None, "Enter a deposit or withdrawal amount.")
+            form.add_error(None, "First pick Deposit/Withdraw option and enter a positive amount.")
             return self._render_matrix(request, goals, form)
         try:
             apply_movements(request.user, deposits, withdrawals)

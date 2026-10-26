@@ -3,7 +3,7 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-10-21
+updated: 2026-10-26
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -74,7 +74,7 @@ milestone matters if it does not work.
 | S-06 | `maintenance-fee-split`            | Saver records a maintenance fee and sees it deducted across goals               | S-05              | FR-013                          | done |
 | S-07 | `goal-transaction-history`         | Saver sees one goal's history in order and creates goals from a separate page   | S-04              | FR-009                          | proposed |
 | S-08 | `delete-empty-goal`                | Saver deletes a goal whose balance is zero                                      | S-03              | FR-007                          | done        |
-| S-09 | `admin-user-list-and-deletion`     | Admin lists usernames and deletes a saver with all their goals and transactions | F-02, S-01, S-04  | FR-004, FR-005                  | in-progress |
+| S-09 | `admin-user-list-and-deletion`     | Admin lists usernames and deletes a saver with all their goals and transactions | F-02, S-01, S-04  | FR-004, FR-005                  | done |
 | S-10 | `auto-deploy-on-merge`             | Operator merges to `main` and the live server updates without an SSH session    | F-01              | MS-01                           | done |
 
 ## Streams
@@ -335,7 +335,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   irreversible with no export and no undo — the PRD flags this as the widest part of the admin role
   and accepts it — so the cascade must be chosen deliberately rather than inherited from a default,
   and the listing must expose usernames only, never a route into a saver's ledger.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-10: Merging to `main` deploys to the live server
 
@@ -395,42 +395,44 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 4. **Does the admin's interface reuse Django's built-in admin site?** — **Resolved 2026-09-29: yes,
    reuse it.** The consequence is recorded in F-02 and propagated to S-03: the built-in admin exposes
    any model registered with it, so the goal and transaction models must stay unregistered for the
-   PRD's privacy guardrail to hold. Replacing it with a purpose-built console is parked as the first
-   thing to pick up if time allows. Owner: user. Block: none.
+   PRD's privacy guardrail to hold. Replacing it with a purpose-built console is parked (see
+   Parked) as the next thing to pick up after the two saver-side items. Owner: user. Block: none.
 
 ## Parked
 
-Ordered: the first entry is the one to pick up if the budget turns out to allow more than the
-milestone requires. Everything below it is a PRD non-goal or a deliberate deployment decision.
+Ordered: the first entries are the ones to pick up if the budget turns out to allow more than the
+milestone requires. Most entries are PRD non-goals or deliberate deployment decisions; unparking a
+PRD non-goal means revising the PRD first.
+
+- **Comment on each deposit, withdrawal, interest and fee transaction** — Why parked: not in the PRD,
+  so it needs an FR before it is planned. Whether the comment is required is decided at plan time.
+  The comment is shown in the transaction history, so it is visible only once S-07 exists.
+  **First thing to pick up if time allows.**
+- **Saver deletes their own account, without an admin** — Why parked: PRD FR-005 keeps account
+  deletion admin-only and calls self-service deletion out of MVP scope. When picked up, it would
+  remove the saver together with all their goals and transactions regardless of balance, the same
+  cascade as admin deletion (S-09), behind its own confirmation step because the deletion is final.
+  **Second thing to pick up if time allows.**
+- **Reset a forgotten password by email** — Why parked: PRD §Non-Goals rules out any password reset
+  and any email, and AGENTS.md tells agents not to add either. Unparking it means revising those PRD
+  sections first. **Third thing to pick up if time allows.**
+- **Mobile-optimized interface** — Why parked: PRD §Non-Goals; the quality target is mainstream
+  desktop browsers only.  
+
+**=========vvv========= Very unlikely to implement (unlike the four above) =========vvv=========**
 
 - **Purpose-built admin console, replacing Django's built-in admin site** — Why parked: F-02 decided
   to reuse the built-in admin for now, which makes the PRD's "admin never sees saver data" guardrail
   depend on remembering not to register the goal and transaction models. A purpose-built console
-  would make that boundary structural instead of a convention. **First candidate to unpark if time
-  allows.**
+  would make that boundary structural instead of a convention.
 - **Self-service signup** — Why parked: PRD §Non-Goals; the population is closed and known, so an
   open registration form adds only an abuse surface.
-- **Password reset or recovery, self-service or admin-triggered** — Why parked: PRD §Non-Goals;
-  dropped during shaping and re-confirmed when account creation moved to the admin.
+- **Multiple currencies** — Why parked: PRD §Non-Goals; amounts are currency-agnostic minor units.
 - **Editing or deleting past deposits and withdrawals** — Why parked: PRD §Non-Goals; history is
   append-only and a mistake is corrected with a new entry.
-- **Saver-supplied or back-dated transaction dates** — Why parked: PRD §Non-Goals; back-dating could
-  retroactively change a split that already happened.
-- **Charts, summaries, reports and exports** — Why parked: PRD §Non-Goals.
-- **Email of any kind** — Why parked: PRD §Non-Goals; consistent with having no password-reset path.
-- **Interest computed from a rate** — Why parked: PRD §Non-Goals; the saver types the amount the bank
-  actually paid.
-- **Multiple currencies** — Why parked: PRD §Non-Goals; amounts are currency-agnostic minor units.
-- **Shared or joint goals between savers** — Why parked: PRD §Non-Goals.
-- **Goal target amounts, deadlines and on-track projections** — Why parked: PRD §Non-Goals; a goal
-  is a name and a balance, not a plan.
-- **Mobile-optimized interface** — Why parked: PRD §Non-Goals; the quality target is mainstream
-  desktop browsers only.
 - **HSTS and HTTPS redirect (`security.W004` / `W008`)** — Why parked: both were consciously accepted
   during deployment — the `wykr.es` domain is shared, and the app is reachable over plaintext on its
   raw port, which makes trusting a forwarded-protocol header unsafe.
-- **Single-user local mode with no accounts and no admin** — Why parked: anticipated in shape-notes
-  as the intended real-world shape, but it removes the access-control model this milestone builds.
 
 ## Milestone History
 
@@ -448,3 +450,4 @@ milestone requires. Everything below it is a PRD non-goal or a deliberate deploy
 - **S-05: Saver records an interest capitalization for the amount their bank paid, and each goal's balance increases in proportion to that goal's balance at the moment the entry was recorded.** — Archived 2026-10-14 → `context/archive/2026-10-14-interest-capitalization-split/`. Lesson: —.
 - **S-08: Saver deletes a goal whose balance is zero.** — Archived 2026-10-14 → `context/archive/2026-10-14-delete-empty-goal/`. Lesson: —.
 - **S-06: Saver records an account maintenance fee, deducted from all goals in proportion to each goal's balance at the moment of entry.** — Archived 2026-10-20 → `context/archive/2026-10-20-maintenance-fee-split/`. Lesson: —.
+- **S-09: Admin lists usernames and deletes a saver account together with its goals and transactions.** — Archived 2026-10-26 → `context/archive/2026-10-21-admin-user-list-and-deletion/`. Lesson: —.
