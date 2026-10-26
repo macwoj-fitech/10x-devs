@@ -395,19 +395,28 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 4. **Does the admin's interface reuse Django's built-in admin site?** — **Resolved 2026-09-29: yes,
    reuse it.** The consequence is recorded in F-02 and propagated to S-03: the built-in admin exposes
    any model registered with it, so the goal and transaction models must stay unregistered for the
-   PRD's privacy guardrail to hold. Replacing it with a purpose-built console is parked as the first
-   thing to pick up if time allows. Owner: user. Block: none.
+   PRD's privacy guardrail to hold. Replacing it with a purpose-built console is parked (see
+   Parked) as the next thing to pick up after the two saver-side items. Owner: user. Block: none.
 
 ## Parked
 
-Ordered: the first entry is the one to pick up if the budget turns out to allow more than the
-milestone requires. Everything below it is a PRD non-goal or a deliberate deployment decision.
+Ordered: the first entries are the ones to pick up if the budget turns out to allow more than the
+milestone requires. Most entries are PRD non-goals or deliberate deployment decisions; unparking a
+PRD non-goal means revising the PRD first.
 
+- **Saver deletes their own account, without an admin** — Why parked: PRD FR-005 keeps account
+  deletion admin-only and calls self-service deletion out of MVP scope. When picked up, it would
+  remove the saver together with all their goals and transactions regardless of balance, the same
+  cascade as admin deletion (S-09), behind its own confirmation step because the deletion is final.
+  **First thing to pick up if time allows.**
+- **Reset a forgotten password by email** — Why parked: PRD §Non-Goals rules out any password reset
+  and any email, and AGENTS.md tells agents not to add either. Unparking it means revising those PRD
+  sections first. The "Password reset or recovery" and "Email of any kind" entries below are the same
+  non-goal and would be unparked together with this one. **Second thing to pick up if time allows.**
 - **Purpose-built admin console, replacing Django's built-in admin site** — Why parked: F-02 decided
   to reuse the built-in admin for now, which makes the PRD's "admin never sees saver data" guardrail
   depend on remembering not to register the goal and transaction models. A purpose-built console
-  would make that boundary structural instead of a convention. **First candidate to unpark if time
-  allows.**
+  would make that boundary structural instead of a convention. **Next to pick up after the two above.**
 - **Self-service signup** — Why parked: PRD §Non-Goals; the population is closed and known, so an
   open registration form adds only an abuse surface.
 - **Password reset or recovery, self-service or admin-triggered** — Why parked: PRD §Non-Goals;
