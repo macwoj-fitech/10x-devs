@@ -35,13 +35,13 @@ class HomeFeeTests(TestCase):
     def interest_rows(self):
         return Transaction.objects.filter(kind=Transaction.Kind.INTEREST)
 
-    def test_the_home_page_has_one_entry_form_posting_to_the_entries_url(self):
+    def test_the_money_page_has_one_entry_form_posting_to_the_entries_url(self):
         create_goal(self.saver, 'Holiday', 1000)
 
-        home = self.client.get(reverse('home'))
+        money = self.client.get(reverse('money_change'))
 
-        self.assertContains(home, 'Add interest/fee')
-        self.assertContains(home, f'action="{reverse("entries")}"')
+        self.assertContains(money, 'Add interest or fee')
+        self.assertContains(money, f'action="{reverse("entries")}"')
 
     def test_a_fee_post_redirects_and_takes_the_fee_across_the_goals(self):
         create_goal(self.saver, 'First', 500)
@@ -49,7 +49,7 @@ class HomeFeeTests(TestCase):
 
         response = self._post('fee', '3.00')
 
-        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse('money_change'), fetch_redirect_response=False)
         self.assertEqual(sum(self.fee_rows().values_list('amount_minor', flat=True)), -300)
         self.assertContains(self.client.get(reverse('home')), 'Total: 7.00')
 
@@ -77,7 +77,7 @@ class HomeFeeTests(TestCase):
 
         response = self._post('interest', '0.50')
 
-        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse('money_change'), fetch_redirect_response=False)
         self.assertEqual(sum(self.interest_rows().values_list('amount_minor', flat=True)), 50)
         self.assertFalse(self.fee_rows().exists())
         self.assertContains(self.client.get(reverse('home')), 'Total: 10.50')

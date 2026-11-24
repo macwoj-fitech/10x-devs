@@ -106,3 +106,11 @@ a {
 .error {
   color: var(--destructive);
 }
+
+.notice {
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  color: var(--foreground);
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+}

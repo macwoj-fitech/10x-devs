@@ -53,13 +53,14 @@ class HomeInterestTests(TestCase):
     def interest_rows(self):
         return Transaction.objects.filter(kind=Transaction.Kind.INTEREST)
 
-    def test_a_valid_post_redirects_and_the_home_page_shows_the_new_balance(self):
+    def test_a_valid_post_redirects_to_the_money_page_and_the_home_page_shows_the_new_balance(self):
         create_goal(self.saver, 'Holiday', 1000)
 
         response = self._post('0.50')
 
-        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse('money_change'), fetch_redirect_response=False)
         self.assertEqual(sum(self.interest_rows().values_list('amount_minor', flat=True)), 50)
+        self.assertContains(self.client.get(reverse('money_change')), 'Money change recorded.')
         home = self.client.get(reverse('home'))
         self.assertContains(home, 'Total: 10.50')
 
@@ -82,10 +83,14 @@ class HomeInterestTests(TestCase):
         self.assertContains(response, 'Add interest')
         self.assertFalse(self.interest_rows().exists())
 
-    def test_a_post_with_no_goals_rerenders_with_error(self):
+    def test_a_post_with_no_goals_redirects_home_with_the_notice_and_writes_nothing(self):
         response = self._post('5.00')
 
-        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+        self.assertContains(
+            self.client.get(reverse('home')),
+            'Create a goal before recording money changes.',
+        )
         self.assertFalse(self.interest_rows().exists())
 
     def test_an_invalid_amount_rerenders_and_writes_nothing(self):
@@ -106,22 +111,20 @@ class HomeInterestTests(TestCase):
         self.assertRedirects(response, login_redirect, fetch_redirect_response=False)
         self.assertFalse(self.interest_rows().exists())
 
-    def test_the_home_page_renders_the_interest_form_after_the_matrix(self):
+    def test_the_money_page_renders_the_interest_form_after_the_matrix(self):
         create_goal(self.saver, 'Holiday', 1000)
 
-        response = self.client.get(reverse('home'))
+        response = self.client.get(reverse('money_change'))
 
         content = response.content.decode()
         matrix = content.index(f'action="{reverse("movements")}"')
         interest = content.index(f'action="{reverse("entries")}"')
-        goals_section_end = content.index('Create a goal')
         self.assertLess(matrix, interest)
-        self.assertLess(interest, goals_section_end)
 
     def test_the_interest_form_carries_the_double_submit_handler(self):
         create_goal(self.saver, 'Holiday', 1000)
 
-        response = self.client.get(reverse('home'))
+        response = self.client.get(reverse('money_change'))
 
         self.assertContains(
             response,
