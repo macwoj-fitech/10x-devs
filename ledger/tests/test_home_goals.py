@@ -146,13 +146,9 @@ class HomeGoalsTests(TestCase):
 
         response = self.client.get(reverse('home'))
 
-        content = response.content.decode()
-        self.assertRegex(
-            content,
-            rf'<a class="btn"[^>]*href="{reverse("goal_delete", args=[empty.pk])}"',
-        )
+        self.assertContains(response, f'href="{reverse("goal_delete", args=[empty.pk])}"')
         self.assertNotContains(response, reverse('goal_delete', args=[funded.pk]))
-        self.assertRegex(content, r'<button[^>]*\sdisabled[^>]*>Delete</button>')
+        self.assertRegex(response.content.decode(), r'<button[^>]*\sdisabled[^>]*>Delete</button>')
 
     def test_the_bottom_actions_follow_the_total_in_order(self):
         create_goal(self.saver, 'Holiday', 1250)

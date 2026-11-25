@@ -278,6 +278,13 @@ No data or schema migration. Existing bookmarks to `/` still work; the form POST
 - Product requirements: `context/foundation/prd.md` (FR-006, FR-007, FR-010 to FR-013)
 - Similar implementation: [views.py:48](../../../ledger/views.py#L48) `home_context`, [views.py:109](../../../ledger/views.py#L109) `MovementsView.post`
 
+## Implementation Addenda
+
+Deviations found in implementation review, recorded as intentional:
+
+- `goal_delete.html`: the existing "Cancel" link was dropped. The new `Back to goals` link serves the same purpose.
+- `auth/password_change_done.html`: added the confirmation copy "Your password has been changed.".
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.
