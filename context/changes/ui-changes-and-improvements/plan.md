@@ -312,23 +312,23 @@ No data or schema migration. Existing bookmarks to `/` still work; the form POST
 
 #### Automated
 
-- [x] 3.1 Auth tests pass
-- [x] 3.2 Delete tests pass
+- [x] 3.1 Auth tests pass — 57eefab
+- [x] 3.2 Delete tests pass — 57eefab
 
 #### Manual
 
-- [x] 3.3 Sign-in uses the Ocean Breeze card, field and button styling at desktop width
-- [x] 3.4 Delete confirmation and password pages use the same components
+- [x] 3.3 Sign-in uses the Ocean Breeze card, field and button styling at desktop width — 57eefab
+- [x] 3.4 Delete confirmation and password pages use the same components — 57eefab
 
 ### Phase 4: Kitchen sink and full verification
 
 #### Automated
 
-- [ ] 4.1 Full suite passes
-- [ ] 4.2 Full gate passes with `VERDICT: ALL GATES PASSED`
-- [ ] 4.3 Kitchen sink test passes
+- [x] 4.1 Full suite passes
+- [x] 4.2 Full gate passes with `VERDICT: ALL GATES PASSED`
+- [x] 4.3 Kitchen sink test passes
 
 #### Manual
 
-- [ ] 4.4 Kitchen sink shows each revised component in all seven states
-- [ ] 4.5 Desktop screenshots are reviewed and accepted
+- [x] 4.4 Kitchen sink shows each revised component in all seven states
+- [x] 4.5 Desktop screenshots are reviewed and accepted

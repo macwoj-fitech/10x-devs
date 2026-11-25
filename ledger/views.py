@@ -42,7 +42,10 @@ def kitchen_sink(request):
     # Fixtures only, nothing user-specific, so no login; dev review aid, hidden in production.
     if not settings.DEBUG:
         raise Http404
-    goals = [{"name": "Holiday", "balance": "1450.00"}, {"name": "Car", "balance": "300.00"}]
+    goals = [
+        {"name": "Holiday", "balance": "1450.00", "deletable": False},
+        {"name": "Car", "balance": "0.00", "deletable": True},
+    ]
     return render(request, "ledger/kitchen_sink.html", {"goals": goals})
 
 

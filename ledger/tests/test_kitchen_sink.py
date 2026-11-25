@@ -32,3 +32,30 @@ class KitchenSinkTests(TestCase):
         response = self.client.get(reverse("kitchen-sink"))
 
         self.assertContains(response, "N/A: server-rendered page, no async loading.")
+
+    @override_settings(DEBUG=True)
+    def test_goal_rows_show_a_delete_button_link_and_a_disabled_delete_button(self):
+        response = self.client.get(reverse("kitchen-sink"))
+
+        content = response.content.decode()
+        self.assertRegex(content, r'<a class="btn"[^>]*>Delete</a>')
+        self.assertRegex(content, r'<button[^>]*\sdisabled[^>]*>Delete</button>')
+
+    @override_settings(DEBUG=True)
+    def test_the_bottom_action_group_lists_the_four_actions_in_order(self):
+        response = self.client.get(reverse("kitchen-sink"))
+
+        content = response.content.decode()
+        positions = [
+            content.index(label)
+            for label in ("Create a goal", "Record money change", "Sign out", "Change password")
+        ]
+        self.assertEqual(positions, sorted(positions))
+
+    @override_settings(DEBUG=True)
+    def test_the_money_cards_and_the_notice_are_shown(self):
+        response = self.client.get(reverse("kitchen-sink"))
+
+        self.assertContains(response, "Deposit or withdraw")
+        self.assertContains(response, "Add interest or fee")
+        self.assertContains(response, 'class="notice"')

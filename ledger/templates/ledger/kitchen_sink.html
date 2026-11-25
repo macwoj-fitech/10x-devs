@@ -4,31 +4,31 @@
 
 {% block content %}
 <h1 class="page-header">Kitchen sink</h1>
-<p class="muted">Review page for the home view's components. Served only when DEBUG is on. Hover, focus and disabled use the demo classes, not the real pseudo-classes.</p>
+<p class="muted">Review page for the home, money and sign-in components. Served only when DEBUG is on. Hover, focus and disabled use the demo classes, not the real pseudo-classes.</p>
 
 <div class="card">
 <h2>Default</h2>
 <table class="data-table">
   <thead>
-    <tr><th>Goal</th><th>Balance</th><th>Deposit/Withdraw</th><th>Amount</th><th class="col-action">Delete</th></tr>
+    <tr><th>Goal</th><th>Balance</th><th class="col-action">Delete</th></tr>
   </thead>
   <tbody>
     {% for goal in goals %}
     <tr>
       <td>{{ goal.name }}</td>
       <td>{{ goal.balance }}</td>
-      <td><select><option>-</option><option>Deposit</option><option>Withdraw</option></select></td>
-      <td><input type="text"></td>
-      <td><a href="#">Delete</a></td>
+      <td>{% if goal.deletable %}<a class="btn" href="#">Delete</a>{% else %}<button type="button" class="btn" disabled>Delete</button>{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
-<div class="field">
-  <label>Name:</label>
-  <input type="text" value="Holiday">
+<p>Total: 1450.00</p>
+<div class="actions">
+  <a class="btn" href="#">Create a goal</a>
+  <a class="btn" href="#">Record money change</a>
+  <button type="button" class="btn">Sign out</button>
+  <a class="btn" href="#">Change password</a>
 </div>
-<button type="button">Apply</button>
 </div>
 
 <div class="card">
@@ -62,22 +62,40 @@
   <input type="text" class="is-disabled">
 </div>
 <button type="button" class="is-disabled">Apply</button>
+<div class="actions">
+  <button type="button" class="btn" disabled>Record money change</button>
+</div>
 </div>
 
 <div class="card">
 <h2>Error</h2>
 <div class="error">First pick Deposit/Withdraw option and enter a positive amount.</div>
+<h3>Deposit or withdraw</h3>
+<table class="data-table">
+  <tbody>
+    <tr>
+      <td>Car</td>
+      <td><select><option>-</option><option>Deposit</option><option>Withdraw</option></select></td>
+      <td>
+        <input type="text" value="0">
+        <span class="error">Amount must be at least 0.01.</span>
+      </td>
+    </tr>
+  </tbody>
+</table>
+<h3>Add interest or fee</h3>
 <div class="field">
   <label>Amount:</label>
   <input type="text" value="0">
   <span class="error">Amount must be at least 0.01.</span>
 </div>
-<span class="muted">Goal not empty</span>
 </div>
 
 <div class="card">
 <h2>Empty</h2>
 <p>You have no goals yet.</p>
+<p class="notice">Create a goal before recording money changes.</p>
+<p class="notice">Goal created.</p>
 </div>
 
 <div class="card">
