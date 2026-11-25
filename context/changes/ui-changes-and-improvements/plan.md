@@ -299,26 +299,26 @@ No data or schema migration. Existing bookmarks to `/` still work; the form POST
 
 #### Automated
 
-- [x] 2.1 Home tests pass (goals, movements and goal-deletion)
-- [x] 2.2 Home renders no movement or interest/fee forms
-- [x] 2.3 Lint passes
+- [x] 2.1 Home tests pass (goals, movements and goal-deletion) — 2281ad1
+- [x] 2.2 Home renders no movement or interest/fee forms — 2281ad1
+- [x] 2.3 Lint passes — 2281ad1
 
 #### Manual
 
-- [x] 2.4 Delete column shows a link for empty goals and a disabled button for funded goals
-- [x] 2.5 With zero goals, Record money change is disabled and the other actions work
+- [x] 2.4 Delete column shows a link for empty goals and a disabled button for funded goals — 2281ad1
+- [x] 2.5 With zero goals, Record money change is disabled and the other actions work — 2281ad1
 
 ### Phase 3: Ocean Breeze restyle for auth pages and delete confirmation
 
 #### Automated
 
-- [ ] 3.1 Auth tests pass
-- [ ] 3.2 Delete tests pass
+- [x] 3.1 Auth tests pass
+- [x] 3.2 Delete tests pass
 
 #### Manual
 
-- [ ] 3.3 Sign-in uses the Ocean Breeze card, field and button styling at desktop width
-- [ ] 3.4 Delete confirmation and password pages use the same components
+- [x] 3.3 Sign-in uses the Ocean Breeze card, field and button styling at desktop width
+- [x] 3.4 Delete confirmation and password pages use the same components
 
 ### Phase 4: Kitchen sink and full verification
 

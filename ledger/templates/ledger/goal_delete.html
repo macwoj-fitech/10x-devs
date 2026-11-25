@@ -3,17 +3,18 @@
 {% block title %}Delete goal{% endblock %}
 
 {% block content %}
-<h1>Delete goal: {{ goal.name }}</h1>
+<h1 class="page-header">Delete goal: {{ goal.name }}</h1>
+<div class="card">
 <p>Balance: {{ balance }}</p>
 {% if can_delete %}
 <p>This permanently removes the goal and its {{ transaction_count }} transaction{{ transaction_count|pluralize }}. It cannot be undone.</p>
 <form method="post" action="{% url 'goal_delete' goal.pk %}">
   {% csrf_token %}
-  <button type="submit">Delete</button>
+  <button type="submit" class="btn">Delete</button>
 </form>
-<p><a href="{% url 'home' %}">Cancel</a></p>
 {% else %}
 <p>Only goals with a zero balance can be deleted. This goal still has a balance, so nothing was deleted.</p>
-<p><a href="{% url 'home' %}">Back to goals</a></p>
 {% endif %}
+</div>
+<p><a class="btn" href="{% url 'home' %}">Back to goals</a></p>
 {% endblock %}

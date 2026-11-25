@@ -119,6 +119,10 @@ class GoalDeletionTests(TestCase):
         self.assertContains(response, 'Holiday')
         self.assertContains(response, '2 transactions')
         self.assertContains(response, 'Delete')
+        self.assertRegex(
+            response.content.decode(), r'<a class="btn"[^>]*>Back to goals</a>',
+        )
+
         self.assertTrue(Goal.objects.filter(pk=goal.pk).exists())
         self.assertEqual(Transaction.objects.filter(goal=goal).count(), 2)
 

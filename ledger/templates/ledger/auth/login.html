@@ -3,18 +3,20 @@
 {% block title %}Sign in{% endblock %}
 
 {% block content %}
-<h1>Sign in</h1>
-{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+<h1 class="page-header">Sign in</h1>
+<div class="card">
 <form method="post" action="{% url 'login' %}">
   {% csrf_token %}
+  {% for error in form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
   {% for field in form %}
-  <p>
+  <div class="field">
     {{ field.label_tag }}
     {{ field }}
-    {% for error in field.errors %}<span>{{ error }}</span>{% endfor %}
-  </p>
+    {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+  </div>
   {% endfor %}
   <input type="hidden" name="next" value="{{ next }}">
-  <button type="submit">Sign in</button>
+  <button type="submit" class="btn">Sign in</button>
 </form>
+</div>
 {% endblock %}

@@ -268,6 +268,27 @@ class SaverHttpTests(SaverTestCase):
 
         self.assertContains(response, 'at least 8 characters')
 
+    def test_password_pages_offer_a_back_to_goals_button(self):
+        self.client.force_login(self.saver)
+        for name in ('password_change', 'password_change_done'):
+            with self.subTest(page=name):
+                self.assertRegex(
+                    self.client.get(reverse(name)).content.decode(),
+                    r'<a class="btn"[^>]*href="[^"]*"[^>]*>Back to goals</a>',
+                )
+
+    def test_sign_in_and_password_pages_use_the_ocean_breeze_components(self):
+        self.client.force_login(self.saver)
+        password_page = self.client.get(reverse('password_change'))
+        self.client.logout()
+        login_page = self.client.get(reverse('login'))
+        for response in (login_page, password_page):
+            with self.subTest(page=response.request['PATH_INFO']):
+                self.assertContains(response, 'class="page-header"')
+                self.assertContains(response, 'class="card"')
+                self.assertContains(response, 'class="field"')
+                self.assertRegex(response.content.decode(), r'<button[^>]*class="btn"')
+
     def test_saver_pages_are_not_cacheable(self):
         self.client.force_login(self.saver)
         for name in ('home', 'password_change', 'password_change_done'):

@@ -3,8 +3,6 @@
 {% block title %}Create a goal{% endblock %}
 
 {% block content %}
-<p><a href="{% url 'home' %}">Back to goals</a></p>
-
 <h1 class="page-header">Create a goal</h1>
 <div class="card">
 <form method="post" action="{% url 'goal_create' %}">
@@ -20,4 +18,5 @@
   <button type="submit">Create goal</button>
 </form>
 </div>
+<p><a class="btn" href="{% url 'home' %}">Back to goals</a></p>
 {% endblock %}

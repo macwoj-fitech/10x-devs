@@ -3,8 +3,6 @@
 {% block title %}Record money change{% endblock %}
 
 {% block content %}
-<p><a href="{% url 'home' %}">Back to goals</a></p>
-
 <h1 class="page-header">Record money change</h1>
 
 <div class="card">
@@ -52,4 +50,6 @@
   <button type="submit">Apply</button>
 </form>
 </div>
+
+<p><a class="btn" href="{% url 'home' %}">Back to goals</a></p>
 {% endblock %}
