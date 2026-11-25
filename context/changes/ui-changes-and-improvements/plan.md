@@ -286,27 +286,27 @@ No data or schema migration. Existing bookmarks to `/` still work; the form POST
 
 #### Automated
 
-- [x] 1.1 Route tests pass for goal creation and money change
-- [x] 1.2 Lint passes
-- [x] 1.3 Type checking passes
+- [x] 1.1 Route tests pass for goal creation and money change — 56a20cb
+- [x] 1.2 Lint passes — 56a20cb
+- [x] 1.3 Type checking passes — 56a20cb
 
 #### Manual
 
-- [x] 1.4 Creation page shows the form and keeps errors on the same page
-- [x] 1.5 Successful deposit redirects to the money page with a notice
+- [x] 1.4 Creation page shows the form and keeps errors on the same page — 56a20cb
+- [x] 1.5 Successful deposit redirects to the money page with a notice — 56a20cb
 
 ### Phase 2: Home dashboard and notices
 
 #### Automated
 
-- [ ] 2.1 Home tests pass (goals, movements and goal-deletion)
-- [ ] 2.2 Home renders no movement or interest/fee forms
-- [ ] 2.3 Lint passes
+- [x] 2.1 Home tests pass (goals, movements and goal-deletion)
+- [x] 2.2 Home renders no movement or interest/fee forms
+- [x] 2.3 Lint passes
 
 #### Manual
 
-- [ ] 2.4 Delete column shows a link for empty goals and a disabled button for funded goals
-- [ ] 2.5 With zero goals, Record money change is disabled and the other actions work
+- [x] 2.4 Delete column shows a link for empty goals and a disabled button for funded goals
+- [x] 2.5 With zero goals, Record money change is disabled and the other actions work
 
 ### Phase 3: Ocean Breeze restyle for auth pages and delete confirmation
 

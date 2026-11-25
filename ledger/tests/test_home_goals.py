@@ -140,15 +140,42 @@ class HomeGoalsTests(TestCase):
         self.assertContains(response, '&lt;b&gt;x&lt;/b&gt;')
         self.assertNotContains(response, '<b>x</b>')
 
-    def test_a_zero_balance_goal_shows_a_delete_link_and_a_goal_with_balance_does_not(self):
+    def test_a_zero_balance_goal_shows_a_delete_button_and_a_funded_goal_a_disabled_one(self):
         empty = create_goal(self.saver, 'Empty', 0)
         funded = create_goal(self.saver, 'Funded', 1250)
 
         response = self.client.get(reverse('home'))
 
-        self.assertContains(response, reverse('goal_delete', args=[empty.pk]))
+        content = response.content.decode()
+        self.assertRegex(
+            content,
+            rf'<a class="btn"[^>]*href="{reverse("goal_delete", args=[empty.pk])}"',
+        )
         self.assertNotContains(response, reverse('goal_delete', args=[funded.pk]))
-        self.assertContains(response, 'Goal not empty')
+        self.assertRegex(content, r'<button[^>]*\sdisabled[^>]*>Delete</button>')
+
+    def test_the_bottom_actions_follow_the_total_in_order(self):
+        create_goal(self.saver, 'Holiday', 1250)
+
+        content = self.client.get(reverse('home')).content.decode()
+
+        positions = [
+            content.index('Total: 12.50'),
+            content.index(f'href="{reverse("goal_create")}"'),
+            content.index(f'href="{reverse("money_change")}"'),
+            content.index(f'action="{reverse("logout")}"'),
+            content.index(f'href="{reverse("password_change")}"'),
+        ]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_record_money_change_is_disabled_without_goals(self):
+        newcomer = User.objects.create_user(username='newcomer', password='unused')
+        self.client.force_login(newcomer)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, 'Record money change')
+        self.assertNotContains(response, f'href="{reverse("money_change")}"')
 
     def test_deleting_the_last_goal_returns_the_saver_to_the_empty_state(self):
         goal = create_goal(self.saver, 'Empty', 0)

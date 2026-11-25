@@ -190,6 +190,13 @@ class SaverHttpTests(SaverTestCase):
         self.assertRedirects(response, reverse('login'), fetch_redirect_response=False)
         self.assertFalse(self._is_signed_in())
 
+    def test_change_password_is_a_link_styled_as_a_button(self):
+        self.client.force_login(self.saver)
+
+        content = self.client.get(reverse('home')).content.decode()
+
+        self.assertRegex(content, rf'<a class="btn"[^>]*href="{reverse("password_change")}"')
+
     def test_home_offers_a_sign_out_form_posting_to_logout(self):
         self.client.force_login(self.saver)
 

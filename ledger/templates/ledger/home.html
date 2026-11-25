@@ -4,11 +4,6 @@
 
 {% block content %}
 <p>Signed in as {{ user.get_username }}.</p>
-<form method="post" action="{% url 'logout' %}">
-  {% csrf_token %}
-  <button type="submit" class="btn">Sign out</button>
-</form>
-<p><a href="{% url 'password_change' %}">Change password</a></p>
 
 <h1 class="page-header">Goals</h1>
 {% if goal_rows %}
@@ -23,7 +18,7 @@
       <td>{{ row.name }}</td>
       <td>{{ row.balance }}</td>
       <td>
-        {% if row.deletable %}<a href="{% url 'goal_delete' row.pk %}">Delete</a>{% else %}<span class="muted">Goal not empty</span>{% endif %}
+        {% if row.deletable %}<a class="btn" href="{% url 'goal_delete' row.pk %}">Delete</a>{% else %}<button type="button" class="btn" disabled>Delete</button>{% endif %}
       </td>
     </tr>
     {% endfor %}
@@ -34,4 +29,18 @@
 <div class="card"><p>You have no goals yet.</p></div>
 {% endif %}
 <p>Total: {{ total }}</p>
+
+<div class="actions">
+  <a class="btn" href="{% url 'goal_create' %}">Create a goal</a>
+  {% if goal_rows %}
+  <a class="btn" href="{% url 'money_change' %}">Record money change</a>
+  {% else %}
+  <span class="btn is-disabled" aria-disabled="true">Record money change</span>
+  {% endif %}
+  <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn">Sign out</button>
+  </form>
+  <a class="btn" href="{% url 'password_change' %}">Change password</a>
+</div>
 {% endblock %}

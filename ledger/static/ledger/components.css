@@ -114,3 +114,18 @@ a {
   margin: var(--space-2) 0;
   padding: var(--space-2) var(--space-3);
 }
+
+.actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.actions form {
+  margin: 0;
+}
+
+a.btn {
+  text-decoration: none;
+}
