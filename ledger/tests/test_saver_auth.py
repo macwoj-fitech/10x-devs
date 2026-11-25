@@ -190,6 +190,14 @@ class SaverHttpTests(SaverTestCase):
         self.assertRedirects(response, reverse('login'), fetch_redirect_response=False)
         self.assertFalse(self._is_signed_in())
 
+    def test_change_password_is_a_link_styled_as_a_button(self):
+        self.client.force_login(self.saver)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, 'Change password')
+        self.assertContains(response, f'href="{reverse("password_change")}"')
+
     def test_home_offers_a_sign_out_form_posting_to_logout(self):
         self.client.force_login(self.saver)
 
@@ -260,6 +268,15 @@ class SaverHttpTests(SaverTestCase):
         response = self.client.get(reverse('password_change'))
 
         self.assertContains(response, 'at least 8 characters')
+
+    def test_password_pages_offer_a_back_to_goals_button(self):
+        self.client.force_login(self.saver)
+        for name in ('password_change', 'password_change_done'):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+
+                self.assertContains(response, 'Back to goals')
+                self.assertContains(response, f'href="{reverse("home")}"')
 
     def test_saver_pages_are_not_cacheable(self):
         self.client.force_login(self.saver)

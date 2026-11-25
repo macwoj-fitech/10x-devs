@@ -4,29 +4,73 @@
 
 {% block content %}
 <h1 class="page-header">Kitchen sink</h1>
-<p class="muted">Review page for the home view's components. Served only when DEBUG is on. Hover, focus and disabled use the demo classes, not the real pseudo-classes.</p>
+<p class="muted">Review page for the home, money and sign-in components. Served only when DEBUG is on. Hover, focus and disabled use the demo classes, not the real pseudo-classes.</p>
 
 <div class="card">
 <h2>Default</h2>
 <table class="data-table">
   <thead>
-    <tr><th>Goal</th><th>Balance</th><th>Deposit/Withdraw</th><th>Amount</th><th class="col-action">Delete</th></tr>
+    <tr><th>Goal</th><th>Balance</th><th class="col-action">Delete</th></tr>
   </thead>
   <tbody>
     {% for goal in goals %}
     <tr>
       <td>{{ goal.name }}</td>
       <td>{{ goal.balance }}</td>
-      <td><select><option>-</option><option>Deposit</option><option>Withdraw</option></select></td>
-      <td><input type="text"></td>
-      <td><a href="#">Delete</a></td>
+      <td>{% if goal.deletable %}<a class="btn" href="#">Delete</a>{% else %}<button type="button" class="btn" disabled>Delete</button>{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
+<p>Total: 1450.00</p>
+<div class="actions">
+  <a class="btn" href="#">Create a goal</a>
+  <a class="btn" href="#">Record money change</a>
+  <button type="button" class="btn">Sign out</button>
+  <a class="btn" href="#">Change password</a>
+</div>
+</div>
+
+<div class="card">
+<h2>Create a goal</h2>
 <div class="field">
   <label>Name:</label>
   <input type="text" value="Holiday">
+</div>
+<div class="field">
+  <label>Starting amount:</label>
+  <input type="text" value="0.00">
+</div>
+<button type="button">Create goal</button>
+</div>
+
+<div class="card">
+<h2>Deposit or withdraw</h2>
+<table class="data-table">
+  <thead>
+    <tr><th>Goal</th><th>Balance</th><th>Deposit/Withdraw</th><th>Amount</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Car</td>
+      <td>300.00</td>
+      <td><select><option>-</option><option>Deposit</option><option>Withdraw</option></select></td>
+      <td><input type="text" value="10.00"></td>
+    </tr>
+  </tbody>
+</table>
+<button type="button">Apply</button>
+</div>
+
+<div class="card">
+<h2>Add interest or fee</h2>
+<div class="field">
+  <label>Entry type:</label>
+  <select><option>Interest</option><option>Fee</option></select>
+</div>
+<div class="field">
+  <label>Amount:</label>
+  <input type="text" value="5.00">
 </div>
 <button type="button">Apply</button>
 </div>
@@ -62,22 +106,38 @@
   <input type="text" class="is-disabled">
 </div>
 <button type="button" class="is-disabled">Apply</button>
+<div class="actions">
+  <button type="button" class="btn" disabled>Record money change</button>
+</div>
 </div>
 
 <div class="card">
 <h2>Error</h2>
 <div class="error">First pick Deposit/Withdraw option and enter a positive amount.</div>
+<table class="data-table">
+  <tbody>
+    <tr>
+      <td>Car</td>
+      <td><select><option>-</option><option>Deposit</option><option>Withdraw</option></select></td>
+      <td>
+        <input type="text" value="0">
+        <span class="error">Amount must be at least 0.01.</span>
+      </td>
+    </tr>
+  </tbody>
+</table>
 <div class="field">
   <label>Amount:</label>
   <input type="text" value="0">
   <span class="error">Amount must be at least 0.01.</span>
 </div>
-<span class="muted">Goal not empty</span>
 </div>
 
 <div class="card">
 <h2>Empty</h2>
 <p>You have no goals yet.</p>
+<p class="notice">Create a goal before recording money changes.</p>
+<p class="notice">Goal created.</p>
 </div>
 
 <div class="card">

@@ -32,3 +32,37 @@ class KitchenSinkTests(TestCase):
         response = self.client.get(reverse("kitchen-sink"))
 
         self.assertContains(response, "N/A: server-rendered page, no async loading.")
+
+    @override_settings(DEBUG=True)
+    def test_the_dashboard_sample_shows_goal_rows_with_a_delete_action(self):
+        response = self.client.get(reverse("kitchen-sink"))
+
+        self.assertContains(response, "Delete")
+        self.assertContains(response, "Total:")
+
+    @override_settings(DEBUG=True)
+    def test_the_bottom_action_group_lists_the_four_actions_in_order(self):
+        response = self.client.get(reverse("kitchen-sink"))
+
+        content = response.content.decode()
+        positions = [
+            content.index(label)
+            for label in ("Create a goal", "Record money change", "Sign out", "Change password")
+        ]
+        self.assertEqual(positions, sorted(positions))
+
+    @override_settings(DEBUG=True)
+    def test_the_create_form_and_money_cards_follow_the_dashboard_and_the_notice_is_shown(self):
+        response = self.client.get(reverse("kitchen-sink"))
+
+        content = response.content.decode()
+        positions = [
+            content.index("Change password"),
+            content.index("Create goal"),
+            content.index("Deposit or withdraw"),
+            content.index("Add interest or fee"),
+        ]
+        self.assertEqual(positions, sorted(positions))
+        self.assertContains(response, "Starting amount")
+        self.assertContains(response, "Goal created.")
+        self.assertContains(response, "Create a goal before recording money changes.")

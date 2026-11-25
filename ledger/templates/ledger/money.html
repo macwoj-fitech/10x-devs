@@ -1,0 +1,55 @@
+{% extends "ledger/base.html" %}
+
+{% block title %}Record money change{% endblock %}
+
+{% block content %}
+<h1 class="page-header">Record money change</h1>
+
+<div class="card">
+<h2>Deposit or withdraw</h2>
+<form method="post" action="{% url 'movements' %}" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+  {% csrf_token %}
+  {% for error in movements_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
+  <table class="data-table">
+    <thead>
+      <tr><th>Goal</th><th>Balance</th><th>Deposit/Withdraw</th><th>Amount</th></tr>
+    </thead>
+    <tbody>
+      {% for row in movement_rows %}
+      <tr>
+        <td>{{ row.name }}</td>
+        <td>{{ row.balance }}</td>
+        <td>
+          {{ row.action }}
+          {% for error in row.action.errors %}<span class="error">{{ error }}</span>{% endfor %}
+        </td>
+        <td>
+          {{ row.amount }}
+          {% for error in row.amount.errors %}<span class="error">{{ error }}</span>{% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <button type="submit">Apply</button>
+</form>
+</div>
+
+<div class="card">
+<h2>Add interest or fee</h2>
+<form method="post" action="{% url 'entries' %}" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+  {% csrf_token %}
+  {% for error in entry_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
+  {% for field in entry_form %}
+  <div class="field">
+    {{ field.label_tag }}
+    {{ field }}
+    {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+  </div>
+  {% endfor %}
+  <button type="submit">Apply</button>
+</form>
+</div>
+
+<p><a class="btn" href="{% url 'home' %}">Back to goals</a></p>
+{% endblock %}

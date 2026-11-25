@@ -6,6 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from ledger.admin_identity import sync_admin_account
+from ledger.forms import GoalForm
 from ledger.goals import create_goal, goals_with_balances
 from ledger.models import Goal
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
@@ -29,8 +30,18 @@ class HomeGoalsTests(TestCase):
 
     def _post(self, name, starting_amount=''):
         return self.client.post(
-            reverse('home'), {'name': name, 'starting_amount': starting_amount},
+            reverse('goal_create'), {'name': name, 'starting_amount': starting_amount},
         )
+
+    def test_the_home_page_lists_goals_without_money_or_creation_forms(self):
+        create_goal(self.saver, 'Holiday', 1250)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, '<td>Holiday</td>')
+        self.assertNotContains(response, f'action="{reverse("movements")}"')
+        self.assertNotContains(response, f'action="{reverse("entries")}"')
+        self.assertNotContains(response, 'name="starting_amount"')
 
     def test_a_new_saver_sees_the_empty_state_and_a_zero_total(self):
         response = self.client.get(reverse('home'))
@@ -51,12 +62,13 @@ class HomeGoalsTests(TestCase):
         self.assertContains(response, 'Total: 15.50')
         self.assertNotContains(response, 'You have no goals yet.')
 
-    def test_a_valid_post_creates_the_goal_and_redirects_home(self):
+    def test_a_valid_post_creates_the_goal_and_redirects_back_with_a_notice(self):
         response = self._post('Holiday', '12.50')
 
-        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse('goal_create'), fetch_redirect_response=False)
         [holiday] = goals_with_balances(self.saver)
         self.assertEqual(holiday.balance_minor, 1250)
+        self.assertContains(self.client.get(reverse('goal_create')), 'Goal created.')
         home = self.client.get(reverse('home'))
         self.assertContains(home, '<td>Holiday</td>')
         self.assertContains(home, '<td>12.50</td>')
@@ -69,7 +81,22 @@ class HomeGoalsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('name', response.context['form'].errors)
         self.assertEqual(Goal.objects.filter(saver=self.saver).count(), 1)
-        self.assertContains(response, '<td>12.50</td>')
+        self.assertContains(self.client.get(reverse('home')), '<td>12.50</td>')
+
+    def test_the_creation_page_renders_the_form_and_a_back_link_to_goals(self):
+        response = self.client.get(reverse('goal_create'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response.context['form'], GoalForm)
+        self.assertContains(response, 'Back to goals')
+
+    def test_the_home_page_no_longer_accepts_goal_creation_posts(self):
+        response = self.client.post(
+            reverse('home'), {'name': 'Holiday', 'starting_amount': ''},
+        )
+
+        self.assertEqual(response.status_code, 405)
+        self.assertFalse(Goal.objects.filter(saver=self.saver).exists())
 
     def test_a_name_that_races_past_the_pre_check_shows_the_duplicate_error(self):
         def concurrent_winner(saver, name, starting_minor):
@@ -98,7 +125,7 @@ class HomeGoalsTests(TestCase):
         other = User.objects.create_user(username='forged-other', password='unused')
 
         self.client.post(
-            reverse('home'),
+            reverse('goal_create'),
             {'name': 'Holiday', 'starting_amount': '', 'saver': other.pk},
         )
 
@@ -113,15 +140,38 @@ class HomeGoalsTests(TestCase):
         self.assertContains(response, '&lt;b&gt;x&lt;/b&gt;')
         self.assertNotContains(response, '<b>x</b>')
 
-    def test_a_zero_balance_goal_shows_a_delete_link_and_a_goal_with_balance_does_not(self):
+    def test_a_zero_balance_goal_shows_a_delete_button_and_a_funded_goal_a_disabled_one(self):
         empty = create_goal(self.saver, 'Empty', 0)
         funded = create_goal(self.saver, 'Funded', 1250)
 
         response = self.client.get(reverse('home'))
 
-        self.assertContains(response, reverse('goal_delete', args=[empty.pk]))
+        self.assertContains(response, f'href="{reverse("goal_delete", args=[empty.pk])}"')
         self.assertNotContains(response, reverse('goal_delete', args=[funded.pk]))
-        self.assertContains(response, 'Goal not empty')
+        self.assertRegex(response.content.decode(), r'<button[^>]*\sdisabled[^>]*>Delete</button>')
+
+    def test_the_bottom_actions_follow_the_total_in_order(self):
+        create_goal(self.saver, 'Holiday', 1250)
+
+        content = self.client.get(reverse('home')).content.decode()
+
+        positions = [
+            content.index('Total: 12.50'),
+            content.index(f'href="{reverse("goal_create")}"'),
+            content.index(f'href="{reverse("money_change")}"'),
+            content.index(f'action="{reverse("logout")}"'),
+            content.index(f'href="{reverse("password_change")}"'),
+        ]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_record_money_change_is_disabled_without_goals(self):
+        newcomer = User.objects.create_user(username='newcomer', password='unused')
+        self.client.force_login(newcomer)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, 'Record money change')
+        self.assertNotContains(response, f'href="{reverse("money_change")}"')
 
     def test_deleting_the_last_goal_returns_the_saver_to_the_empty_state(self):
         goal = create_goal(self.saver, 'Empty', 0)
