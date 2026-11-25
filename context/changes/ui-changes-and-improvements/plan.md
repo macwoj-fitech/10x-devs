@@ -324,11 +324,11 @@ No data or schema migration. Existing bookmarks to `/` still work; the form POST
 
 #### Automated
 
-- [x] 4.1 Full suite passes
-- [x] 4.2 Full gate passes with `VERDICT: ALL GATES PASSED`
-- [x] 4.3 Kitchen sink test passes
+- [x] 4.1 Full suite passes — d8735b2
+- [x] 4.2 Full gate passes with `VERDICT: ALL GATES PASSED` — d8735b2
+- [x] 4.3 Kitchen sink test passes — d8735b2
 
 #### Manual
 
-- [x] 4.4 Kitchen sink shows each revised component in all seven states
-- [x] 4.5 Desktop screenshots are reviewed and accepted
+- [x] 4.4 Kitchen sink shows each revised component in all seven states — d8735b2
+- [x] 4.5 Desktop screenshots are reviewed and accepted — d8735b2

@@ -1,9 +1,9 @@
 ---
 change_id: ui-changes-and-improvements
 title: Refine saver UI and separate financial actions
-status: implementing
+status: implemented
 created: 2026-11-24
-updated: 2026-11-24
+updated: 2026-11-25
 archived_at: null
 ---
 
