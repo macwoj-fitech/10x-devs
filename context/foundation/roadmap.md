@@ -3,7 +3,7 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-10-26
+updated: 2026-11-26
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -15,7 +15,8 @@ milestone_status: open
 # Roadmap: 10x money allocation
 
 > Derived from `context/foundation/prd.md` (v1) and `context/changes/deployment/deployment-plan.md`,
-> plus an auto-researched codebase baseline (2026-09-29).
+> plus an auto-researched codebase baseline (2026-09-29). Extended on 2026-11-26 from the user's
+> description (MS-02 to MS-04).
 > Edit-in-place; archive when superseded.
 > Slices below are listed in dependency order. The "At a glance" table is the index.
 
@@ -31,14 +32,28 @@ milestone_status: open
 - **Source materials:** `context/foundation/prd.md` (v1) — the source of every saver- and
   admin-facing slice; `context/changes/deployment/deployment-plan.md` and
   `context/foundation/infrastructure.md` — constraints, running-runway evidence, and the one
-  delivery-automation anchor below.
+  delivery-automation anchor below; the user's 2026-11-26 description, the source of MS-02 to
+  MS-05 below.
 - **Done when:** every `F-NN` and `S-NN` below is `done`, and the PRD's primary Success Criterion
   runs end-to-end against `https://frog03-20541.wykr.es` in one session.
-- **Scope anchors:** FR-001 through FR-013 (all must-have) and US-01, plus one anchor distilled
-  from the deployment sources:
+- **Scope anchors:** FR-001 through FR-013 (all must-have) and US-01, plus anchors distilled
+  from the deployment sources and the 2026-11-26 description:
   - MS-01: Promote the validated manual SSH deploy to an automated deploy on merge to `main`,
     gated on the CI test and type/lint run — `deployment-plan.md` "Phase 2",
     `infrastructure.md` "Getting Started → Phase 2 — promote to CD".
+  - MS-02: Deposits carry a place (a saver-managed list; a place can be retired only when it holds
+    no money, and later reactivated) and a saver-supplied date and time; every withdrawal names the
+    place it comes from; the saver can look up the minimum and maximum amount deposited on a given
+    date at any current or past place. Goal deletion becomes closing, so a closed goal's deposits
+    and places stay on record. Money recorded before places exist is discarded — a full data reset,
+    accepted because the hosted deployment holds only mocked data.
+  - MS-03: The saver can read the history of one goal, or of all goals account-wide, in order —
+    including closed goals.
+  - MS-04: The saver can attach a message (like a bank transfer title) to every starting amount,
+    deposit, withdrawal, fee and interest entry.
+  - MS-05: Interest and fees are recorded against one active place and split only across the goals
+    holding money in that place, in proportion to each goal's balance in that place — the existing
+    rounding and remainder rules apply, but to the place's money instead of the whole account.
 
 ## Vision recap
 
@@ -59,6 +74,9 @@ milestone matters if it does not work.
 > core product hypothesis — the single claim the product is betting on, namely that a proportional
 > split makes one pooled account behave like separate per-goal accounts. It is placed as early as
 > its Prerequisites allow, ahead of slices that could otherwise run first.
+>
+> Refined 2026-11-26: once places exist (S-07), S-14 scopes the proportional split to the money in
+> one place. The claim is unchanged; S-05 still proves it, and S-14 re-applies it per place.
 
 ## At a glance
 
@@ -72,10 +90,14 @@ milestone matters if it does not work.
 | S-04 | `deposits-and-withdrawals`         | Saver records a deposit into, or a withdrawal from, one chosen goal             | S-03              | FR-010, FR-011                  | done |
 | S-05 | `interest-capitalization-split`    | Saver records an interest capitalization and sees it split across goals         | S-04              | US-01, FR-012                   | done        |
 | S-06 | `maintenance-fee-split`            | Saver records a maintenance fee and sees it deducted across goals               | S-05              | FR-013                          | done |
-| S-07 | `goal-transaction-history`         | Saver sees one goal's history in order and creates goals from a separate page   | S-04              | FR-009                          | proposed |
 | S-08 | `delete-empty-goal`                | Saver deletes a goal whose balance is zero                                      | S-03              | FR-007                          | done        |
 | S-09 | `admin-user-list-and-deletion`     | Admin lists usernames and deletes a saver with all their goals and transactions | F-02, S-01, S-04  | FR-004, FR-005                  | done |
 | S-10 | `auto-deploy-on-merge`             | Operator merges to `main` and the live server updates without an SSH session    | F-01              | MS-01                           | done |
+| S-13 | `close-goal-instead-of-delete`     | Saver closes a goal whose balance is zero, and its transactions stay on record  | S-08              | FR-007, MS-02                   | ready |
+| S-07 | `add-place-and-time-where-money-is-deposited` | Saver can check the min and max of money deposited on any day at any current and past place of deposit for a provided date | S-04, S-13 | FR-010, FR-011, MS-02 | proposed |
+| S-11 | `goal-transaction-history`         | Saver can check a single or all (account global) goal history in order - present and past | S-07 | FR-009, MS-03          | proposed |
+| S-14 | `place-scoped-interest-and-fee-split` | Saver records interest or a fee against one active place and sees it split across the goals holding money there | S-06, S-07 | US-01, FR-012, FR-013, MS-05 | proposed |
+| S-12 | `transaction-message`              | Saver attaches a message to every starting amount, deposit, withdrawal, fee and interest entry | S-11, S-14 | MS-04       | proposed |
 
 ## Streams
 
@@ -86,8 +108,8 @@ the dependency graph below; this table is the proposed reading order across para
 | ------ | --------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | A      | Identity & access                 | `F-02` → `S-01` → `S-02` → `S-09`                  | The only path to a real saver account, so it gates Stream B. `S-09` also waits on `S-04` from Stream B.            |
 | B      | Ledger core & the proportional split | `F-01` → `S-03` → `S-04` → `S-05` → `S-06`      | Holds the north star. `F-01` can start immediately, in parallel with all of Stream A; `S-03` joins after `S-02`.   |
-| C      | Per-goal history                  | `S-07`                                             | Branches off `S-04`. Also moves goal creation off the home page, so it edits the home view and template and is no longer read-only. |
-| D      | Goal cleanup                      | `S-08`                                             | Branches off `S-03`; the smallest independent slice and the easiest thing to park if `speed` starts to bite.        |
+| C      | Places, history & messages        | `S-07` → `S-14` → `S-11` → `S-12`                  | Joins Stream D at `S-13` (closing comes first). `S-14` re-scopes the delivered split from Stream B to a place. All four edit the home view and entry forms, so they run in this order, not in parallel. |
+| D      | Goal cleanup & closing            | `S-08` → `S-13`                                    | `S-08` branches off `S-03` and is delivered; `S-13` turns its delete into a close. The smallest slice left, and `S-07` waits on it. |
 | E      | Delivery automation               | `S-10`                                             | Branches off `F-01`'s CI gate; touches no ledger code, so it never contends with Streams B–D.                       |
 
 ## Baseline
@@ -251,7 +273,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 - **Unknowns:**
   - Does the entry produce one ledger row per affected goal, or one account-level row with per-goal
     children? FR-012's acceptance criterion requires each affected goal's history to show the entry,
-    which S-07 then renders. — Owner: user. Block: no.
+    which S-11 then renders. — Owner: user. Block: no.
 - **Risk:** Sequenced immediately after S-04 — as early as its Prerequisites allow — because it is
   the behaviour the whole product exists for, and a product that gets this wrong is worth less than
   the spreadsheet it replaces. Three details carry the risk: each share rounds down with the
@@ -278,40 +300,20 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   clamped, because clamping would drive a goal below zero.
 - **Status:** done
 
-### S-07: Saver sees a goal's history and creates goals from a separate page
-
-- **Outcome:** Saver sees a goal's transactions in chronological order, and creates new goals from a
-  dedicated create-goal page instead of the home page.
-- **Change ID:** `goal-transaction-history`
-- **PRD refs:** FR-009
-- **Prerequisites:** S-04
-- **Parallel with:** S-08, S-09; S-06 only with a conflict plan for the home page (see Risk)
-- **Blockers:** —
-- **Unknowns:** —
-- **Risk:** Branches off S-04 and touches nothing the fee split writes, so it is a safe slice to hand
-  to a second agent run alongside S-08 and S-09 — which is the main lever against the recorded
-  capacity blocker. Expect the history to read noisier than deposits alone would suggest, since
-  interest and fee entries fan out across every goal; the PRD accepted that explicitly rather than
-  filtering it. The create-goal move is the coupling: `HomeView` loses its POST handler and
-  `home.html` swaps the inline form for an "Add goal" link to a new page. That edits the same view
-  and template that S-06 changes, so do not run S-06 concurrently without agreeing which slice
-  merges first. The archived `goals-with-balances` and `delete-empty-goal` records keep describing
-  the home-page form and stay unchanged.
-- **Status:** proposed
-
 ### S-08: Saver deletes a goal whose balance is zero
 
 - **Outcome:** Saver deletes a goal whose balance is zero.
 - **Change ID:** `delete-empty-goal`
 - **PRD refs:** FR-007
 - **Prerequisites:** S-03
-- **Parallel with:** S-04, S-05, S-06, S-07, S-09
+- **Parallel with:** S-04, S-05, S-06, S-09
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** The smallest independent slice in the milestone and the first candidate to park if the
   three-week budget tightens. Worth stating because it is not obvious: deleting a goal discards
   transaction history that the ledger otherwise never loses, so this is the one sanctioned exception
-  to the append-only rule and the zero-balance precondition is what bounds it.
+  to the append-only rule and the zero-balance precondition is what bounds it. Superseded in part by
+  S-13, which turns this deletion into closing so the history is kept.
 - **Status:** done
 
 ### S-09: Admin lists usernames and deletes a saver account
@@ -321,7 +323,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 - **Change ID:** `admin-user-list-and-deletion`
 - **PRD refs:** FR-004, FR-005
 - **Prerequisites:** F-02, S-01, S-04
-- **Parallel with:** S-05, S-06, S-07, S-08
+- **Parallel with:** S-05, S-06, S-08
 - **Blockers:** —
 - **Unknowns:** resolved in planning; none block.
   - Deletion is hard, not soft: one database transaction, final, no undo and no audit record.
@@ -346,7 +348,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 - **PRD refs:** MS-01 (charter anchor distilled from `deployment-plan.md` "Phase 2" and
   `infrastructure.md` "Getting Started → Phase 2")
 - **Prerequisites:** F-01
-- **Parallel with:** F-02, S-01, S-02, S-03, S-04, S-05, S-06, S-07, S-08, S-09
+- **Parallel with:** F-02, S-01, S-02, S-03, S-04, S-05, S-06, S-07, S-08, S-09, S-11, S-12, S-13, S-14
 - **Blockers:** —
 - **Unknowns:**
   - Does the workflow keep the `workflow_dispatch` `ref` input that `infrastructure.md` specifies as
@@ -361,6 +363,138 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   to auto-reverse a migration, since there is no staging server to catch a destructive one.
 - **Status:** done
 
+### S-13: Saver closes a goal whose balance is zero
+
+- **Outcome:** Saver closes a goal whose balance is zero; the goal leaves the active list, accepts no
+  new entries, and its transactions stay on record.
+- **Change ID:** `close-goal-instead-of-delete`
+- **PRD refs:** FR-007, MS-02
+- **Prerequisites:** S-08
+- **Parallel with:** S-09, S-10
+- **Blockers:** —
+- **Unknowns:**
+  - Can a closed goal be reopened? — Owner: user. Block: no. Not requested, so assume no.
+  - Is a closed goal's name free for a new goal to reuse? — Owner: user. Block: no.
+- **Risk:** Replaces the one sanctioned exception to the append-only rule: deletion discarded a
+  goal's transactions, closing keeps them. It sits ahead of S-07 because a deposit lookup that also
+  covers past places would silently lose a deleted goal's deposits. Closing stays zero-balance only,
+  so a closed goal holds no money and takes no share of any later split. The PRD (FR-007) and the
+  AGENTS.md domain rule listing the exceptions both change, and the archived `delete-empty-goal`
+  behaviour is superseded. Admin account deletion (S-09) still removes closed goals together with the
+  saver.
+- **Status:** ready
+
+### S-07: Saver can look up the min and max deposited per place on a date
+
+- **Outcome:** Saver can check the min and max of money deposited on any day at any current and past
+  place of deposit for a provided date.
+- **Change ID:** `add-place-and-time-where-money-is-deposited`
+- **PRD refs:** FR-010, FR-011, MS-02
+- **Prerequisites:** S-04, S-13
+- **Parallel with:** S-09, S-10
+- **Blockers:** —
+- **Unknowns:**
+  - Decided 2026-11-26: a place of deposit is an entry in a saver-managed list. A place can be
+    retired (past) only when it holds no money, and later reactivated (current again).
+  - Decided 2026-11-26: the deposit's date and time are entered by the saver, not stamped by the
+    server. This reverses the PRD's "no saver-supplied or back-dated timestamps" rule for deposits.
+    Withdrawals, interest and fees keep server time.
+  - Decided 2026-11-26: every deposit and every withdrawal names a place, and a goal's starting
+    amount — its first deposit — takes a place and a date and time too. A withdrawal is capped by
+    that goal's balance in that place, not by its total balance. The slice therefore introduces a
+    balance per goal per place, which S-14 splits against.
+  - Decided 2026-11-26: money recorded before places exist is discarded; the user accepts a full
+    data reset because the hosted deployment holds only mocked data. No built-in "unspecified"
+    place is needed.
+  - Does the reset also remove saver accounts, or only goals and transactions? — Owner: user.
+    Block: no. Assume accounts stay.
+  - Does "min and max" mean the smallest and largest single deposit on that date at each place? Read
+    that way, interest is excluded because it is not a deposit. — Owner: user. Block: no.
+- **Risk:** Still the widest slice left in the milestone — places list, per-place balances,
+  saver-entered deposit time, a place on every withdrawal and the per-date lookup — after closing
+  and the place-scoped split were taken out; split at plan time if one plan cannot hold it (places
+  and per-place balances first, lookup second). Back-dating is the hazard. Interest and fee splits
+  resolve against balances at the instant of recording, so a deposit dated in the past still changes
+  the balance only from the moment it is recorded and never rewrites a split already made. The
+  forward-only migration discards existing goals and transactions, so it is destructive on the live
+  database with no staging server to catch it. The PRD (timestamp rule, deposits and withdrawals)
+  and the AGENTS.md domain rules change with it.
+- **Status:** proposed
+
+### S-11: Saver can check one goal's or all goals' history, present and past
+
+- **Outcome:** Saver can check a single or all (account global) goal history in order - present and
+  past.
+- **Change ID:** `goal-transaction-history`
+- **PRD refs:** FR-009, MS-03
+- **Prerequisites:** S-07
+- **Parallel with:** —
+- **Blockers:** —
+- **Unknowns:**
+  - In what order is history shown — by the saver-supplied deposit date, or by the order entries
+    were recorded? The two differ once S-07 allows back-dated deposits, and only the recording order
+    reproduces the balances the interest and fee splits used. — Owner: user. Block: no.
+  - Does "present and past" cover closed goals only, or also retired places? — Owner: user.
+    Block: no.
+- **Risk:** Hangs off S-07 because closed goals and place data only exist after it, and history of a
+  closed goal is the reason closing replaced deletion. Expect the all-goals view to read noisier than
+  deposits alone would suggest, since interest and fee entries fan out across every goal; the PRD
+  accepted that rather than filtering it. Each entry should show its place once S-07 exists. Goal
+  creation also moves off the home page to a dedicated
+  create-goal page, carried over from the earlier version of this slice: `HomeView` loses its POST
+  handler and `home.html` swaps the inline form for an "Add goal" link. The archived
+  `goals-with-balances` and `delete-empty-goal` records keep describing the home-page form and stay
+  unchanged.
+- **Status:** proposed
+
+### S-14: Saver records interest or a fee against one place and sees it split across the goals there
+
+- **Outcome:** Saver records an interest capitalization or a maintenance fee against one active
+  place, and it is split only across the goals holding money in that place, in proportion to each
+  goal's balance in that place.
+- **Change ID:** `place-scoped-interest-and-fee-split`
+- **PRD refs:** US-01, FR-012, FR-013, MS-05
+- **Prerequisites:** S-06, S-07
+- **Parallel with:** —
+- **Blockers:** —
+- **Unknowns:**
+  - Decided 2026-11-26: the place is required and replaces the account-wide split; interest and fee
+    entries from before places exist are discarded with the rest of the data reset in S-07.
+  - Does the "oldest goal first" order for fee remainders stay goal creation date, now applied among
+    the goals that hold money in that place? — Owner: user. Block: no.
+  - Is the place total the only rejection test — zero place total rejects interest, and a fee above
+    the place total is rejected — or must the fee also fit the account total? — Owner: user.
+    Block: no. Assume the place total, since the fee only touches that place.
+- **Risk:** Changes the north-star behaviour without changing its rule: the same round-down shares,
+  the same remainder rules and the same exact-sum guarantee, but over a place's money instead of the
+  account's. The new hazard is that one goal's money sits in several places, so the split must use
+  only that goal's balance in the chosen place, never its total; reading the wrong balance still
+  sums correctly and is wrong silently. A fee spilling to the next goal is bounded by each goal's
+  balance in that place, so no goal-in-place balance goes negative. Only active places can be chosen.
+  The PRD Business Logic and the AGENTS.md split rules change with it, and the existing split tests
+  have to be re-aimed at per-place balances.
+- **Status:** proposed
+
+### S-12: Saver attaches a message to every ledger entry
+
+- **Outcome:** Saver attaches a message, like a bank transfer title, to every starting amount,
+  deposit, withdrawal, fee and interest entry, and sees it in the history.
+- **Change ID:** `transaction-message`
+- **PRD refs:** MS-04
+- **Prerequisites:** S-11, S-14
+- **Parallel with:** —
+- **Blockers:** —
+- **Unknowns:**
+  - Is the message required or optional, and what is its length limit? — Owner: user. Block: no.
+  - For an interest or fee split across goals, is the message copied onto each per-goal row or kept
+    once on the entry? — Owner: user. Block: no.
+- **Risk:** Promoted from the Parked list, so it has no FR behind it; the PRD needs one before
+  planning. It touches every entry form, including the interest and fee forms S-14 reshapes, so it
+  runs after S-07, S-14 and S-11 rather than beside them, and it follows S-11 so the message has a
+  history to appear in. Messages are free text in a ledger whose other columns are integers, so they
+  must never reach the split arithmetic.
+- **Status:** proposed
+
 ## Backlog Handoff
 
 | Roadmap ID | Change ID                           | Suggested issue title                                              | Ready for `/10x-plan` | Notes                                                |
@@ -373,10 +507,14 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 | S-04       | `deposits-and-withdrawals`          | Saver records deposits and withdrawals against a goal               | no                    | Waits on S-03                                         |
 | S-05       | `interest-capitalization-split`     | Interest capitalization split proportionally across goals           | no                    | North star; waits on S-04                             |
 | S-06       | `maintenance-fee-split`             | Maintenance fee deducted proportionally across goals                | no                    | Waits on S-05                                         |
-| S-07       | `goal-transaction-history`          | Chronological transaction history for one goal; create-goal page    | no                    | Waits on S-04; conflicts with S-06 on the home page    |
 | S-08       | `delete-empty-goal`                 | Delete a goal whose balance is zero                                 | no                    | Waits on S-03; smallest independent slice             |
 | S-09       | `admin-user-list-and-deletion`      | Admin lists usernames and deletes a saver with all their data       | no                    | Waits on F-02, S-01, S-04                             |
 | S-10       | `auto-deploy-on-merge`              | Auto-deploy to FROG on merge to main, gated on CI                   | no                    | Waits on F-01; operator-facing, traces to MS-01       |
+| S-13       | `close-goal-instead-of-delete`      | Close a zero-balance goal instead of deleting it; keep its transactions | yes               | Run `/10x-plan close-goal-instead-of-delete`; replaces S-08's delete |
+| S-07       | `add-place-and-time-where-money-is-deposited` | Deposit places, per-place balances, saver-supplied deposit time, per-date min/max lookup | no | Waits on S-13; may need to split at plan time; resets existing data |
+| S-11       | `goal-transaction-history`          | History of one goal or all goals, including closed goals; create-goal page | no             | Waits on S-07                                         |
+| S-14       | `place-scoped-interest-and-fee-split` | Interest and fee split across the goals holding money in one place | no                    | Waits on S-06 and S-07; re-aims the delivered split   |
+| S-12       | `transaction-message`               | Message on every starting amount, deposit, withdrawal, fee and interest | no                | Waits on S-11 and S-14; needs a PRD FR first          |
 
 ## Open Roadmap Questions
 
@@ -397,6 +535,14 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
    any model registered with it, so the goal and transaction models must stay unregistered for the
    PRD's privacy guardrail to hold. Replacing it with a purpose-built console is parked (see
    Parked) as the next thing to pick up after the two saver-side items. Owner: user. Block: none.
+5. **Which PRD and AGENTS.md rules change with MS-02 to MS-05?** — Still open. Deposits get a
+   saver-supplied date and time, which contradicts the PRD's no-back-dating rule. Goal deletion
+   becomes closing, which changes FR-007 and the append-only exception in AGENTS.md. Every deposit
+   and withdrawal names a place, and interest and fees split over one place's money, which changes
+   the Business Logic interest and fee rules and the AGENTS.md split rules. Messages on every entry
+   and the history of closed and all goals have no FR. These must be written into the PRD before or
+   inside the plan for S-13, S-07, S-14, S-11 and S-12. Owner: user. Block: none (affects S-13, S-07,
+   S-11, S-14, S-12).
 
 ## Parked
 
@@ -404,22 +550,18 @@ Ordered: the first entries are the ones to pick up if the budget turns out to al
 milestone requires. Most entries are PRD non-goals or deliberate deployment decisions; unparking a
 PRD non-goal means revising the PRD first.
 
-- **Comment on each deposit, withdrawal, interest and fee transaction** — Why parked: not in the PRD,
-  so it needs an FR before it is planned. Whether the comment is required is decided at plan time.
-  The comment is shown in the transaction history, so it is visible only once S-07 exists.
-  **First thing to pick up if time allows.**
 - **Saver deletes their own account, without an admin** — Why parked: PRD FR-005 keeps account
   deletion admin-only and calls self-service deletion out of MVP scope. When picked up, it would
   remove the saver together with all their goals and transactions regardless of balance, the same
   cascade as admin deletion (S-09), behind its own confirmation step because the deletion is final.
-  **Second thing to pick up if time allows.**
+  **First thing to pick up if time allows.**
 - **Reset a forgotten password by email** — Why parked: PRD §Non-Goals rules out any password reset
   and any email, and AGENTS.md tells agents not to add either. Unparking it means revising those PRD
-  sections first. **Third thing to pick up if time allows.**
+  sections first. **Second thing to pick up if time allows.**
 - **Mobile-optimized interface** — Why parked: PRD §Non-Goals; the quality target is mainstream
   desktop browsers only.  
 
-**=========vvv========= Very unlikely to implement (unlike the four above) =========vvv=========**
+**=========vvv========= Very unlikely to implement (unlike the three above) =========vvv=========**
 
 - **Purpose-built admin console, replacing Django's built-in admin site** — Why parked: F-02 decided
   to reuse the built-in admin for now, which makes the PRD's "admin never sees saver data" guardrail
