@@ -42,6 +42,10 @@
   background: var(--border);
 }
 
+.form-table {
+  margin-bottom: var(--space-2);
+}
+
 .col-action {
   width: 10em;
 }
