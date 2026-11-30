@@ -10,7 +10,7 @@
 <div class="card">
 <table class="data-table">
   <thead>
-    <tr><th>Goal</th><th>Balance</th><th class="col-action">Delete</th></tr>
+    <tr><th>Goal</th><th>Balance</th><th class="col-action">Close</th></tr>
   </thead>
   <tbody>
     {% for row in goal_rows %}
@@ -18,7 +18,7 @@
       <td>{{ row.name }}</td>
       <td>{{ row.balance }}</td>
       <td>
-        {% if row.deletable %}<a class="btn" href="{% url 'goal_delete' row.pk %}">Delete</a>{% else %}<button type="button" class="btn" disabled>Delete</button>{% endif %}
+        {% if row.closable %}<a class="btn" href="{% url 'goal_close' row.pk %}">Close</a>{% else %}<button type="button" class="btn" disabled>Close</button>{% endif %}
       </td>
     </tr>
     {% endfor %}

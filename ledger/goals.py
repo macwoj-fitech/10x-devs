@@ -4,6 +4,7 @@ from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
 from django.db.models import Count, Sum, Value
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 
 from ledger.models import Goal, Transaction
 from ledger.money import split_fee_oldest_first, split_proportionally
@@ -20,7 +21,7 @@ def create_goal(saver: AbstractBaseUser, name: str, starting_minor: int) -> Goal
 
 
 def goals_with_balances(saver: AbstractBaseUser) -> list[Goal]:
-    goals = Goal.objects.filter(saver=saver).annotate(
+    goals = Goal.objects.filter(saver=saver, closed_at__isnull=True).annotate(
         balance_minor=Coalesce(Sum('transactions__amount_minor'), Value(0)),
     )
     return list(goals)
@@ -50,27 +51,40 @@ def _balance_and_count(goal: Goal) -> tuple[int, int]:
     return totals['balance'], totals['count']
 
 
-def goal_for_deletion(saver: AbstractBaseUser, goal_id: int) -> tuple[Goal, int, int] | None:
-    goal = Goal.objects.filter(saver=saver, pk=goal_id).first()
+def goal_for_closing(saver: AbstractBaseUser, goal_id: int) -> tuple[Goal, int, int] | None:
+    goal = Goal.objects.filter(saver=saver, pk=goal_id, closed_at__isnull=True).first()
     if goal is None:
         return None
     balance_minor, count = _balance_and_count(goal)
     return goal, balance_minor, count
 
 
-def delete_goal(saver: AbstractBaseUser, goal_id: int) -> int:
+def _free_closed_name(saver: AbstractBaseUser, base: str) -> str:
+    candidate = base
+    counter = 2
+    while Goal.objects.filter(saver=saver, name__iexact=candidate).exists():
+        candidate = f'{base} ({counter})'
+        counter += 1
+    return candidate
+
+
+def close_goal(saver: AbstractBaseUser, goal_id: int) -> Goal:
     with transaction.atomic():
         # Lock before the balance read, as apply_movements does.
-        goal = Goal.objects.select_for_update().filter(saver=saver, pk=goal_id).first()
+        goal = Goal.objects.select_for_update().filter(
+            saver=saver, pk=goal_id, closed_at__isnull=True,
+        ).first()
         if goal is None:
             raise GoalNotFound
-        balance_minor, count = _balance_and_count(goal)
+        balance_minor, _ = _balance_and_count(goal)
         if balance_minor != 0:
             raise GoalNotEmpty(balance_minor)
-        # Transaction.goal is PROTECT, so the history goes first, in the same atomic block.
-        Transaction.objects.filter(goal=goal).delete()
-        goal.delete()
-    return count
+        # Renaming frees the original name for reuse; the unique constraint stays as the backstop.
+        base = f'{goal.name} (closed on {timezone.localdate():%Y-%m-%d})'
+        goal.name = _free_closed_name(saver, base)
+        goal.closed_at = timezone.now()
+        goal.save(update_fields=['name', 'closed_at'])
+    return goal
 
 
 def apply_movements(
@@ -83,7 +97,7 @@ def apply_movements(
     with transaction.atomic():
         # Locks come first: a balance read before them would not see a concurrent commit.
         locked = Goal.objects.select_for_update().filter(
-            saver=saver, pk__in=requested,
+            saver=saver, pk__in=requested, closed_at__isnull=True,
         ).order_by('pk')
         found = {goal.pk for goal in locked}
         for goal_id in requested - found:
@@ -130,7 +144,9 @@ def apply_interest(saver: AbstractBaseUser, amount_minor: int) -> UUID:
     with transaction.atomic():
         # Locks come first, so the balances read below cannot be stale against a concurrent write.
         goals = list(
-            Goal.objects.select_for_update().filter(saver=saver).order_by('pk'),
+            Goal.objects.select_for_update().filter(
+                saver=saver, closed_at__isnull=True,
+            ).order_by('pk'),
         )
         totals = {
             row['goal_id']: row['total']
@@ -170,7 +186,9 @@ def apply_fee(saver: AbstractBaseUser, amount_minor: int) -> UUID:
     with transaction.atomic():
         # Lock in pk order, like the other paths, so lock acquisition cannot deadlock against them.
         # The split then runs oldest first, which is the fee rule's meaning of "oldest".
-        locked = Goal.objects.select_for_update().filter(saver=saver).order_by('pk')
+        locked = Goal.objects.select_for_update().filter(
+            saver=saver, closed_at__isnull=True,
+        ).order_by('pk')
         goals = sorted(locked, key=lambda goal: (goal.created_at, goal.pk))
         totals = {
             row['goal_id']: row['total']

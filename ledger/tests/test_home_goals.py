@@ -140,15 +140,14 @@ class HomeGoalsTests(TestCase):
         self.assertContains(response, '&lt;b&gt;x&lt;/b&gt;')
         self.assertNotContains(response, '<b>x</b>')
 
-    def test_a_zero_balance_goal_shows_a_delete_button_and_a_funded_goal_a_disabled_one(self):
+    def test_a_zero_balance_goal_shows_a_close_link_and_a_funded_goal_none(self):
         empty = create_goal(self.saver, 'Empty', 0)
         funded = create_goal(self.saver, 'Funded', 1250)
 
         response = self.client.get(reverse('home'))
 
-        self.assertContains(response, f'href="{reverse("goal_delete", args=[empty.pk])}"')
-        self.assertNotContains(response, reverse('goal_delete', args=[funded.pk]))
-        self.assertRegex(response.content.decode(), r'<button[^>]*\sdisabled[^>]*>Delete</button>')
+        self.assertContains(response, f'href="{reverse("goal_close", args=[empty.pk])}"')
+        self.assertNotContains(response, reverse('goal_close', args=[funded.pk]))
 
     def test_the_bottom_actions_follow_the_total_in_order(self):
         create_goal(self.saver, 'Holiday', 1250)
@@ -173,12 +172,23 @@ class HomeGoalsTests(TestCase):
         self.assertContains(response, 'Record money change')
         self.assertNotContains(response, f'href="{reverse("money_change")}"')
 
-    def test_deleting_the_last_goal_returns_the_saver_to_the_empty_state(self):
+    def test_closing_the_last_goal_returns_the_saver_to_the_empty_state(self):
         goal = create_goal(self.saver, 'Empty', 0)
 
-        self.client.post(reverse('goal_delete', args=[goal.pk]))
+        self.client.post(reverse('goal_close', args=[goal.pk]))
 
         response = self.client.get(reverse('home'))
         self.assertContains(response, 'You have no goals yet.')
         self.assertContains(response, 'Total: 0.00')
-        self.assertFalse(Goal.objects.filter(pk=goal.pk).exists())
+        self.assertIsNotNone(Goal.objects.get(pk=goal.pk).closed_at)
+
+    def test_a_closed_goal_leaves_the_list_and_the_total_is_unchanged(self):
+        create_goal(self.saver, 'Savings', 1250)
+        closing = create_goal(self.saver, 'Trip', 0)
+
+        self.client.post(reverse('goal_close', args=[closing.pk]))
+
+        response = self.client.get(reverse('home'))
+        self.assertNotContains(response, 'Trip (closed on')
+        self.assertNotContains(response, '<td>Trip</td>')
+        self.assertContains(response, 'Total: 12.50')

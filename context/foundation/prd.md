@@ -81,7 +81,7 @@ dozen).
 - The entry is rejected with an explanation if every goal balance is zero
 - Each affected goal's transaction history shows the entry
 
-# TODO: user stories for account creation, sign-in, password change, goal creation and deletion, deposits, withdrawals and maintenance fees — see Open Questions
+# TODO: user stories for account creation, sign-in, password change, goal creation and closing, deposits, withdrawals and maintenance fees — see Open Questions
 
 ## Functional Requirements
 
@@ -131,10 +131,11 @@ dozen).
   > Socrates: Counter-argument considered: "a starting amount with no transaction behind
   > it is unexplained money in the ledger." Resolution: revised — the starting amount is
   > recorded as an initial deposit, so every balance is explained by its transactions.
-- FR-007: Saver can delete a goal whose balance is zero. A saver's own goal deletion is limited to a zero balance; admin account deletion (FR-005) is the only route that removes goals regardless of balance. Priority: must-have
+- FR-007: Saver can close a goal whose balance is zero. A closed goal leaves the active list, accepts no further entries and cannot be reopened; its transactions stay on record, and the goal is renamed `<name> (closed on <date>)` so its original name can be reused. Admin account deletion (FR-005) is the only route that removes goals. Priority: must-have
   > Socrates: Counter-arguments considered (deletion destroys audit history; archive
   > would be safer; the zero-balance precondition pushes work onto the saver).
-  > Resolution: stands as written.
+  > Resolution: superseded by closing. The goal is kept on record rather than removed, so
+  > the audit history survives and the zero-balance precondition stays.
 - FR-008: Saver can see the current balance of every goal and the total across all goals. Priority: must-have
   > Socrates: Counter-arguments considered (the total invites a reconciliation the app
   > can't perform; a total exceeds "extremely simple"). Resolution: stands as written.
@@ -144,7 +145,7 @@ dozen).
   > Resolution: stands as written.
 
   > Dropped after Socrates: the requirement that a saver create at least one goal before
-  > using the product. It doesn't remove the zero-goal empty state — goal deletion can
+  > using the product. It doesn't remove the zero-goal empty state — closing a goal can
   > return a saver to it — so the forced onboarding step buys nothing. Consequence: the
   > product must handle the zero-goal state as a first-class empty state.
 
@@ -259,8 +260,8 @@ the account unrecoverable; the only remedy is deletion by the admin and re-creat
   deliberate design; it keeps the product tiny and avoids the hardest part.
 - **No editing or deleting past deposits and withdrawals** — recorded history is
   append-only; a mistake is corrected with a new entry. Exception: admin account deletion
-  (FR-005) removes a saver with all their goals and transactions regardless of balance; a
-  saver's own goal deletion stays limited to a zero balance (FR-007).
+  (FR-005) removes a saver with all their goals and transactions regardless of balance;
+  closing a zero-balance goal (FR-007) keeps its transactions on record.
 - **No saver-supplied or back-dated transaction dates** — entries are timestamped when
   recorded, so a late entry cannot retroactively change a past interest split.
 - **No charts, summaries, reports or exports** — the interface shows goal balances, the

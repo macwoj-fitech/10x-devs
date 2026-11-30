@@ -9,8 +9,11 @@ class Goal(models.Model):
         on_delete=models.PROTECT,
         related_name='goals',
     )
-    name = models.CharField(max_length=100)
+    # Wider than the form's 100 so a closed goal's "(closed on <date>)" suffix always fits.
+    name = models.CharField(max_length=150)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Server-set by close_goal; NULL means the goal is active.
+    closed_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ['created_at', 'id']
