@@ -358,9 +358,9 @@ goals deleted before this change are already gone.
 
 #### Automated
 
-- [x] 3.1 No stale deletion references: `grep -rn "delete_goal\|goal_delete\|goal_for_deletion" ledger AGENTS.md context/foundation` returns nothing
-- [x] 3.2 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 3.1 No stale deletion references: `grep -rn "delete_goal\|goal_delete\|goal_for_deletion" ledger AGENTS.md context/foundation` returns nothing — a6660f5
+- [x] 3.2 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — a6660f5
 
 #### Manual
 
-- [x] 3.3 PRD FR-007, the non-goal, AGENTS.md and test-plan risk #1 read consistently with the shipped behaviour
+- [x] 3.3 PRD FR-007, the non-goal, AGENTS.md and test-plan risk #1 read consistently with the shipped behaviour — a6660f5

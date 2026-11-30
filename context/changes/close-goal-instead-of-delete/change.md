@@ -1,7 +1,7 @@
 ---
 change_id: close-goal-instead-of-delete
 title: Saver closes a zero-balance goal instead of deleting it
-status: implementing
+status: implemented
 created: 2026-11-30
 updated: 2026-11-30
 archived_at: null
