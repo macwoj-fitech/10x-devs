@@ -343,24 +343,24 @@ goals deleted before this change are already gone.
 
 #### Automated
 
-- [x] 2.1 View and home tests pass: `scripts/test.sh ledger.tests.test_goal_closing ledger.tests.test_home_goals ledger.tests.test_kitchen_sink`
-- [x] 2.2 Whole gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
-- [x] 2.3 `scripts/check.sh --deploy` passes
+- [x] 2.1 View and home tests pass: `scripts/test.sh ledger.tests.test_goal_closing ledger.tests.test_home_goals ledger.tests.test_kitchen_sink` — c598a79
+- [x] 2.2 Whole gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — c598a79
+- [x] 2.3 `scripts/check.sh --deploy` passes — c598a79
 
 #### Manual
 
-- [x] 2.4 On `/ui/kitchen-sink/` (DEBUG on) the Close column renders with the same states as before
-- [x] 2.5 With `runserver`: create a goal with 0.00, close it from home; it disappears, the success notice shows, and a new goal with the same name can be created
-- [x] 2.6 Create, fund and fully withdraw a goal, then close it; the Close link is offered only at zero
-- [x] 2.7 Closing two same-named goals on the same day shows `(2)` on the second (verify in the shell or DB)
+- [x] 2.4 On `/ui/kitchen-sink/` (DEBUG on) the Close column renders with the same states as before — c598a79
+- [x] 2.5 With `runserver`: create a goal with 0.00, close it from home; it disappears, the success notice shows, and a new goal with the same name can be created — c598a79
+- [x] 2.6 Create, fund and fully withdraw a goal, then close it; the Close link is offered only at zero — c598a79
+- [x] 2.7 Closing two same-named goals on the same day shows `(2)` on the second (verify in the shell or DB) — c598a79
 
 ### Phase 3: Docs and verification
 
 #### Automated
 
-- [ ] 3.1 No stale deletion references: `grep -rn "delete_goal\|goal_delete\|goal_for_deletion" ledger AGENTS.md context/foundation` returns nothing
-- [ ] 3.2 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 3.1 No stale deletion references: `grep -rn "delete_goal\|goal_delete\|goal_for_deletion" ledger AGENTS.md context/foundation` returns nothing
+- [x] 3.2 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 3.3 PRD FR-007, the non-goal, AGENTS.md and test-plan risk #1 read consistently with the shipped behaviour
+- [x] 3.3 PRD FR-007, the non-goal, AGENTS.md and test-plan risk #1 read consistently with the shipped behaviour

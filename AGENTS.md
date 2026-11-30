@@ -33,11 +33,11 @@ before touching money-splitting or account logic:
 - Deposits/withdrawals are per-goal only (no proportional split); a goal's starting
   amount is recorded as its first deposit, not a bare opening balance.
 - Transactions are **append-only** — no editing/deleting past entries, no
-  saver-supplied or back-dated timestamps. Two exceptions: (1) a saver deleting a goal
-  whose balance is zero also deletes that goal's transactions, and only then (see
-  `ledger.goals.delete_goal`); (2) admin account deletion removes a saver together with
-  all their goals and transactions, regardless of balance (see
-  `ledger/accounts.py:delete_saver_account`). A saver's own goal deletion stays zero-balance only.
+  saver-supplied or back-dated timestamps. A saver closes a zero-balance goal with
+  `ledger.goals.close_goal`: its transactions are kept, it is renamed with a "closed on <date>"
+  suffix, and closed goals are excluded from all active reads and splits. The one exception is
+  admin account deletion, which removes a saver together with all their goals and transactions,
+  regardless of balance (see `ledger/accounts.py:delete_saver_account`).
 - Withdrawals and fee splits must never drive a goal balance negative.
 
 ## Access control model

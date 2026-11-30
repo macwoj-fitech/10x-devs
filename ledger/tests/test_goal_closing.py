@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
-from django.urls import NoReverseMatch, reverse
+from django.urls import Resolver404, resolve, reverse
 
 from ledger.accounts import delete_saver_account
 from ledger.goals import (
@@ -251,9 +251,9 @@ class CloseGoalViewTests(TestCase):
         self.assertEqual(self.client.post(self._url(goal.pk)).status_code, 404)
         self.assertEqual(Goal.objects.get(pk=goal.pk).name, closed_name)
 
-    def test_the_old_delete_route_no_longer_resolves(self):
-        with self.assertRaises(NoReverseMatch):
-            reverse('goal_delete', args=[1])
+    def test_the_old_delete_path_no_longer_resolves(self):
+        with self.assertRaises(Resolver404):
+            resolve('/goals/1/delete/')
 
     def test_anonymous_get_and_post_redirect_to_login(self):
         goal = create_goal(self.saver, 'Anon', 0)
