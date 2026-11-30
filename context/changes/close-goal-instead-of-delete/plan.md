@@ -321,6 +321,9 @@ goals deleted before this change are already gone.
 - Lock-before-read pattern: `ledger/goals.py:61-75` (`delete_goal`), `ledger/goals.py` (`apply_movements`)
 - Lessons: `context/foundation/lessons.md` (run `scripts/verify.sh` synchronously; clear stale `.pyc`
   after a break-check restore)
+- Out-of-plan addendum: commit `85c4f50` (movements table spacing: `.form-table` in
+  `ledger/static/ledger/components.css`, class on `ledger/templates/ledger/money.html`) landed in this
+  change's range. It is not part of S-13.
 
 ## Progress
 

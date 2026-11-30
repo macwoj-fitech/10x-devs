@@ -145,7 +145,8 @@ dozen).
   > Resolution: stands as written.
 
   > Dropped after Socrates: the requirement that a saver create at least one goal before
-  >   using the product. It doesn't remove the zero-goal empty state — closing a goal can  > return a saver to it — so the forced onboarding step buys nothing. Consequence: the
+  > using the product. It doesn't remove the zero-goal empty state — closing a goal can
+  > return a saver to it — so the forced onboarding step buys nothing. Consequence: the
   > product must handle the zero-goal state as a first-class empty state.
 
 ### Money movements

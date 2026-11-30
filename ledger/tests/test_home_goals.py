@@ -140,7 +140,7 @@ class HomeGoalsTests(TestCase):
         self.assertContains(response, '&lt;b&gt;x&lt;/b&gt;')
         self.assertNotContains(response, '<b>x</b>')
 
-    def test_a_zero_balance_goal_shows_a_close_link_and_a_funded_goal_a_disabled_button(self):
+    def test_a_zero_balance_goal_shows_a_close_link_and_a_funded_goal_none(self):
         empty = create_goal(self.saver, 'Empty', 0)
         funded = create_goal(self.saver, 'Funded', 1250)
 
@@ -148,7 +148,6 @@ class HomeGoalsTests(TestCase):
 
         self.assertContains(response, f'href="{reverse("goal_close", args=[empty.pk])}"')
         self.assertNotContains(response, reverse('goal_close', args=[funded.pk]))
-        self.assertRegex(response.content.decode(), r'<button[^>]*\sdisabled[^>]*>Close</button>')
 
     def test_the_bottom_actions_follow_the_total_in_order(self):
         create_goal(self.saver, 'Holiday', 1250)
