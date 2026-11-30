@@ -17,9 +17,9 @@ from ledger.goals import (
     apply_fee,
     apply_interest,
     apply_movements,
+    close_goal,
     create_goal,
-    delete_goal,
-    goal_for_deletion,
+    goal_for_closing,
     goals_with_balances,
 )
 from ledger.money import to_decimal
@@ -43,8 +43,8 @@ def kitchen_sink(request):
     if not settings.DEBUG:
         raise Http404
     goals = [
-        {"name": "Holiday", "balance": "1450.00", "deletable": False},
-        {"name": "Car", "balance": "0.00", "deletable": True},
+        {"name": "Holiday", "balance": "1450.00", "closable": False},
+        {"name": "Car", "balance": "0.00", "closable": True},
     ]
     return render(request, "ledger/kitchen_sink.html", {"goals": goals})
 
@@ -92,8 +92,8 @@ class HomeView(SaverRequiredMixin, TemplateView):
                     "pk": goal.pk,
                     "name": goal.name,
                     "balance": to_decimal(goal.balance_minor),
-                    # Display only; delete_goal re-checks the balance under lock.
-                    "deletable": goal.balance_minor == 0,
+                    # Display only; close_goal re-checks the balance under lock.
+                    "closable": goal.balance_minor == 0,
                 }
                 for goal in goals
             ],
@@ -188,7 +188,7 @@ class EntryView(SaverRequiredMixin, View):
         return redirect("money_change")
   
   
-class GoalDeleteView(SaverRequiredMixin, View):
+class GoalCloseView(SaverRequiredMixin, View):
     http_method_names = ["get", "post"]
 
     def get(self, request, pk, *args, **kwargs):
@@ -196,16 +196,17 @@ class GoalDeleteView(SaverRequiredMixin, View):
 
     def post(self, request, pk, *args, **kwargs):
         try:
-            delete_goal(request.user, pk)
+            close_goal(request.user, pk)
         except GoalNotFound:
             raise Http404 from None
         except GoalNotEmpty:
             # Re-read so the refusal reflects the balance now stored, not the one the page showed.
             return self._render_confirmation(request, pk)
+        messages.success(request, "Goal closed.")
         return redirect("home")
 
     def _render_confirmation(self, request, pk):
-        found = goal_for_deletion(request.user, pk)
+        found = goal_for_closing(request.user, pk)
         if found is None:
             raise Http404 from None
         goal, balance_minor, transaction_count = found
@@ -213,6 +214,6 @@ class GoalDeleteView(SaverRequiredMixin, View):
             "goal": goal,
             "balance": to_decimal(balance_minor),
             "transaction_count": transaction_count,
-            "can_delete": balance_minor == 0,
+            "can_close": balance_minor == 0,
         }
-        return render(request, "ledger/goal_delete.html", context)
+        return render(request, "ledger/goal_close.html", context)

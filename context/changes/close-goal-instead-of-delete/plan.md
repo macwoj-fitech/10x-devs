@@ -330,29 +330,29 @@ goals deleted before this change are already gone.
 
 #### Automated
 
-- [x] 1.1 Migration generated and applies cleanly on MariaDB 10.5: `scripts/check.sh` and `scripts/test.sh`
-- [x] 1.2 No model drift: `scripts/check.sh` reports no issues
-- [x] 1.3 New service tests pass: `scripts/test.sh ledger.tests.test_goal_closing`
-- [x] 1.4 Lint and type checks pass: `scripts/lint.sh`, `scripts/typecheck.sh`
+- [x] 1.1 Migration generated and applies cleanly on MariaDB 10.5: `scripts/check.sh` and `scripts/test.sh` — 6c382af
+- [x] 1.2 No model drift: `scripts/check.sh` reports no issues — 6c382af
+- [x] 1.3 New service tests pass: `scripts/test.sh ledger.tests.test_goal_closing` — 6c382af
+- [x] 1.4 Lint and type checks pass: `scripts/lint.sh`, `scripts/typecheck.sh` — 6c382af
 
 #### Manual
 
-- [x] 1.5 Reviewer reads `close_goal` and confirms the lock is taken before the balance read and the rename and `closed_at` write sit in the same atomic block
+- [x] 1.5 Reviewer reads `close_goal` and confirms the lock is taken before the balance read and the rename and `closed_at` write sit in the same atomic block — 6c382af
 
 ### Phase 2: Close flow in the UI
 
 #### Automated
 
-- [ ] 2.1 View and home tests pass: `scripts/test.sh ledger.tests.test_goal_closing ledger.tests.test_home_goals ledger.tests.test_kitchen_sink`
-- [ ] 2.2 Whole gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
-- [ ] 2.3 `scripts/check.sh --deploy` passes
+- [x] 2.1 View and home tests pass: `scripts/test.sh ledger.tests.test_goal_closing ledger.tests.test_home_goals ledger.tests.test_kitchen_sink`
+- [x] 2.2 Whole gate passes: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 2.3 `scripts/check.sh --deploy` passes
 
 #### Manual
 
-- [ ] 2.4 On `/ui/kitchen-sink/` (DEBUG on) the Close column renders with the same states as before
-- [ ] 2.5 With `runserver`: create a goal with 0.00, close it from home; it disappears, the success notice shows, and a new goal with the same name can be created
-- [ ] 2.6 Create, fund and fully withdraw a goal, then close it; the Close link is offered only at zero
-- [ ] 2.7 Closing two same-named goals on the same day shows `(2)` on the second (verify in the shell or DB)
+- [x] 2.4 On `/ui/kitchen-sink/` (DEBUG on) the Close column renders with the same states as before
+- [x] 2.5 With `runserver`: create a goal with 0.00, close it from home; it disappears, the success notice shows, and a new goal with the same name can be created
+- [x] 2.6 Create, fund and fully withdraw a goal, then close it; the Close link is offered only at zero
+- [x] 2.7 Closing two same-named goals on the same day shows `(2)` on the second (verify in the shell or DB)
 
 ### Phase 3: Docs and verification
 

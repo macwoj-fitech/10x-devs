@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import NoReverseMatch, reverse
 
 from ledger.accounts import delete_saver_account
 from ledger.goals import (
@@ -175,3 +176,108 @@ class CloseGoalTests(TestCase):
         goal.refresh_from_db()
         self.assertIsNone(goal.closed_at)
         self.assertEqual(goal.name, 'Fragile')
+
+
+class CloseGoalViewTests(TestCase):
+    def setUp(self):
+        self.saver = User.objects.create_user(username='close-view-saver', password='unused')
+        self.other = User.objects.create_user(username='close-view-other', password='unused')
+        self.client.force_login(self.saver)
+
+    def _url(self, goal_pk):
+        return reverse('goal_close', args=[goal_pk])
+
+    def test_get_shows_name_and_transaction_count_and_closes_nothing(self):
+        goal = create_goal(self.saver, 'Holiday', 900)
+        apply_movements(self.saver, deposits={}, withdrawals={goal.pk: 900})
+
+        response = self.client.get(self._url(goal.pk))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Holiday')
+        self.assertContains(response, '2 transactions')
+        self.assertContains(response, '>Close</button>')
+        self.assertContains(response, 'Back to goals')
+        self.assertIsNone(Goal.objects.get(pk=goal.pk).closed_at)
+
+    def test_post_closes_zero_balance_goal_and_redirects_home_with_a_notice(self):
+        goal = create_goal(self.saver, 'Done', 0)
+
+        response = self.client.post(self._url(goal.pk), follow=True)
+
+        self.assertRedirects(response, reverse('home'))
+        self.assertContains(response, 'Goal closed.')
+        self.assertIsNotNone(Goal.objects.get(pk=goal.pk).closed_at)
+
+    def test_post_on_non_zero_goal_refuses_and_closes_nothing(self):
+        goal = create_goal(self.saver, 'Still funded', 4200)
+
+        response = self.client.post(self._url(goal.pk))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Only goals with a zero balance can be closed.')
+        self.assertNotContains(response, '>Close</button>')
+        goal.refresh_from_db()
+        self.assertIsNone(goal.closed_at)
+        self.assertEqual(Transaction.objects.filter(goal=goal).count(), 1)
+
+    def test_get_on_non_zero_goal_shows_refusal_without_close_button(self):
+        goal = create_goal(self.saver, 'Funded', 4200)
+
+        response = self.client.get(self._url(goal.pk))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Only goals with a zero balance can be closed.')
+        self.assertNotContains(response, '>Close</button>')
+
+    def test_missing_goal_returns_404_for_get_and_post(self):
+        self.assertEqual(self.client.get(self._url(999999)).status_code, 404)
+        self.assertEqual(self.client.post(self._url(999999)).status_code, 404)
+
+    def test_another_savers_goal_returns_404_and_writes_nothing(self):
+        goal = create_goal(self.other, 'Theirs', 0)
+
+        self.assertEqual(self.client.get(self._url(goal.pk)).status_code, 404)
+        self.assertEqual(self.client.post(self._url(goal.pk)).status_code, 404)
+        goal.refresh_from_db()
+        self.assertIsNone(goal.closed_at)
+
+    def test_already_closed_goal_returns_404_and_keeps_its_closed_name(self):
+        goal = create_goal(self.saver, 'Old', 0)
+        close_goal(self.saver, goal.pk)
+        closed_name = Goal.objects.get(pk=goal.pk).name
+
+        self.assertEqual(self.client.get(self._url(goal.pk)).status_code, 404)
+        self.assertEqual(self.client.post(self._url(goal.pk)).status_code, 404)
+        self.assertEqual(Goal.objects.get(pk=goal.pk).name, closed_name)
+
+    def test_the_old_delete_route_no_longer_resolves(self):
+        with self.assertRaises(NoReverseMatch):
+            reverse('goal_delete', args=[1])
+
+    def test_anonymous_get_and_post_redirect_to_login(self):
+        goal = create_goal(self.saver, 'Anon', 0)
+        self.client.logout()
+
+        for response in (self.client.get(self._url(goal.pk)), self.client.post(self._url(goal.pk))):
+            self.assertEqual(response.status_code, 302)
+            self.assertIn(reverse('login'), response['Location'])
+        goal.refresh_from_db()
+        self.assertIsNone(goal.closed_at)
+
+    def test_stale_movement_for_a_goal_closed_in_between_is_refused_and_records_nothing(self):
+        goal = create_goal(self.saver, 'Stale', 0)
+        # The money page was loaded before the close, so the POST sees the goal as still active.
+        stale_goals = goals_with_balances(self.saver)
+        close_goal(self.saver, goal.pk)
+        before = Transaction.objects.count()
+
+        with patch('ledger.views.goals_with_balances', return_value=stale_goals):
+            response = self.client.post(
+                reverse('movements'),
+                {f'action_{goal.pk}': 'deposit', f'amount_{goal.pk}': '10'},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Unknown goal.')
+        self.assertEqual(Transaction.objects.count(), before)

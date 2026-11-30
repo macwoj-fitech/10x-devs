@@ -34,10 +34,10 @@ class KitchenSinkTests(TestCase):
         self.assertContains(response, "N/A: server-rendered page, no async loading.")
 
     @override_settings(DEBUG=True)
-    def test_the_dashboard_sample_shows_goal_rows_with_a_delete_action(self):
+    def test_the_dashboard_sample_shows_goal_rows_with_a_close_action(self):
         response = self.client.get(reverse("kitchen-sink"))
 
-        self.assertContains(response, "Delete")
+        self.assertContains(response, "Close")
         self.assertContains(response, "Total:")
 
     @override_settings(DEBUG=True)

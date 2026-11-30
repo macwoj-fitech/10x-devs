@@ -10,14 +10,14 @@
 <h2>Default</h2>
 <table class="data-table">
   <thead>
-    <tr><th>Goal</th><th>Balance</th><th class="col-action">Delete</th></tr>
+    <tr><th>Goal</th><th>Balance</th><th class="col-action">Close</th></tr>
   </thead>
   <tbody>
     {% for goal in goals %}
     <tr>
       <td>{{ goal.name }}</td>
       <td>{{ goal.balance }}</td>
-      <td>{% if goal.deletable %}<a class="btn" href="#">Delete</a>{% else %}<button type="button" class="btn" disabled>Delete</button>{% endif %}</td>
+      <td>{% if goal.closable %}<a class="btn" href="#">Close</a>{% else %}<button type="button" class="btn" disabled>Close</button>{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>

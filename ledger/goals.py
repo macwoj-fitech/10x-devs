@@ -51,14 +51,6 @@ def _balance_and_count(goal: Goal) -> tuple[int, int]:
     return totals['balance'], totals['count']
 
 
-def goal_for_deletion(saver: AbstractBaseUser, goal_id: int) -> tuple[Goal, int, int] | None:
-    goal = Goal.objects.filter(saver=saver, pk=goal_id, closed_at__isnull=True).first()
-    if goal is None:
-        return None
-    balance_minor, count = _balance_and_count(goal)
-    return goal, balance_minor, count
-
-
 def goal_for_closing(saver: AbstractBaseUser, goal_id: int) -> tuple[Goal, int, int] | None:
     goal = Goal.objects.filter(saver=saver, pk=goal_id, closed_at__isnull=True).first()
     if goal is None:
@@ -93,23 +85,6 @@ def close_goal(saver: AbstractBaseUser, goal_id: int) -> Goal:
         goal.closed_at = timezone.now()
         goal.save(update_fields=['name', 'closed_at'])
     return goal
-
-
-def delete_goal(saver: AbstractBaseUser, goal_id: int) -> int:
-    with transaction.atomic():
-        # Lock before the balance read, as apply_movements does.
-        goal = Goal.objects.select_for_update().filter(
-            saver=saver, pk=goal_id, closed_at__isnull=True,
-        ).first()
-        if goal is None:
-            raise GoalNotFound
-        balance_minor, count = _balance_and_count(goal)
-        if balance_minor != 0:
-            raise GoalNotEmpty(balance_minor)
-        # Transaction.goal is PROTECT, so the history goes first, in the same atomic block.
-        Transaction.objects.filter(goal=goal).delete()
-        goal.delete()
-    return count
 
 
 def apply_movements(

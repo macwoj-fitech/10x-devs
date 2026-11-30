@@ -1,0 +1,20 @@
+{% extends "ledger/base.html" %}
+
+{% block title %}Close goal{% endblock %}
+
+{% block content %}
+<h1 class="page-header">Close goal: {{ goal.name }}</h1>
+<div class="card">
+<p>Balance: {{ balance }}</p>
+{% if can_close %}
+<p>The goal leaves your list and accepts no further entries. Its {{ transaction_count }} transaction{{ transaction_count|pluralize }} stay on record, and the goal is renamed with a "closed on &lt;date&gt;" suffix so its name can be used again. Closing cannot be undone.</p>
+<form method="post" action="{% url 'goal_close' goal.pk %}">
+  {% csrf_token %}
+  <button type="submit" class="btn">Close</button>
+</form>
+{% else %}
+<p>Only goals with a zero balance can be closed. This goal still has a balance, so nothing was closed.</p>
+{% endif %}
+</div>
+<p><a class="btn" href="{% url 'home' %}">Back to goals</a></p>
+{% endblock %}
