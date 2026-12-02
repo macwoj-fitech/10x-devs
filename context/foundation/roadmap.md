@@ -43,7 +43,7 @@ milestone_status: open
     `infrastructure.md` "Getting Started → Phase 2 — promote to CD".
   - MS-02: Deposits carry a place (a saver-managed list; a place can be retired only when it holds
     no money, and later reactivated) and a saver-supplied date and time; every withdrawal names the
-    place it comes from; the saver can look up the minimum and maximum amount deposited on a given
+    place it comes from and takes the same date and time; the saver can look up the minimum and maximum amount deposited on a given
     date at any current or past place. Goal deletion becomes closing, so a closed goal's deposits
     and places stay on record. Money recorded before places exist is discarded — a full data reset,
     accepted because the hosted deployment holds only mocked data.
@@ -95,7 +95,7 @@ milestone matters if it does not work.
 | S-09 | `admin-user-list-and-deletion`     | Admin lists usernames and deletes a saver with all their goals and transactions | F-02, S-01, S-04  | FR-004, FR-005                  | done |
 | S-10 | `auto-deploy-on-merge`             | Operator merges to `main` and the live server updates without an SSH session    | F-01              | MS-01                           | done |
 | S-13 | `close-goal-instead-of-delete`     | Saver closes a goal whose balance is zero, and its transactions stay on record  | S-08              | FR-007, MS-02                   | done |
-| S-07 | `add-place-and-time-where-money-is-deposited` | Saver manages places, deposits and withdraws per place with a saver-entered deposit time, records interest or a fee against one place, and checks the min and max deposited per place on a date | S-06, S-13 | FR-010 to FR-013, MS-02, MS-05 | in-progress |
+| S-07 | `add-place-and-time-where-money-is-deposited` | Saver manages places, deposits and withdraws per place with a saver-entered deposit and withdrawal time, records interest or a fee against one place, and checks the min and max deposited per place on a date | S-06, S-13 | FR-010 to FR-013, MS-02, MS-05 | in-progress |
 | S-11 | `goal-transaction-history`         | Saver can check a single or all (account global) goal history in order - present and past | S-07 | FR-009, MS-03          | proposed |
 | S-12 | `transaction-message`              | Saver attaches a message to every starting amount, deposit, withdrawal, fee and interest entry | S-11       | MS-04       | proposed |
 
@@ -387,7 +387,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 ### S-07: Saver manages places, records placed deposits and withdrawals, splits interest and fees per place, and looks up min/max deposits by date
 
 - **Outcome:** Saver keeps a list of places; every deposit (including a starting amount) and
-  withdrawal names one, deposits carry a saver-entered date and time, and a withdrawal is capped by
+  withdrawal names one, deposits and withdrawals carry a saver-entered date and time, and a withdrawal is capped by
   the goal's balance in that place. Interest and fees are recorded against one active place and split
   only across the goals holding money there, in proportion to each goal's balance in that place.
   Saver can check the min and max of money deposited on any day at any current and past place.
@@ -400,10 +400,10 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 - **Unknowns:**
   - Decided 2026-11-26: a place of deposit is an entry in a saver-managed list. A place can be
     retired (past) only when it holds no money, and later reactivated (current again).
-  - Decided 2026-11-26: the deposit's date and time are entered by the saver, not stamped by the
-    server. This reverses the PRD's "no saver-supplied or back-dated timestamps" rule for deposits.
-    Withdrawals, interest and fees keep server time. Decided 2026-12-02: times are UTC and a future
-    time is refused; a per-saver local zone is parked.
+  - Decided 2026-11-26: the deposit's and the withdrawal's date and time are entered by the saver, not
+    stamped by the server. This reverses the PRD's "no saver-supplied or back-dated timestamps" rule for
+    deposits and withdrawals. Interest and fees keep server time. Decided 2026-12-02: times are UTC and a
+    future time is refused; a per-saver local zone is parked.
   - Decided 2026-11-26: every deposit and every withdrawal names a place, and a goal's starting
     amount — its first deposit — takes a place and a date and time too. A withdrawal is capped by
     that goal's balance in that place, not by its total balance.
@@ -417,7 +417,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
     goals holding money in that place; the rejection test is the place total only (zero place total
     rejects interest, a fee above the place total is rejected).
 - **Risk:** The widest slice in the milestone — places list, per-place balances, saver-entered
-  deposit time, a place on every withdrawal, place-scoped interest and fee, the per-date lookup and a
+  deposit and withdrawal time, a place on every withdrawal, place-scoped interest and fee, the per-date lookup and a
   home goal × place matrix — planned as six phases on one branch. Back-dating is the hazard. Interest
   and fee splits resolve against balances at the instant of recording, so a deposit dated in the past
   still changes the balance only from the moment it is recorded and never rewrites a split already
@@ -487,7 +487,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 | S-09       | `admin-user-list-and-deletion`      | Admin lists usernames and deletes a saver with all their data       | no                    | Waits on F-02, S-01, S-04                             |
 | S-10       | `auto-deploy-on-merge`              | Auto-deploy to FROG on merge to main, gated on CI                   | no                    | Waits on F-01; operator-facing, traces to MS-01       |
 | S-13       | `close-goal-instead-of-delete`      | Close a zero-balance goal instead of deleting it; keep its transactions | yes               | Run `/10x-plan close-goal-instead-of-delete`; replaces S-08's delete |
-| S-07       | `add-place-and-time-where-money-is-deposited` | Places, placed deposits/withdrawals, saver-supplied deposit time, place-scoped interest and fee, per-date min/max lookup (absorbs former S-14) | no | Waits on S-06 and S-13; planned (6 phases); resets existing data incl. saver accounts |
+| S-07       | `add-place-and-time-where-money-is-deposited` | Places, placed deposits/withdrawals, saver-supplied deposit and withdrawal time, place-scoped interest and fee, per-date min/max lookup (absorbs former S-14) | no | Waits on S-06 and S-13; planned (6 phases); resets existing data incl. saver accounts |
 | S-11       | `goal-transaction-history`          | History of one goal or all goals, including closed goals            | no                    | Waits on S-07                                         |
 | S-12       | `transaction-message`               | Message on every starting amount, deposit, withdrawal, fee and interest | no                | Waits on S-11; needs a PRD FR first                   |
 
@@ -510,7 +510,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
    any model registered with it, so the goal and transaction models must stay unregistered for the
    PRD's privacy guardrail to hold. Replacing it with a purpose-built console is parked (see
    Parked) as the next thing to pick up after the two saver-side items. Owner: user. Block: none.
-5. **Which PRD and AGENTS.md rules change with MS-02 to MS-05?** — Still open. Deposits get a
+5. **Which PRD and AGENTS.md rules change with MS-02 to MS-05?** — Still open. Deposits and withdrawals get a
    saver-supplied date and time, which contradicts the PRD's no-back-dating rule. Goal deletion
    becomes closing, which changes FR-007 and the append-only exception in AGENTS.md. Every deposit
    and withdrawal names a place, and interest and fees split over one place's money, which changes
@@ -533,7 +533,7 @@ PRD non-goal means revising the PRD first.
 - **Reset a forgotten password by email** — Why parked: PRD §Non-Goals rules out any password reset
   and any email, and AGENTS.md tells agents not to add either. Unparking it means revising those PRD
   sections first. **Second thing to pick up if time allows.**
-- **Saver local time zone for deposit dates** — Why parked: S-07 enters and shows deposit times in UTC
+- **Saver local time zone for deposit dates** — Why parked: S-07 enters and shows deposit and withdrawal times in UTC
   (decided 2026-12-02), so a saver far from UTC sees UTC calendar days in the deposit lookup. Picking it
   up means a per-saver zone setting plus `CONVERT_TZ` (MariaDB time-zone tables on the VPS) for the
   per-date lookup.

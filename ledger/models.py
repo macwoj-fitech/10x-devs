@@ -65,7 +65,7 @@ class Transaction(models.Model):
         blank=True,
         editable=False,
     )
-    # Saver-entered time of a deposit; NULL for every other kind.
+    # Saver-entered time of a deposit or withdrawal; NULL for interest and fees.
     occurred_at = models.DateTimeField(null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 

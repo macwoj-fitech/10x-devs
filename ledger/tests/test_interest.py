@@ -5,8 +5,9 @@ from django.db import IntegrityError, connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
-from ledger.goals import InterestRejected, apply_interest, apply_movements, create_goal
+from ledger.goals import InterestRejected, apply_interest
 from ledger.models import Transaction
+from ledger.tests.support import apply_movements, create_goal
 
 User = get_user_model()
 

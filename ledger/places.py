@@ -28,6 +28,10 @@ def places_with_totals(saver: AbstractBaseUser) -> list[Place]:
     return list(places)
 
 
+def active_places(saver: AbstractBaseUser) -> list[Place]:
+    return list(Place.objects.filter(saver=saver, retired_at__isnull=True))
+
+
 def goal_place_balances(saver: AbstractBaseUser) -> dict[tuple[int, int], int]:
     rows = (
         Transaction.objects.filter(

@@ -1,12 +1,16 @@
 import re
+from datetime import UTC, datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
+from ledger import goals
 from ledger.admin_identity import sync_admin_account
-from ledger.goals import create_goal, goals_with_balances
+from ledger.goals import goals_with_balances
 from ledger.models import Transaction
+from ledger.tests.support import create_goal, make_place
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -25,8 +29,9 @@ class HomeMovementsTests(TestCase):
         sync_admin_account('default')
         self.saver = User.objects.create_user(username=SAVER_USERNAME, password=SAVER_PASSWORD)
         self.client.force_login(self.saver)
-        self.holiday = create_goal(self.saver, 'Holiday', 1250)
-        self.car = create_goal(self.saver, 'Car', 300)
+        self.bank = make_place(self.saver, 'Bank')
+        self.holiday = goals.create_goal(self.saver, 'Holiday', 1250, place_id=self.bank.pk)
+        self.car = goals.create_goal(self.saver, 'Car', 300, place_id=self.bank.pk)
 
     def _balances(self, saver=None):
         return {
@@ -35,10 +40,23 @@ class HomeMovementsTests(TestCase):
         }
 
     def _row(self, goal, action, amount=''):
-        return {f'action_{goal.pk}': action, f'amount_{goal.pk}': amount}
+        return {
+            f'action_{goal.pk}': action,
+            f'amount_{goal.pk}': amount,
+            f'place_{goal.pk}': self.bank.pk,
+        }
 
     def _apply(self, **fields):
         return self.client.post(reverse('movements'), fields)
+
+    def _time(self, moment):
+        return {
+            'occurred_at_0': moment.day,
+            'occurred_at_1': moment.month,
+            'occurred_at_2': moment.year,
+            'occurred_at_3': moment.hour,
+            'occurred_at_4': moment.minute,
+        }
 
     def test_a_valid_batch_redirects_to_the_money_page_and_updates_both_balances(self):
         fields = {
@@ -81,10 +99,10 @@ class HomeMovementsTests(TestCase):
         errors = response.context['movements_form'].errors
         self.assertEqual(
             errors[f'amount_{self.car.pk}'],
-            ["Withdrawal exceeds the goal's balance."],
+            ["Withdrawal exceeds the goal's balance in Bank."],
         )
         self.assertNotIn(f'amount_{self.holiday.pk}', errors)
-        self.assertContains(response, "Withdrawal exceeds the goal&#x27;s balance.")
+        self.assertContains(response, "Withdrawal exceeds the goal&#x27;s balance in Bank.")
         self.assertEqual(self._balances(), {'Holiday': 1250, 'Car': 300})
         self.assertEqual(Transaction.objects.count(), 2)
 
@@ -186,7 +204,7 @@ class HomeMovementsTests(TestCase):
         thead = re.search(r'<thead>(.*?)</thead>', response.content.decode(), re.DOTALL)
         self.assertIsNotNone(thead)
         labels = re.findall(r'<th[^>]*>([^<]*)</th>', thead.group(1))
-        self.assertEqual(labels, ['Goal', 'Balance', 'Deposit/Withdraw', 'Amount'])
+        self.assertEqual(labels, ['Goal', 'Balance', 'Deposit/Withdraw', 'Place', 'Amount'])
 
     def test_the_matrix_uses_a_fixed_column_layout(self):
         # Error text in a cell must not resize the columns and move the header.
@@ -194,7 +212,7 @@ class HomeMovementsTests(TestCase):
             **self._row(self.holiday, 'none'),
             **self._row(self.car, 'withdrawal', '999.00'),
         )
-        self.assertContains(response, "Withdrawal exceeds the goal&#x27;s balance.")
+        self.assertContains(response, "Withdrawal exceeds the goal&#x27;s balance in Bank.")
 
     def test_each_row_defaults_to_dash_with_the_amount_disabled(self):
         response = self.client.get(reverse('money_change'))
@@ -263,3 +281,88 @@ class HomeMovementsTests(TestCase):
         response = self.client.get(reverse('movements'))
 
         self.assertEqual(response.status_code, 405)
+
+    def test_a_row_with_an_action_and_no_place_is_rejected_and_writes_nothing(self):
+        response = self._apply(**{
+            f'action_{self.holiday.pk}': 'deposit',
+            f'amount_{self.holiday.pk}': '1.00',
+            f'place_{self.holiday.pk}': '',
+            **self._row(self.car, 'none'),
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['movements_form'].errors[f'place_{self.holiday.pk}'],
+            ['Choose a place.'],
+        )
+        self.assertEqual(Transaction.objects.count(), 2)
+
+    def test_a_deposit_time_in_the_future_is_refused_on_the_time_field(self):
+        future = timezone.now() + timedelta(hours=1)
+
+        response = self._apply(
+            **self._row(self.holiday, 'deposit', '1.00'),
+            **self._row(self.car, 'none'),
+            **self._time(future),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['movements_form'].errors['occurred_at'],
+            ['The time cannot be in the future.'],
+        )
+        self.assertEqual(Transaction.objects.count(), 2)
+
+    def test_the_money_page_offers_the_places_and_the_deposit_time(self):
+        response = self.client.get(reverse('money_change'))
+
+        self.assertContains(response, '>Bank</option>')
+        self.assertContains(response, 'Deposit/withdraw date and time (UTC, blank = now)')
+
+    def test_with_no_active_place_the_money_page_redirects_to_places_with_a_notice(self):
+        newcomer = User.objects.create_user(username='no-place-saver', password='unused')
+        create_goal(newcomer, 'Empty', 0)
+        self.client.force_login(newcomer)
+
+        response = self.client.get(reverse('money_change'))
+
+        self.assertRedirects(response, reverse('places'), fetch_redirect_response=False)
+        self.assertContains(
+            self.client.get(reverse('places')),
+            'Add an active place before recording money changes.',
+        )
+
+    def test_a_deposit_time_in_day_month_year_hour_minute_is_stored_as_utc(self):
+        response = self._apply(
+            **self._row(self.holiday, 'deposit', '1.00'),
+            **self._row(self.car, 'none'),
+            **self._time(datetime(2020, 1, 1, 10, 30)),
+        )
+
+        self.assertRedirects(response, reverse('money_change'), fetch_redirect_response=False)
+        deposit = Transaction.objects.get(goal=self.holiday, amount_minor=100)
+        self.assertEqual(deposit.occurred_at, datetime(2020, 1, 1, 10, 30, tzinfo=UTC))
+
+    def test_an_impossible_or_partial_deposit_time_is_refused_and_writes_nothing(self):
+        cases = {
+            'the 31st of February': {
+                'occurred_at_0': 31, 'occurred_at_1': 2, 'occurred_at_2': 2020,
+                'occurred_at_3': 10, 'occurred_at_4': 30,
+            },
+            'hour 24': {
+                'occurred_at_0': 1, 'occurred_at_1': 1, 'occurred_at_2': 2020,
+                'occurred_at_3': 24, 'occurred_at_4': 0,
+            },
+            'only the day': {'occurred_at_0': 1},
+        }
+        for label, time_fields in cases.items():
+            with self.subTest(case=label):
+                response = self._apply(
+                    **self._row(self.holiday, 'deposit', '1.00'),
+                    **self._row(self.car, 'none'),
+                    **time_fields,
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertIn('occurred_at', response.context['movements_form'].errors)
+        self.assertEqual(Transaction.objects.count(), 2)

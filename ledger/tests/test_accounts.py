@@ -4,9 +4,9 @@ from django.test import TestCase, override_settings
 
 from ledger.accounts import delete_saver_account
 from ledger.admin_identity import sync_admin_account
-from ledger.goals import apply_movements, create_goal
 from ledger.models import Goal, Place, Transaction
 from ledger.places import create_place
+from ledger.tests.support import apply_movements, create_goal
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
 
 User = get_user_model()

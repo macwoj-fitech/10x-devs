@@ -4,8 +4,9 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from ledger.goals import FeeRejected, apply_fee, apply_interest, create_goal, goals_with_balances
+from ledger.goals import FeeRejected, apply_fee, apply_interest, goals_with_balances
 from ledger.models import Goal, Transaction
+from ledger.tests.support import create_goal
 
 User = get_user_model()
 

@@ -9,9 +9,11 @@ from django.views.generic import TemplateView, View
 from ledger.access import SaverRequiredMixin
 from ledger.forms import EntryForm, GoalForm, MovementsForm, PlaceForm, SaverAuthenticationForm
 from ledger.goals import (
+    DepositTimeInFuture,
     FeeRejected,
     GoalNotEmpty,
     GoalNotFound,
+    GoalRejected,
     InterestRejected,
     MovementRejected,
     apply_fee,
@@ -26,6 +28,7 @@ from ledger.money import to_decimal
 from ledger.places import (
     PlaceNotEmpty,
     PlaceNotFound,
+    active_places,
     create_place,
     places_with_totals,
     reactivate_place,
@@ -58,17 +61,19 @@ def kitchen_sink(request):
 
 
 NO_GOALS_NOTICE = "Create a goal before recording money changes."
+NO_PLACES_NOTICE = "Add an active place before recording money changes."
 
 
-def money_context(goals, *, movements_form=None, entry_form=None) -> dict:
+def money_context(goals, places, *, movements_form=None, entry_form=None) -> dict:
     if movements_form is None:
-        movements_form = MovementsForm(goals=goals)
+        movements_form = MovementsForm(goals=goals, places=places)
     return {
         "movement_rows": [
             {
                 "name": goal.name,
                 "balance": to_decimal(goal.balance_minor),
                 "action": movements_form[f"action_{goal.pk}"],
+                "place": movements_form[f"place_{goal.pk}"],
                 "amount": movements_form[f"amount_{goal.pk}"],
             }
             for goal in goals
@@ -78,14 +83,21 @@ def money_context(goals, *, movements_form=None, entry_form=None) -> dict:
     }
 
 
-def _render_money(request, goals, *, movements_form=None, entry_form=None):
-    context = money_context(goals, movements_form=movements_form, entry_form=entry_form)
+def _render_money(request, goals, places, *, movements_form=None, entry_form=None):
+    context = money_context(
+        goals, places, movements_form=movements_form, entry_form=entry_form,
+    )
     return render(request, "ledger/money.html", context)
 
 
 def _redirect_without_goals(request):
     messages.info(request, NO_GOALS_NOTICE)
     return redirect("home")
+
+
+def _redirect_without_places(request):
+    messages.info(request, NO_PLACES_NOTICE)
+    return redirect("places")
 
 
 class HomeView(SaverRequiredMixin, TemplateView):
@@ -114,16 +126,27 @@ class GoalCreateView(SaverRequiredMixin, View):
     http_method_names = ["get", "post"]
 
     def get(self, request, *args, **kwargs):
-        return self._render(request, GoalForm(saver=request.user))
+        form = GoalForm(saver=request.user, places=active_places(request.user))
+        return self._render(request, form)
 
     def post(self, request, *args, **kwargs):
-        form = GoalForm(request.POST, saver=request.user)
+        form = GoalForm(request.POST, saver=request.user, places=active_places(request.user))
         if not form.is_valid():
             return self._render(request, form)
         try:
             create_goal(
-                request.user, form.cleaned_data["name"], form.cleaned_data["starting_amount"],
+                request.user,
+                form.cleaned_data["name"],
+                form.cleaned_data["starting_amount"],
+                place_id=form.cleaned_data["place"],
+                occurred_at=form.cleaned_data["occurred_at"],
             )
+        except DepositTimeInFuture:
+            form.add_error("occurred_at", "The time cannot be in the future.")
+            return self._render(request, form)
+        except GoalRejected as rejected:
+            form.add_error("place", str(rejected))
+            return self._render(request, form)
         except IntegrityError as error:
             if "unique_goal_name_per_saver" not in str(error):
                 raise
@@ -144,7 +167,10 @@ class MoneyChangeView(SaverRequiredMixin, View):
         goals = goals_with_balances(request.user)
         if not goals:
             return _redirect_without_goals(request)
-        return render(request, "ledger/money.html", money_context(goals))
+        places = active_places(request.user)
+        if not places:
+            return _redirect_without_places(request)
+        return render(request, "ledger/money.html", money_context(goals, places))
 
 
 class MovementsView(SaverRequiredMixin, View):
@@ -154,21 +180,27 @@ class MovementsView(SaverRequiredMixin, View):
         goals = goals_with_balances(request.user)
         if not goals:
             return _redirect_without_goals(request)
-        form = MovementsForm(request.POST, goals=goals)
+        places = active_places(request.user)
+        if not places:
+            return _redirect_without_places(request)
+        form = MovementsForm(request.POST, goals=goals, places=places)
         if not form.is_valid():
-            return _render_money(request, goals, movements_form=form)
-        deposits, withdrawals = form.movements()
+            return _render_money(request, goals, places, movements_form=form)
+        deposits, withdrawals, occurred_at = form.movements()
         if not deposits and not withdrawals:
             form.add_error(None, "First pick Deposit/Withdraw option and enter a positive amount.")
-            return _render_money(request, goals, movements_form=form)
+            return _render_money(request, goals, places, movements_form=form)
         try:
-            apply_movements(request.user, deposits, withdrawals)
+            apply_movements(request.user, deposits, withdrawals, occurred_at=occurred_at)
+        except DepositTimeInFuture:
+            form.add_error("occurred_at", "The time cannot be in the future.")
+            return _render_money(request, goals, places, movements_form=form)
         except MovementRejected as rejected:
             for goal_id, message in rejected.errors.items():
                 field = f"amount_{goal_id}"
                 # No row to attach to if the goal was deleted after the page loaded.
                 form.add_error(field if field in form.fields else None, message)
-            return _render_money(request, goals, movements_form=form)
+            return _render_money(request, goals, places, movements_form=form)
         messages.success(request, "Money change recorded.")
         return redirect("money_change")
 
@@ -180,9 +212,12 @@ class EntryView(SaverRequiredMixin, View):
         goals = goals_with_balances(request.user)
         if not goals:
             return _redirect_without_goals(request)
+        places = active_places(request.user)
+        if not places:
+            return _redirect_without_places(request)
         form = EntryForm(request.POST)
         if not form.is_valid():
-            return _render_money(request, goals, entry_form=form)
+            return _render_money(request, goals, places, entry_form=form)
         amount_minor = form.amount_minor()
         try:
             if form.cleaned_data["entry_type"] == "fee":
@@ -191,7 +226,7 @@ class EntryView(SaverRequiredMixin, View):
                 apply_interest(request.user, amount_minor)
         except (InterestRejected, FeeRejected) as rejected:
             form.add_error(None, str(rejected))
-            return _render_money(request, goals, entry_form=form)
+            return _render_money(request, goals, places, entry_form=form)
         messages.success(request, "Money change recorded.")
         return redirect("money_change")
   

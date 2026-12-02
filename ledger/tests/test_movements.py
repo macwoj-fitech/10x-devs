@@ -1,10 +1,16 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
-from ledger.goals import MovementRejected, apply_movements, create_goal, goals_with_balances
+from ledger import goals
+from ledger.goals import DepositTimeInFuture, MovementRejected, goals_with_balances
 from ledger.models import Transaction
+from ledger.places import retire_place
+from ledger.tests.support import apply_movements, create_goal, default_place, make_place
 
 User = get_user_model()
 
@@ -35,7 +41,7 @@ class ApplyMovementsTests(TestCase):
 
         self.assertEqual(
             ctx.exception.errors,
-            {self.goal.pk: "Withdrawal exceeds the goal's balance."},
+            {self.goal.pk: "Withdrawal exceeds the goal's balance in Default place."},
         )
         self.assertEqual(self.total_of(self.goal), 1000)
 
@@ -122,7 +128,8 @@ class ApplyMovementsTests(TestCase):
         self.assertEqual(balance_seen_by_form, 1000)
 
         Transaction.objects.create(
-            goal=self.goal, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-600,
+            goal=self.goal, place=default_place(self.saver),
+            kind=Transaction.Kind.WITHDRAWAL, amount_minor=-600,
         )
 
         with self.assertRaises(MovementRejected):
@@ -144,3 +151,119 @@ class ApplyMovementsTests(TestCase):
             if 'SUM(' in sql and 'ledger_transaction' in sql
         )
         self.assertLess(lock_index, sum_index)
+
+
+class PlacedMovementsTests(TestCase):
+    """Per-place caps and place and time rules, through the real service with explicit places."""
+
+    def setUp(self):
+        self.saver = User.objects.create_user(username='placed-saver', password='unused')
+        self.other = User.objects.create_user(username='placed-other', password='unused')
+        self.bank = make_place(self.saver, 'Bank')
+        self.cash = make_place(self.saver, 'Cash')
+        self.goal = goals.create_goal(self.saver, 'Trip', 0)
+        goals.apply_movements(self.saver, {self.goal.pk: goals.Movement(self.bank.pk, 100)}, {})
+        goals.apply_movements(self.saver, {self.goal.pk: goals.Movement(self.cash.pk, 50)}, {})
+
+    def balance_in(self, place):
+        amounts = Transaction.objects.filter(goal=self.goal, place=place).values_list(
+            'amount_minor', flat=True,
+        )
+        return sum(amounts)
+
+    def test_withdrawal_up_to_the_place_balance_is_accepted(self):
+        goals.apply_movements(self.saver, {}, {self.goal.pk: goals.Movement(self.bank.pk, 100)})
+
+        self.assertEqual(self.balance_in(self.bank), 0)
+        self.assertEqual(self.balance_in(self.cash), 50)
+
+    def test_withdrawal_above_the_place_balance_is_refused_though_the_total_covers_it(self):
+        with self.assertRaises(MovementRejected) as ctx:
+            goals.apply_movements(self.saver, {}, {self.goal.pk: goals.Movement(self.bank.pk, 101)})
+
+        self.assertEqual(
+            ctx.exception.errors,
+            {self.goal.pk: "Withdrawal exceeds the goal's balance in Bank."},
+        )
+        self.assertEqual(self.balance_in(self.bank), 100)
+        self.assertEqual(self.balance_in(self.cash), 50)
+
+    def test_a_deposit_in_the_same_batch_does_not_raise_the_place_cap(self):
+        with self.assertRaises(MovementRejected) as ctx:
+            goals.apply_movements(
+                self.saver,
+                {self.goal.pk: goals.Movement(self.cash.pk, 100)},
+                {self.goal.pk: goals.Movement(self.cash.pk, 100)},
+            )
+
+        self.assertEqual(
+            ctx.exception.errors,
+            {self.goal.pk: "Withdrawal exceeds the goal's balance in Cash."},
+        )
+        self.assertEqual(self.balance_in(self.cash), 50)
+
+    def test_a_foreign_place_is_unknown_and_writes_nothing(self):
+        theirs = make_place(self.other, 'Theirs')
+
+        with self.assertRaises(MovementRejected) as ctx:
+            goals.apply_movements(self.saver, {self.goal.pk: goals.Movement(theirs.pk, 10)}, {})
+
+        self.assertEqual(ctx.exception.errors, {self.goal.pk: 'Unknown place.'})
+        self.assertEqual(Transaction.objects.filter(goal=self.goal).count(), 2)
+
+    def test_a_retired_place_refuses_movements_and_writes_nothing(self):
+        retired = make_place(self.saver, 'Old')
+        retire_place(self.saver, retired.pk)
+
+        with self.assertRaises(MovementRejected) as ctx:
+            goals.apply_movements(self.saver, {self.goal.pk: goals.Movement(retired.pk, 10)}, {})
+
+        self.assertEqual(ctx.exception.errors, {self.goal.pk: 'Old is retired.'})
+        self.assertEqual(Transaction.objects.filter(goal=self.goal).count(), 2)
+
+    def test_a_deposit_time_in_the_future_is_refused_and_writes_nothing(self):
+        with self.assertRaises(DepositTimeInFuture):
+            goals.apply_movements(
+                self.saver,
+                {self.goal.pk: goals.Movement(self.bank.pk, 10)},
+                {},
+                occurred_at=timezone.now() + timedelta(hours=1),
+            )
+
+        self.assertEqual(Transaction.objects.filter(goal=self.goal).count(), 2)
+
+    def test_a_blank_time_is_server_now_for_deposits_and_withdrawals(self):
+        before = timezone.now()
+
+        goals.apply_movements(
+            self.saver,
+            {self.goal.pk: goals.Movement(self.bank.pk, 10)},
+            {self.goal.pk: goals.Movement(self.cash.pk, 5)},
+        )
+
+        deposit = Transaction.objects.get(
+            goal=self.goal, kind=Transaction.Kind.DEPOSIT, amount_minor=10,
+        )
+        withdrawal = Transaction.objects.get(goal=self.goal, kind=Transaction.Kind.WITHDRAWAL)
+        for row in (deposit, withdrawal):
+            self.assertGreaterEqual(row.occurred_at, before)
+            self.assertLessEqual(row.occurred_at, timezone.now())
+
+    def test_a_saver_supplied_time_is_stored_on_deposits_and_withdrawals(self):
+        chosen = timezone.now() - timedelta(days=2)
+
+        goals.apply_movements(
+            self.saver,
+            {self.goal.pk: goals.Movement(self.bank.pk, 10)},
+            {self.goal.pk: goals.Movement(self.cash.pk, 5)},
+            occurred_at=chosen,
+        )
+
+        deposit = Transaction.objects.get(
+            goal=self.goal, kind=Transaction.Kind.DEPOSIT, amount_minor=10,
+        )
+        withdrawal = Transaction.objects.get(
+            goal=self.goal, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-5,
+        )
+        self.assertEqual(deposit.occurred_at, chosen)
+        self.assertEqual(withdrawal.occurred_at, chosen)

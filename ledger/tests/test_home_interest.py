@@ -4,8 +4,9 @@ from django.urls import reverse
 
 from ledger.admin_identity import sync_admin_account
 from ledger.forms import EntryForm
-from ledger.goals import create_goal, goals_with_balances
+from ledger.goals import goals_with_balances
 from ledger.models import Transaction
+from ledger.tests.support import create_goal, make_place
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -75,6 +76,7 @@ class HomeInterestTests(TestCase):
         self.assertEqual(sum(self.interest_rows().values_list('amount_minor', flat=True)), 100)
 
     def test_a_post_rejected_because_all_balances_are_zero_rerenders_with_error(self):
+        make_place(self.saver, 'Bank')
         create_goal(self.saver, 'Empty', 0)
 
         response = self._post('5.00')

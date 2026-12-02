@@ -70,6 +70,15 @@
   padding: var(--space-1) var(--space-2);
 }
 
+.date-parts {
+  align-items: center;
+  display: inline-flex;
+}
+
+.date-parts input {
+  width: 6ch;
+}
+
 .card button,
 .btn {
   background: var(--primary);

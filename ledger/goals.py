@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID, uuid4
 
 from django.contrib.auth.models import AbstractBaseUser
@@ -6,16 +8,50 @@ from django.db.models import Count, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from ledger.models import Goal, Transaction
+from ledger.models import Goal, Place, Transaction
 from ledger.money import split_fee_oldest_first, split_proportionally
 
 
-def create_goal(saver: AbstractBaseUser, name: str, starting_minor: int) -> Goal:
+@dataclass(frozen=True)
+class Movement:
+    place_id: int
+    amount_minor: int
+
+
+class DepositTimeInFuture(Exception):
+    pass
+
+
+class GoalRejected(Exception):
+    pass
+
+
+def create_goal(
+    saver: AbstractBaseUser,
+    name: str,
+    starting_minor: int,
+    place_id: int | None = None,
+    occurred_at: datetime | None = None,
+) -> Goal:
+    now = timezone.now()
+    if occurred_at is not None and occurred_at > now:
+        raise DepositTimeInFuture
     with transaction.atomic():
         goal = Goal.objects.create(saver=saver, name=name)
         if starting_minor > 0:
+            if place_id is None:
+                raise GoalRejected('Choose a place for the starting amount.')
+            place = Place.objects.select_for_update().filter(saver=saver, pk=place_id).first()
+            if place is None:
+                raise GoalRejected('Unknown place.')
+            if place.retired_at is not None:
+                raise GoalRejected(f'{place.name} is retired.')
             Transaction.objects.create(
-                goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=starting_minor,
+                goal=goal,
+                kind=Transaction.Kind.DEPOSIT,
+                amount_minor=starting_minor,
+                place=place,
+                occurred_at=occurred_at or now,
             )
     return goal
 
@@ -89,47 +125,80 @@ def close_goal(saver: AbstractBaseUser, goal_id: int) -> Goal:
 
 def apply_movements(
     saver: AbstractBaseUser,
-    deposits: dict[int, int],
-    withdrawals: dict[int, int],
+    deposits: dict[int, Movement],
+    withdrawals: dict[int, Movement],
+    occurred_at: datetime | None = None,
 ) -> None:
+    now = timezone.now()
+    if occurred_at is not None and occurred_at > now:
+        raise DepositTimeInFuture
+    entry_time = occurred_at or now
     requested = set(deposits) | set(withdrawals)
+    place_ids = {movement.place_id for movement in (*deposits.values(), *withdrawals.values())}
     errors: dict[int, str] = {}
     with transaction.atomic():
         # Locks come first: a balance read before them would not see a concurrent commit.
+        # Goals then places, the same order retire_place takes them in.
         locked = Goal.objects.select_for_update().filter(
             saver=saver, pk__in=requested, closed_at__isnull=True,
         ).order_by('pk')
         found = {goal.pk for goal in locked}
+        places = {
+            place.pk: place
+            for place in Place.objects.select_for_update().filter(
+                saver=saver, pk__in=place_ids,
+            ).order_by('pk')
+        }
         for goal_id in requested - found:
             errors[goal_id] = 'Unknown goal.'
 
         for amounts in (deposits, withdrawals):
-            for goal_id, amount in amounts.items():
-                if amount <= 0:
+            for goal_id, movement in amounts.items():
+                if goal_id not in found:
+                    continue
+                place = places.get(movement.place_id)
+                if place is None:
+                    errors.setdefault(goal_id, 'Unknown place.')
+                elif place.retired_at is not None:
+                    errors.setdefault(goal_id, f'{place.name} is retired.')
+                if movement.amount_minor <= 0:
                     errors.setdefault(goal_id, 'Amount must be positive.')
 
-        for goal_id, amount in withdrawals.items():
-            if goal_id not in found:
+        for goal_id, movement in withdrawals.items():
+            place = places.get(movement.place_id)
+            if goal_id not in found or place is None:
                 continue
-            balance = Transaction.objects.filter(goal_id=goal_id).aggregate(
+            balance = Transaction.objects.filter(goal_id=goal_id, place=place).aggregate(
                 total=Coalesce(Sum('amount_minor'), Value(0)),
             )['total']
-            if amount > balance:
-                errors.setdefault(goal_id, "Withdrawal exceeds the goal's balance.")
+            if movement.amount_minor > balance:
+                errors.setdefault(
+                    goal_id, f"Withdrawal exceeds the goal's balance in {place.name}.",
+                )
 
         if errors:
             raise MovementRejected(errors)
 
         Transaction.objects.bulk_create(
             [
-                Transaction(goal_id=goal_id, kind=Transaction.Kind.DEPOSIT, amount_minor=amount)
-                for goal_id, amount in deposits.items()
+                Transaction(
+                    goal_id=goal_id,
+                    kind=Transaction.Kind.DEPOSIT,
+                    amount_minor=movement.amount_minor,
+                    place_id=movement.place_id,
+                    occurred_at=entry_time,
+                )
+                for goal_id, movement in deposits.items()
             ]
             + [
                 Transaction(
-                    goal_id=goal_id, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-amount,
+                    goal_id=goal_id,
+                    kind=Transaction.Kind.WITHDRAWAL,
+                    amount_minor=-movement.amount_minor,
+                    place_id=movement.place_id,
+                    occurred_at=entry_time,
                 )
-                for goal_id, amount in withdrawals.items()
+                for goal_id, movement in withdrawals.items()
             ],
         )
 

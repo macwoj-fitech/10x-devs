@@ -1,12 +1,17 @@
+from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.test import TestCase
+from django.utils import timezone
 
+from ledger import goals
 from ledger.forms import GoalForm
-from ledger.goals import create_goal, goals_with_balances
+from ledger.goals import DepositTimeInFuture, GoalRejected, goals_with_balances
 from ledger.models import Goal, Transaction
+from ledger.places import retire_place
+from ledger.tests.support import create_goal, make_place
 
 User = get_user_model()
 
@@ -15,9 +20,11 @@ class GoalFormTests(TestCase):
     def setUp(self):
         self.saver = User.objects.create_user(username='form-saver', password='unused')
         self.other = User.objects.create_user(username='form-other', password='unused')
+        self.bank = make_place(self.saver, 'Bank')
 
-    def _form(self, name='Holiday', starting_amount=''):
-        return GoalForm({'name': name, 'starting_amount': starting_amount}, saver=self.saver)
+    def _form(self, name='Holiday', starting_amount='', place=''):
+        data = {'name': name, 'starting_amount': starting_amount, 'place': place}
+        return GoalForm(data, saver=self.saver, places=[self.bank])
 
     def test_blank_and_whitespace_only_names_are_rejected(self):
         for name in ('', '   '):
@@ -55,10 +62,23 @@ class GoalFormTests(TestCase):
                 self.assertEqual(form.cleaned_data['starting_amount'], 0)
 
     def test_a_decimal_starting_amount_is_stored_as_minor_units(self):
-        form = self._form(starting_amount='12.50')
+        form = self._form(starting_amount='12.50', place=str(self.bank.pk))
 
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.cleaned_data['starting_amount'], 1250)
+
+    def test_a_starting_amount_needs_a_place(self):
+        form = self._form(starting_amount='12.50')
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('place', form.errors)
+
+    def test_a_place_outside_the_active_list_is_rejected(self):
+        theirs = make_place(self.other, 'Theirs')
+
+        form = self._form(starting_amount='12.50', place=str(theirs.pk))
+
+        self.assertIn('place', form.errors)
 
     def test_invalid_starting_amounts_are_rejected(self):
         for amount in ('12.505', '-1', 'abc'):
@@ -105,3 +125,55 @@ class CreateGoalTests(TestCase):
         balances = {goal.name: goal.balance_minor for goal in goals_with_balances(self.saver)}
 
         self.assertEqual(balances, {'Holiday': 1250, 'Car': 0})
+
+
+class PlacedGoalCreationTests(TestCase):
+    def setUp(self):
+        self.saver = User.objects.create_user(username='placed-goal-saver', password='unused')
+        self.bank = make_place(self.saver, 'Bank')
+
+    def test_a_starting_amount_without_a_place_creates_no_goal(self):
+        with self.assertRaises(GoalRejected):
+            goals.create_goal(self.saver, 'Holiday', 1250)
+
+        self.assertFalse(Goal.objects.filter(saver=self.saver).exists())
+
+    def test_a_retired_place_refuses_the_starting_amount_and_creates_no_goal(self):
+        old = make_place(self.saver, 'Old')
+        retire_place(self.saver, old.pk)
+
+        with self.assertRaises(GoalRejected) as ctx:
+            goals.create_goal(self.saver, 'Holiday', 1250, place_id=old.pk)
+
+        self.assertEqual(str(ctx.exception), 'Old is retired.')
+        self.assertFalse(Goal.objects.filter(saver=self.saver).exists())
+
+    def test_a_saver_supplied_time_is_stored_on_the_starting_deposit(self):
+        chosen = timezone.now() - timedelta(days=1)
+
+        goal = goals.create_goal(
+            self.saver, 'Holiday', 1250, place_id=self.bank.pk, occurred_at=chosen,
+        )
+
+        self.assertEqual(goal.transactions.get().occurred_at, chosen)
+
+    def test_a_blank_time_stores_server_now_on_the_starting_deposit(self):
+        before = timezone.now()
+
+        goal = goals.create_goal(self.saver, 'Holiday', 1250, place_id=self.bank.pk)
+
+        occurred_at = goal.transactions.get().occurred_at
+        self.assertGreaterEqual(occurred_at, before)
+        self.assertLessEqual(occurred_at, timezone.now())
+
+    def test_a_future_time_is_refused_and_creates_no_goal(self):
+        with self.assertRaises(DepositTimeInFuture):
+            goals.create_goal(
+                self.saver,
+                'Holiday',
+                1250,
+                place_id=self.bank.pk,
+                occurred_at=timezone.now() + timedelta(hours=1),
+            )
+
+        self.assertFalse(Goal.objects.filter(saver=self.saver).exists())

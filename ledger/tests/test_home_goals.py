@@ -7,8 +7,9 @@ from django.urls import reverse
 
 from ledger.admin_identity import sync_admin_account
 from ledger.forms import GoalForm
-from ledger.goals import create_goal, goals_with_balances
+from ledger.goals import goals_with_balances
 from ledger.models import Goal
+from ledger.tests.support import create_goal, make_place
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -27,10 +28,12 @@ class HomeGoalsTests(TestCase):
         sync_admin_account('default')
         self.saver = User.objects.create_user(username=SAVER_USERNAME, password=SAVER_PASSWORD)
         self.client.force_login(self.saver)
+        self.bank = make_place(self.saver, 'Bank')
 
     def _post(self, name, starting_amount=''):
         return self.client.post(
-            reverse('goal_create'), {'name': name, 'starting_amount': starting_amount},
+            reverse('goal_create'),
+            {'name': name, 'starting_amount': starting_amount, 'place': self.bank.pk},
         )
 
     def test_the_home_page_lists_goals_without_money_or_creation_forms(self):
@@ -99,7 +102,7 @@ class HomeGoalsTests(TestCase):
         self.assertFalse(Goal.objects.filter(saver=self.saver).exists())
 
     def test_a_name_that_races_past_the_pre_check_shows_the_duplicate_error(self):
-        def concurrent_winner(saver, name, starting_minor):
+        def concurrent_winner(saver, name, starting_minor, **kwargs):
             Goal.objects.create(saver=saver, name=name)
             return create_goal(saver, name, starting_minor)
 

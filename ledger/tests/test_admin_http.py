@@ -3,9 +3,9 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from ledger.admin_identity import sync_admin_account
-from ledger.goals import apply_movements, create_goal
-from ledger.models import Goal, Transaction
+from ledger.models import Goal, Place, Transaction
 from ledger.places import create_place
+from ledger.tests.support import apply_movements, create_goal
 from ledger.tests.test_admin_identity import STRONG_PASSWORD, TEST_PASSWORD, TEST_USERNAME
 
 SAVER_USERNAME = 'a-saver'
@@ -184,10 +184,9 @@ class AdminSaverRoutesTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         content = response.content.decode()
-        self.assertIn(
-            f'2 goals (primary keys: {holiday.pk}, {emergency.pk}), 3 transactions, 2 places',
-            content,
-        )
+        place_count = Place.objects.filter(saver=self.saver).count()
+        goals_line = f'2 goals (primary keys: {holiday.pk}, {emergency.pk}), 3 transactions'
+        self.assertIn(f'{goals_line}, {place_count} places', content)
         self.assertNotIn('Goal object', content)
         self.assertNotIn('Holiday fund', content)
         self.assertNotIn('Emergency fund', content)

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Every deposit and withdrawal names a **place** from a saver-managed list, deposits carry a
+Every deposit and withdrawal names a **place** from a saver-managed list, deposits and withdrawals carry a
 saver-entered date and time, and withdrawals are capped by the goal's balance **in that place**.
 Interest and fee entries are recorded against one active place and split only across the goals
 holding money there (S-14, folded into this change on 2026-12-02). The saver can look up the
@@ -35,8 +35,8 @@ matrix. A forward-only migration resets existing data, including saver accounts.
 ## Desired End State
 
 - A saver manages places (add, retire only when no money is held in them, reactivate) on a Places page.
-- Starting amounts and deposits take a place and an optional UTC date/time (blank = now, future refused);
-  withdrawals take a place and are capped by the goal's balance in it.
+- Starting amounts, deposits and withdrawals take a place and an optional UTC date/time (blank = now,
+  future refused); withdrawals are capped by the goal's balance in their place.
 - Interest and fee take one active place; only goals holding money in that place take a share, in
   proportion to their balance in that place, with the existing round-down, largest-balance (interest)
   and oldest-first (fee) remainder rules. Entries are refused when the place holds no money or the fee
@@ -64,7 +64,7 @@ matrix. A forward-only migration resets existing data, including saver accounts.
 
 - No renaming or deleting places, no editing or deleting past entries.
 - No per-saver local time zone (added to the roadmap's Parked list), no `CONVERT_TZ`.
-- No future-dated deposits; no saver-supplied time for withdrawals, interest or fees.
+- No future-dated deposits or withdrawals; no saver-supplied time for interest or fees.
 - No backfill of old data into a place; no built-in "unspecified" place.
 - No history view (S-11), no messages (S-12), no admin access to places.
 - No threaded concurrency tests; the lock order is covered by code review and the plan's Critical
@@ -108,11 +108,11 @@ and provide the place service plus account-deletion support. No UI yet.
 
 **Intent**: Add `Place` (owned by a saver, unique name per saver, server-set `retired_at` where NULL means
 active, mirroring `Goal.closed_at`). Add nullable `Transaction.place` (FK, `PROTECT`) and nullable
-`Transaction.occurred_at` (saver-entered, deposits only).
+`Transaction.occurred_at` (saver-entered for deposits and withdrawals, NULL for interest and fees).
 
 **Contract**: `Place(saver FK PROTECT related_name='places', name CharField(100), created_at, retired_at
 null editable=False)`, `UniqueConstraint(saver, name, name='unique_place_name_per_saver')`, ordering
-`['created_at','id']`. Nullable for now; Phase 4 makes `place` required and ties `occurred_at` to deposits.
+`['created_at','id']`. Nullable for now; Phase 4 makes `place` required and ties `occurred_at` to deposits and withdrawals.
 
 #### 2. Migrations
 
@@ -232,8 +232,8 @@ other saver's place returns 404, anonymous redirected to login. Assert on text a
 
 ### Overview
 
-Deposits and starting amounts take a place and a saver-entered UTC time; withdrawals take a place and are
-capped by the goal's balance in it.
+Deposits, starting amounts and withdrawals take a place and a saver-entered UTC time (blank = now); the
+withdrawal cap is the goal's balance in that place.
 
 ### Changes Required:
 
@@ -251,7 +251,8 @@ write them. The withdrawal cap becomes the goal's balance in the chosen place.
   requires a place when `starting_minor > 0`.
 - Place must belong to the saver and be active (else a per-goal `MovementRejected` message, naming the
   place when known); `DepositTimeInFuture` is raised when `occurred_at` is after now.
-- Deposits write `occurred_at`; withdrawals do not. The cap uses the pre-batch balance in that place;
+- Deposits and withdrawals write `occurred_at` (the entered time, or server now); interest and fees leave it
+  NULL. The cap uses the pre-batch balance in that place;
   message: "Withdrawal exceeds the goal's balance in <place>."
 - Locks: goals then places, per Critical Implementation Details.
 
@@ -279,7 +280,7 @@ maps `DepositTimeInFuture` to a form error on the time field. The interest/fee f
 place A and 50 in B can withdraw 100 from A, is refused 101 from A although its total is 150, and a
 withdrawal from B does not change A's cap; one bad row among several rejects only that row and writes
 nothing; foreign or retired place ids are refused; future time refused; blank time stored as server now;
-saver time stored and withdrawals leave it NULL. Keep the existing same-batch service-level case
+a saver time is stored on withdrawals as well as deposits. Keep the existing same-batch service-level case
 (`test_deposit_in_same_batch_does_not_raise_withdrawal_cap`) re-aimed at per-place balances; it is not
 reachable from the UI, which offers one action per goal row.
 
@@ -339,9 +340,9 @@ chosen place, because reading the wrong balance still sums correctly and is wron
 
 **File**: `ledger/migrations/0008_require_place.py` (new)
 
-**Intent**: Make `Transaction.place` NOT NULL and add a check constraint tying `occurred_at` to deposits.
+**Intent**: Make `Transaction.place` NOT NULL and add a check constraint tying `occurred_at` to deposits and withdrawals.
 
-**Contract**: constraint `deposit_has_occurred_at`: `kind='deposit'` ⇔ `occurred_at IS NOT NULL`;
+**Contract**: constraint `placed_entry_has_occurred_at`: `kind IN ('deposit', 'withdrawal')` ⇔ `occurred_at IS NOT NULL`;
 `amount_sign_matches_kind` is unchanged. Safe because every writer now sets `place`.
 
 #### 4. Tests
@@ -448,7 +449,7 @@ Update the rules documents and roadmap to match the behaviour, then verify the w
 
 **Intent**: Update FR-006, FR-010 to FR-013, add functional requirements for place management and the
 deposit lookup, rewrite the Business Logic split rules per place, and narrow the "no saver-supplied or
-back-dated transaction dates" non-goal to withdrawals, interest and fees (deposits take a saver time, never
+back-dated transaction dates" non-goal to interest and fees (deposits and withdrawals take a saver time, never
 in the future). Note that admin deletion also removes places.
 
 **Contract**: numbering continues after FR-013; preserve the existing Socrates-note format.
@@ -458,7 +459,7 @@ in the future). Note that admin deletion also removes places.
 **File**: `AGENTS.md`
 
 **Intent**: Replace the domain rules that this change supersedes: interest and fee splits per place and
-among goals holding money there, deposits and withdrawals per goal and place, saver-entered deposit time,
+among goals holding money there, deposits and withdrawals per goal and place, saver-entered deposit and withdrawal time,
 withdrawals and fee splits never negative per goal-place, and admin deletion also removing places.
 
 #### 3. Roadmap
@@ -544,28 +545,28 @@ runs safely after 0007 and the code that sets `place` is deployed together, whic
 
 #### Automated
 
-- [x] 2.1 Places HTTP tests pass: `scripts/test.sh ledger.tests.test_places_http`
-- [x] 2.2 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 2.1 Places HTTP tests pass: `scripts/test.sh ledger.tests.test_places_http` — 7ce6034
+- [x] 2.2 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 7ce6034
 
 #### Manual
 
-- [x] 2.3 On `runserver`, add places, see a duplicate name in different case refused, retire and reactivate an empty place
+- [x] 2.3 On `runserver`, add places, see a duplicate name in different case refused, retire and reactivate an empty place — 7ce6034
 
 ### Phase 3: Placed deposits, withdrawals and starting amounts
 
 #### Automated
 
-- [ ] 3.1 Movement service tests pass: `scripts/test.sh ledger.tests.test_movements`
-- [ ] 3.2 Goal creation tests pass: `scripts/test.sh ledger.tests.test_goal_creation`
-- [ ] 3.3 Money form HTTP tests pass: `scripts/test.sh ledger.tests.test_home_movements`
-- [ ] 3.4 Full suite passes with re-aimed fixtures: `scripts/test.sh`
-- [ ] 3.5 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 3.1 Movement service tests pass: `scripts/test.sh ledger.tests.test_movements`
+- [x] 3.2 Goal creation tests pass: `scripts/test.sh ledger.tests.test_goal_creation`
+- [x] 3.3 Money form HTTP tests pass: `scripts/test.sh ledger.tests.test_home_movements`
+- [x] 3.4 Full suite passes with re-aimed fixtures: `scripts/test.sh`
+- [x] 3.5 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 3.6 Deposit into two places with a back-dated time, then try to withdraw one cent more than a place holds while the goal total is higher: refused with the place named
-- [ ] 3.7 Choosing `-` on a row disables its amount and place fields
-- [ ] 3.8 Creating a goal with a starting amount requires a place and a date/time defaults to now when blank
+- [x] 3.6 Deposit into two places with a back-dated time, then try to withdraw one cent more than a place holds while the goal total is higher: refused with the place named
+- [x] 3.7 Choosing `-` on a row disables its amount and place fields
+- [x] 3.8 Creating a goal with a starting amount requires a place and a date/time defaults to now when blank
 
 ### Phase 4: Place-scoped interest and fee
 

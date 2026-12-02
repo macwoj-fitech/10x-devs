@@ -12,12 +12,11 @@ from ledger.goals import (
     MovementRejected,
     apply_fee,
     apply_interest,
-    apply_movements,
     close_goal,
-    create_goal,
     goals_with_balances,
 )
 from ledger.models import Goal, Transaction
+from ledger.tests.support import apply_movements, create_goal, make_place
 
 User = get_user_model()
 
@@ -266,6 +265,7 @@ class CloseGoalViewTests(TestCase):
         self.assertIsNone(goal.closed_at)
 
     def test_stale_movement_for_a_goal_closed_in_between_is_refused_and_records_nothing(self):
+        bank = make_place(self.saver, 'Bank')
         goal = create_goal(self.saver, 'Stale', 0)
         # The money page was loaded before the close, so the POST sees the goal as still active.
         stale_goals = goals_with_balances(self.saver)
@@ -275,7 +275,11 @@ class CloseGoalViewTests(TestCase):
         with patch('ledger.views.goals_with_balances', return_value=stale_goals):
             response = self.client.post(
                 reverse('movements'),
-                {f'action_{goal.pk}': 'deposit', f'amount_{goal.pk}': '10'},
+                {
+                    f'action_{goal.pk}': 'deposit',
+                    f'amount_{goal.pk}': '10',
+                    f'place_{goal.pk}': bank.pk,
+                },
             )
 
         self.assertEqual(response.status_code, 200)
