@@ -465,11 +465,10 @@ withdrawals and fee splits never negative per goal-place, and admin deletion als
 
 **File**: `context/foundation/roadmap.md`
 
-**Intent**: Fold S-14 into S-07 (extend the S-07 outcome, PRD refs and decisions; remove the S-14 table row,
-block and Backlog Handoff row; keep a one-line note), repoint S-11 and S-12 prerequisites and the Stream C
-chain at S-07, correct the stale S-11 text about moving goal creation off home (already done), and update
-Open Roadmap Question 5. The Parked entry "Saver local time zone for deposit dates" is added during
-planning and only needs verifying here.
+**Intent**: The S-14 fold, the S-11/S-12 prerequisite changes, the stale S-11 note and the Parked
+"Saver local time zone for deposit dates" entry were already applied to the roadmap during planning
+(2026-12-02). This phase only verifies them and, once the change lands, leaves status changes to
+`/10x-implement` and `/10x-archive`.
 
 ### Success Criteria:
 

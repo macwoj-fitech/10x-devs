@@ -35,7 +35,7 @@ is reset by the migration.
 | Locking | Goals then places, pk order, everywhere | One order avoids deadlock; safe retire under REPEATABLE-READ | Research |
 | Schema rollout | `place`/`occurred_at` nullable first, NOT NULL in Phase 4 | Keeps the suite green per phase | Plan |
 | Tests | MariaDB service + HTTP tests, no threaded tests | Matches the existing suite | Plan |
-| Roadmap | Fold S-14 into S-07, add local time zone to Parked | User decision | Plan |
+| Roadmap | S-14 folded into S-07 and local time zone added to Parked (both already applied) | User decision | Plan |
 
 ## Scope
 
