@@ -1,12 +1,15 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from ledger.admin_identity import sync_admin_account
-from ledger.forms import EntryForm
+from ledger.forms import ENTRY_TIME_ZONE, EntryForm
 from ledger.goals import goals_with_balances
 from ledger.models import Transaction
-from ledger.tests.support import create_goal, make_place
+from ledger.tests.support import create_goal, default_place, make_place
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -15,8 +18,21 @@ User = get_user_model()
 
 
 class InterestFormTests(TestCase):
+    def setUp(self):
+        self.saver = User.objects.create_user(username='form-saver', password='unused')
+        self.bank = make_place(self.saver, 'Bank')
+
     def form_for(self, amount):
-        return EntryForm({'entry_type': 'interest', 'amount': amount})
+        return EntryForm(
+            {'entry_type': 'interest', 'amount': amount, 'place': self.bank.pk},
+            places=[self.bank],
+        )
+
+    def test_an_entry_without_a_place_is_rejected(self):
+        form = EntryForm({'entry_type': 'interest', 'amount': '5'}, places=[self.bank])
+
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors['place'], ['Choose a place.'])
 
     def test_zero_negative_and_over_two_decimals_are_rejected(self):
         for amount in ('0', '0.00', '-1.00', '1.001'):
@@ -49,7 +65,9 @@ class HomeInterestTests(TestCase):
         self.client.force_login(self.saver)
 
     def _post(self, amount):
-        return self.client.post(reverse('entries'), {'entry_type': 'interest', 'amount': amount})
+        return self.client.post(reverse('entries'), {
+            'entry_type': 'interest', 'amount': amount, 'place': default_place(self.saver).pk,
+        })
 
     def interest_rows(self):
         return Transaction.objects.filter(kind=Transaction.Kind.INTEREST)
@@ -101,6 +119,29 @@ class HomeInterestTests(TestCase):
         response = self._post('0')
 
         self.assertEqual(response.status_code, 200)
+        self.assertFalse(self.interest_rows().exists())
+
+    def test_an_interest_time_before_the_latest_transaction_is_refused_on_the_time_field(self):
+        create_goal(self.saver, 'Holiday', 1000)
+        earlier = timezone.now() - timedelta(days=2)
+        local = earlier.astimezone(ENTRY_TIME_ZONE)
+
+        response = self.client.post(reverse('entries'), {
+            'entry_type': 'interest',
+            'amount': '0.50',
+            'place': default_place(self.saver).pk,
+            'occurred_at_0': local.day,
+            'occurred_at_1': local.month,
+            'occurred_at_2': local.year,
+            'occurred_at_3': local.hour,
+            'occurred_at_4': local.minute,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['entry_form'].errors['occurred_at'],
+            ['The time cannot be earlier than the latest entry in Default place.'],
+        )
         self.assertFalse(self.interest_rows().exists())
 
     def test_anonymous_post_is_refused_and_writes_nothing(self):

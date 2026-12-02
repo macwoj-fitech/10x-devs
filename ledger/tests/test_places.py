@@ -13,6 +13,7 @@ from ledger.places import (
     reactivate_place,
     retire_place,
 )
+from ledger.tests.support import make_entry
 
 User = get_user_model()
 
@@ -23,7 +24,7 @@ class PlaceServiceTests(TestCase):
         self.other = User.objects.create_user(username='place-other', password='unused')
 
     def _put_money(self, goal, place, amount_minor):
-        Transaction.objects.create(
+        make_entry(
             goal=goal, place=place, kind=Transaction.Kind.DEPOSIT, amount_minor=amount_minor,
         )
 
@@ -54,7 +55,7 @@ class PlaceServiceTests(TestCase):
         place = create_place(self.saver, 'Wallet')
         goal = create_goal(self.saver, 'Trip', 0)
         self._put_money(goal, place, 100)
-        Transaction.objects.create(
+        make_entry(
             goal=goal, place=place, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-100,
         )
 

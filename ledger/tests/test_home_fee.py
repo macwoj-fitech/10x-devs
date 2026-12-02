@@ -4,7 +4,7 @@ from django.urls import reverse
 
 from ledger.admin_identity import sync_admin_account
 from ledger.models import Transaction
-from ledger.tests.support import create_goal
+from ledger.tests.support import create_goal, default_place
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -26,7 +26,8 @@ class HomeFeeTests(TestCase):
 
     def _post(self, entry_type, amount):
         return self.client.post(
-            reverse('entries'), {'entry_type': entry_type, 'amount': amount},
+            reverse('entries'),
+            {'entry_type': entry_type, 'amount': amount, 'place': default_place(self.saver).pk},
         )
 
     def fee_rows(self):
@@ -59,7 +60,7 @@ class HomeFeeTests(TestCase):
         response = self._post('fee', '6.00')
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'The fee is more than the total across all goals.')
+        self.assertContains(response, 'The fee is more than the money in this place.')
         self.assertFalse(self.fee_rows().exists())
         self.assertContains(self.client.get(reverse('home')), 'Total: 5.00')
 

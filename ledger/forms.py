@@ -1,10 +1,10 @@
 from datetime import datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import AbstractBaseUser
-from django.utils import timezone
 
 from ledger.admin_identity import is_protected_admin
 from ledger.goals import Movement
@@ -25,6 +25,8 @@ DEPOSIT = 'deposit'
 WITHDRAWAL = 'withdrawal'
 MIN_AMOUNT = Decimal('0.01')
 NO_PLACE_CHOICE = ('', '---------')
+# Typed entry times are Polish local time; the stored values are UTC instants.
+ENTRY_TIME_ZONE = ZoneInfo('Europe/Warsaw')
 # Disabled inputs are not submitted, so an amount or place on a `-` row never reaches the server.
 TOGGLE_AMOUNT = (
     f"const row = this.closest('tr'); const off = this.value === '{NO_MOVEMENT}';"
@@ -58,7 +60,7 @@ class DepositTimeWidget(forms.MultiWidget):
 
 
 class DepositTimeField(forms.MultiValueField):
-    """A UTC deposit time typed as dd-mm-yyyy, hh:mm. Blank parts mean no time was given."""
+    """An entry time typed as dd-mm-yyyy, hh:mm (Polish local time). Blank parts mean no time."""
 
     def __init__(self, **kwargs):
         fields = (
@@ -81,16 +83,16 @@ class DepositTimeField(forms.MultiValueField):
             )
         day, month, year, hour, minute = data_list
         try:
-            naive = datetime(year, month, day, hour, minute)
+            return datetime(year, month, day, hour, minute, tzinfo=ENTRY_TIME_ZONE)
         except ValueError:
             raise forms.ValidationError('Enter a real date and time.', code='invalid') from None
-        return timezone.make_aware(naive, timezone.get_current_timezone())
 
 
-def occurred_at_field() -> DepositTimeField:
-    return DepositTimeField(
-        label='Deposit/withdraw date and time (UTC, blank = now)', required=False,
-    )
+DEPOSIT_TIME_LABEL = 'Deposit/withdraw date and time (Polish time, blank = now)'
+
+
+def occurred_at_field(label: str = DEPOSIT_TIME_LABEL) -> DepositTimeField:
+    return DepositTimeField(label=label, required=False)
 
 
 def place_choices(places: list[Place]) -> list[tuple[str, str]]:
@@ -240,6 +242,20 @@ class EntryForm(forms.Form):
         label='Amount', max_digits=14, decimal_places=2, min_value=MIN_AMOUNT,
         error_messages={'min_value': 'Amount must be at least 0.01.'},
     )
+    occurred_at = occurred_at_field(
+        label='Interest or fee date and time (Polish time, blank = now)',
+    )
+
+    def __init__(self, *args, places: list[Place] | None = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['place'] = forms.TypedChoiceField(
+            label='Place',
+            choices=place_choices(places or []),
+            coerce=int,
+            empty_value=None,
+            error_messages={'required': 'Choose a place.'},
+        )
+        self.order_fields(['entry_type', 'amount', 'place', 'occurred_at'])
 
     def amount_minor(self) -> int:
         return from_decimal(self.cleaned_data['amount'])

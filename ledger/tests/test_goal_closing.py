@@ -5,18 +5,17 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import Resolver404, resolve, reverse
 
+from ledger import goals
 from ledger.accounts import delete_saver_account
 from ledger.goals import (
     GoalNotEmpty,
     GoalNotFound,
     MovementRejected,
-    apply_fee,
-    apply_interest,
     close_goal,
     goals_with_balances,
 )
 from ledger.models import Goal, Transaction
-from ledger.tests.support import apply_movements, create_goal, make_place
+from ledger.tests.support import apply_fee, apply_interest, apply_movements, create_goal, make_place
 
 User = get_user_model()
 
@@ -32,6 +31,21 @@ class CloseGoalTests(TestCase):
         goal = create_goal(self.saver, name, amount_minor)
         apply_movements(self.saver, deposits={}, withdrawals={goal.pk: amount_minor})
         return goal
+
+    def test_closes_a_goal_whose_money_moved_through_several_places_back_to_zero(self):
+        bank = make_place(self.saver, 'Bank')
+        cash = make_place(self.saver, 'Cash')
+        goal = goals.create_goal(self.saver, 'Trip', 500, place_id=bank.pk)
+        goals.apply_movements(
+            self.saver,
+            {goal.pk: goals.Movement(cash.pk, 300)},
+            {goal.pk: goals.Movement(bank.pk, 500)},
+        )
+        goals.apply_movements(self.saver, {}, {goal.pk: goals.Movement(cash.pk, 300)})
+
+        closed = close_goal(self.saver, goal.pk)
+
+        self.assertIsNotNone(closed.closed_at)
 
     def test_closes_zero_balance_goal_without_history(self):
         goal = create_goal(self.saver, 'Empty', 0)

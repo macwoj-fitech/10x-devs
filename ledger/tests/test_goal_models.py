@@ -4,9 +4,11 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 from django.test import TestCase
+from django.utils import timezone
 
 from ledger.goals import goals_with_balances
 from ledger.models import Goal, Transaction
+from ledger.tests.support import default_place, make_entry
 
 User = get_user_model()
 
@@ -34,21 +36,35 @@ class GoalModelTests(TestCase):
         for amount in (0, -1):
             with self.subTest(amount=amount):
                 with self.assertRaises(IntegrityError), transaction.atomic():
-                    Transaction.objects.create(
+                    make_entry(
                         goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=amount,
                     )
+
+    def test_an_entry_needs_a_place_and_a_time(self):
+        goal = Goal.objects.create(saver=self.saver, name='Holiday')
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Transaction.objects.create(
+                goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=1,
+                occurred_at=timezone.now(),
+            )
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Transaction.objects.create(
+                goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=1,
+                place=default_place(self.saver),
+            )
 
     def test_deposit_with_positive_amount_is_allowed(self):
         goal = Goal.objects.create(saver=self.saver, name='Holiday')
 
-        Transaction.objects.create(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=1)
+        make_entry(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=1)
 
         self.assertEqual(goal.transactions.count(), 1)
 
     def test_withdrawal_with_negative_amount_is_allowed(self):
         goal = Goal.objects.create(saver=self.saver, name='Holiday')
 
-        Transaction.objects.create(
+        make_entry(
             goal=goal, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-1,
         )
 
@@ -60,7 +76,7 @@ class GoalModelTests(TestCase):
         for amount in (0, 1):
             with self.subTest(amount=amount):
                 with self.assertRaises(IntegrityError), transaction.atomic():
-                    Transaction.objects.create(
+                    make_entry(
                         goal=goal, kind=Transaction.Kind.WITHDRAWAL, amount_minor=amount,
                     )
 
@@ -68,15 +84,15 @@ class GoalModelTests(TestCase):
         goal = Goal.objects.create(saver=self.saver, name='Holiday')
 
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Transaction.objects.create(
+            make_entry(
                 goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=-100,
             )
 
     def test_goal_balance_is_the_signed_sum_of_deposits_and_withdrawals(self):
         goal = Goal.objects.create(saver=self.saver, name='Holiday')
-        Transaction.objects.create(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=1000)
-        Transaction.objects.create(goal=goal, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-250)
-        Transaction.objects.create(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=50)
+        make_entry(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=1000)
+        make_entry(goal=goal, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-250)
+        make_entry(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=50)
 
         balance = goals_with_balances(self.saver)[0].balance_minor
 
@@ -92,7 +108,7 @@ class GoalModelTests(TestCase):
 
     def test_deleting_a_goal_with_transactions_is_protected(self):
         goal = Goal.objects.create(saver=self.saver, name='Holiday')
-        Transaction.objects.create(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=100)
+        make_entry(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=100)
 
         with self.assertRaises(ProtectedError):
             goal.delete()
@@ -102,7 +118,7 @@ class GoalModelTests(TestCase):
     def test_interest_with_positive_amount_is_allowed(self):
         goal = Goal.objects.create(saver=self.saver, name='Holiday')
 
-        Transaction.objects.create(goal=goal, kind=Transaction.Kind.INTEREST, amount_minor=1)
+        make_entry(goal=goal, kind=Transaction.Kind.INTEREST, amount_minor=1)
 
         self.assertEqual(goal.transactions.count(), 1)
 
@@ -112,7 +128,7 @@ class GoalModelTests(TestCase):
         for amount in (0, -1):
             with self.subTest(amount=amount):
                 with self.assertRaises(IntegrityError), transaction.atomic():
-                    Transaction.objects.create(
+                    make_entry(
                         goal=goal, kind=Transaction.Kind.INTEREST, amount_minor=amount,
                     )
 
@@ -122,7 +138,7 @@ class GoalModelTests(TestCase):
         entry_id = uuid.uuid4()
 
         for goal, amount in ((first_goal, 60), (second_goal, 40)):
-            Transaction.objects.create(
+            make_entry(
                 goal=goal, kind=Transaction.Kind.INTEREST, amount_minor=amount,
                 entry_id=entry_id,
             )
@@ -134,8 +150,8 @@ class GoalModelTests(TestCase):
 
     def test_deposits_and_withdrawals_have_no_entry_id(self):
         goal = Goal.objects.create(saver=self.saver, name='Holiday')
-        Transaction.objects.create(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=100)
-        Transaction.objects.create(goal=goal, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-10)
+        make_entry(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=100)
+        make_entry(goal=goal, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-10)
 
         self.assertEqual(
             list(goal.transactions.values_list('entry_id', flat=True)), [None, None],

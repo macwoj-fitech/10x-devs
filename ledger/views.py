@@ -10,6 +10,7 @@ from ledger.access import SaverRequiredMixin
 from ledger.forms import EntryForm, GoalForm, MovementsForm, PlaceForm, SaverAuthenticationForm
 from ledger.goals import (
     DepositTimeInFuture,
+    EntryTimeTooEarly,
     FeeRejected,
     GoalNotEmpty,
     GoalNotFound,
@@ -79,7 +80,7 @@ def money_context(goals, places, *, movements_form=None, entry_form=None) -> dic
             for goal in goals
         ],
         "movements_form": movements_form,
-        "entry_form": entry_form if entry_form is not None else EntryForm(),
+        "entry_form": entry_form if entry_form is not None else EntryForm(places=places),
     }
 
 
@@ -98,6 +99,12 @@ def _redirect_without_goals(request):
 def _redirect_without_places(request):
     messages.info(request, NO_PLACES_NOTICE)
     return redirect("places")
+
+
+def _time_error_message(error: Exception) -> str:
+    if isinstance(error, DepositTimeInFuture):
+        return "The time cannot be in the future."
+    return str(error)
 
 
 class HomeView(SaverRequiredMixin, TemplateView):
@@ -141,8 +148,8 @@ class GoalCreateView(SaverRequiredMixin, View):
                 place_id=form.cleaned_data["place"],
                 occurred_at=form.cleaned_data["occurred_at"],
             )
-        except DepositTimeInFuture:
-            form.add_error("occurred_at", "The time cannot be in the future.")
+        except (DepositTimeInFuture, EntryTimeTooEarly) as error:
+            form.add_error("occurred_at", _time_error_message(error))
             return self._render(request, form)
         except GoalRejected as rejected:
             form.add_error("place", str(rejected))
@@ -192,8 +199,8 @@ class MovementsView(SaverRequiredMixin, View):
             return _render_money(request, goals, places, movements_form=form)
         try:
             apply_movements(request.user, deposits, withdrawals, occurred_at=occurred_at)
-        except DepositTimeInFuture:
-            form.add_error("occurred_at", "The time cannot be in the future.")
+        except (DepositTimeInFuture, EntryTimeTooEarly) as error:
+            form.add_error("occurred_at", _time_error_message(error))
             return _render_money(request, goals, places, movements_form=form)
         except MovementRejected as rejected:
             for goal_id, message in rejected.errors.items():
@@ -215,17 +222,22 @@ class EntryView(SaverRequiredMixin, View):
         places = active_places(request.user)
         if not places:
             return _redirect_without_places(request)
-        form = EntryForm(request.POST)
+        form = EntryForm(request.POST, places=places)
         if not form.is_valid():
             return _render_money(request, goals, places, entry_form=form)
         amount_minor = form.amount_minor()
+        place_id = form.cleaned_data["place"]
+        occurred_at = form.cleaned_data["occurred_at"]
         try:
             if form.cleaned_data["entry_type"] == "fee":
-                apply_fee(request.user, amount_minor)
+                apply_fee(request.user, place_id, amount_minor, occurred_at=occurred_at)
             else:
-                apply_interest(request.user, amount_minor)
+                apply_interest(request.user, place_id, amount_minor, occurred_at=occurred_at)
         except (InterestRejected, FeeRejected) as rejected:
             form.add_error(None, str(rejected))
+            return _render_money(request, goals, places, entry_form=form)
+        except (DepositTimeInFuture, EntryTimeTooEarly) as error:
+            form.add_error("occurred_at", _time_error_message(error))
             return _render_money(request, goals, places, entry_form=form)
         messages.success(request, "Money change recorded.")
         return redirect("money_change")

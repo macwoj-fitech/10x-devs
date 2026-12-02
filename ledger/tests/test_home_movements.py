@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from ledger import goals
 from ledger.admin_identity import sync_admin_account
+from ledger.forms import ENTRY_TIME_ZONE, DepositTimeField
 from ledger.goals import goals_with_balances
 from ledger.models import Transaction
 from ledger.tests.support import create_goal, make_place
@@ -50,12 +51,13 @@ class HomeMovementsTests(TestCase):
         return self.client.post(reverse('movements'), fields)
 
     def _time(self, moment):
+        local = moment.astimezone(ENTRY_TIME_ZONE)
         return {
-            'occurred_at_0': moment.day,
-            'occurred_at_1': moment.month,
-            'occurred_at_2': moment.year,
-            'occurred_at_3': moment.hour,
-            'occurred_at_4': moment.minute,
+            'occurred_at_0': local.day,
+            'occurred_at_1': local.month,
+            'occurred_at_2': local.year,
+            'occurred_at_3': local.hour,
+            'occurred_at_4': local.minute,
         }
 
     def test_a_valid_batch_redirects_to_the_money_page_and_updates_both_balances(self):
@@ -317,7 +319,8 @@ class HomeMovementsTests(TestCase):
         response = self.client.get(reverse('money_change'))
 
         self.assertContains(response, '>Bank</option>')
-        self.assertContains(response, 'Deposit/withdraw date and time (UTC, blank = now)')
+        self.assertContains(response, 'Deposit/withdraw date and time (Polish time, blank = now)')
+        self.assertContains(response, 'Times are Polish local time; blank means now.')
 
     def test_with_no_active_place_the_money_page_redirects_to_places_with_a_notice(self):
         newcomer = User.objects.create_user(username='no-place-saver', password='unused')
@@ -332,16 +335,27 @@ class HomeMovementsTests(TestCase):
             'Add an active place before recording money changes.',
         )
 
-    def test_a_deposit_time_in_day_month_year_hour_minute_is_stored_as_utc(self):
+    def test_a_deposit_time_is_read_as_polish_time_and_stored_as_utc(self):
+        Transaction.objects.update(occurred_at=datetime(2019, 1, 1, tzinfo=UTC))
+
         response = self._apply(
             **self._row(self.holiday, 'deposit', '1.00'),
             **self._row(self.car, 'none'),
-            **self._time(datetime(2020, 1, 1, 10, 30)),
+            **self._time(datetime(2020, 1, 1, 10, 30, tzinfo=ENTRY_TIME_ZONE)),
         )
 
         self.assertRedirects(response, reverse('money_change'), fetch_redirect_response=False)
         deposit = Transaction.objects.get(goal=self.holiday, amount_minor=100)
-        self.assertEqual(deposit.occurred_at, datetime(2020, 1, 1, 10, 30, tzinfo=UTC))
+        self.assertEqual(deposit.occurred_at, datetime(2020, 1, 1, 9, 30, tzinfo=UTC))
+
+    def test_polish_summer_time_is_two_hours_ahead_of_utc(self):
+        field = DepositTimeField()
+
+        winter = field.clean([1, 1, 2020, 10, 30])
+        summer = field.clean([1, 7, 2020, 10, 30])
+
+        self.assertEqual(winter, datetime(2020, 1, 1, 9, 30, tzinfo=UTC))
+        self.assertEqual(summer, datetime(2020, 7, 1, 8, 30, tzinfo=UTC))
 
     def test_an_impossible_or_partial_deposit_time_is_refused_and_writes_nothing(self):
         cases = {

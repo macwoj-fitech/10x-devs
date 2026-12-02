@@ -387,7 +387,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 ### S-07: Saver manages places, records placed deposits and withdrawals, splits interest and fees per place, and looks up min/max deposits by date
 
 - **Outcome:** Saver keeps a list of places; every deposit (including a starting amount) and
-  withdrawal names one, deposits and withdrawals carry a saver-entered date and time, and a withdrawal is capped by
+  withdrawal names one, every entry carries a saver-entered date and time, and a withdrawal is capped by
   the goal's balance in that place. Interest and fees are recorded against one active place and split
   only across the goals holding money there, in proportion to each goal's balance in that place.
   Saver can check the min and max of money deposited on any day at any current and past place.
@@ -400,10 +400,11 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 - **Unknowns:**
   - Decided 2026-11-26: a place of deposit is an entry in a saver-managed list. A place can be
     retired (past) only when it holds no money, and later reactivated (current again).
-  - Decided 2026-11-26: the deposit's and the withdrawal's date and time are entered by the saver, not
-    stamped by the server. This reverses the PRD's "no saver-supplied or back-dated timestamps" rule for
-    deposits and withdrawals. Interest and fees keep server time. Decided 2026-12-02: times are UTC and a
-    future time is refused; a per-saver local zone is parked.
+  - Decided 2026-11-26: the entry's date and time are entered by the saver, not stamped by the server. This
+    reverses the PRD's "no saver-supplied or back-dated timestamps" rule for deposits, withdrawals, interest
+    and fees. Decided 2026-12-02: typed times are Polish local time (Europe/Warsaw), stored as UTC; an entry
+    is refused if its time is in the future or earlier than the latest entry of its place; server time is cut to the minute;
+    a per-saver zone is parked.
   - Decided 2026-11-26: every deposit and every withdrawal names a place, and a goal's starting
     amount — its first deposit — takes a place and a date and time too. A withdrawal is capped by
     that goal's balance in that place, not by its total balance.
@@ -533,9 +534,9 @@ PRD non-goal means revising the PRD first.
 - **Reset a forgotten password by email** — Why parked: PRD §Non-Goals rules out any password reset
   and any email, and AGENTS.md tells agents not to add either. Unparking it means revising those PRD
   sections first. **Second thing to pick up if time allows.**
-- **Saver local time zone for deposit dates** — Why parked: S-07 enters and shows deposit and withdrawal times in UTC
-  (decided 2026-12-02), so a saver far from UTC sees UTC calendar days in the deposit lookup. Picking it
-  up means a per-saver zone setting plus `CONVERT_TZ` (MariaDB time-zone tables on the VPS) for the
+- **Saver local time zone for deposit dates** — Why parked: S-07 reads every typed entry time as Polish local
+  time (decided 2026-12-02), so the deposit lookup uses Polish calendar days; a saver in another zone sees
+  Polish dates. Picking it up means a per-saver zone setting plus `CONVERT_TZ` (MariaDB time-zone tables on the VPS) for the
   per-date lookup.
 - **Mobile-optimized interface** — Why parked: PRD §Non-Goals; the quality target is mainstream
   desktop browsers only.  

@@ -3,7 +3,7 @@
 {% block title %}Create a goal{% endblock %}
 
 {% block content %}
-<h1 class="page-header">Create a goal</h1>
+<h1 class="page-header">Create a goal <span class="muted">Times are Polish local time; blank means now.</span></h1>
 <div class="card">
 <form method="post" action="{% url 'goal_create' %}">
   {% csrf_token %}

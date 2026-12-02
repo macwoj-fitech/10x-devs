@@ -5,6 +5,7 @@ from django.urls import reverse
 from ledger.goals import create_goal
 from ledger.models import Place, Transaction
 from ledger.places import create_place, retire_place
+from ledger.tests.support import make_entry
 
 User = get_user_model()
 
@@ -40,7 +41,7 @@ class PlacesPageTests(TestCase):
     def test_retire_is_refused_while_money_is_held_and_the_place_stays_active(self):
         place = create_place(self.saver, 'Bank')
         goal = create_goal(self.saver, 'Holiday', 0)
-        Transaction.objects.create(
+        make_entry(
             goal=goal, place=place, kind=Transaction.Kind.DEPOSIT, amount_minor=300,
         )
 

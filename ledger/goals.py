@@ -2,9 +2,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID, uuid4
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.db.models import Count, Sum, Value
+from django.db.models import Count, Max, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -22,8 +23,56 @@ class DepositTimeInFuture(Exception):
     pass
 
 
+class EntryTimeTooEarly(Exception):
+    pass
+
+
 class GoalRejected(Exception):
     pass
+
+
+def _entry_time(
+    saver: AbstractBaseUser, place_ids: set[int], occurred_at: datetime | None,
+) -> datetime:
+    """Return the time an entry is stamped with. Call first inside transaction.atomic().
+
+    The saver row is locked before anything else, so the latest-entry reads below cannot miss a
+    concurrent commit. Every entry writer takes it before its goal and place locks. Server time is
+    cut to the minute like typed times, so an entry typed for the current minute is never refused.
+    """
+    get_user_model().objects.select_for_update().get(pk=saver.pk)
+    now = timezone.now().replace(second=0, microsecond=0)
+    if occurred_at is None:
+        return now
+    if occurred_at > now:
+        raise DepositTimeInFuture
+    for place in Place.objects.filter(saver=saver, pk__in=place_ids):
+        latest = Transaction.objects.filter(place=place).aggregate(latest=Max('occurred_at'))
+        if latest['latest'] is not None and occurred_at < latest['latest']:
+            raise EntryTimeTooEarly(
+                f'The time cannot be earlier than the latest entry in {place.name}.',
+            )
+    return occurred_at
+
+
+def _entry_place(saver: AbstractBaseUser, place_id: int, rejected: type[Exception]) -> Place:
+    place = Place.objects.select_for_update().filter(saver=saver, pk=place_id).first()
+    if place is None:
+        raise rejected('Unknown place.')
+    if place.retired_at is not None:
+        raise rejected(f'{place.name} is retired.')
+    return place
+
+
+def _place_balances(place: Place, goals: list[Goal]) -> list[int]:
+    totals = {
+        row['goal_id']: row['total']
+        for row in Transaction.objects.filter(place=place, goal_id__in=[goal.pk for goal in goals])
+        .order_by()
+        .values('goal_id')
+        .annotate(total=Sum('amount_minor'))
+    }
+    return [totals.get(goal.pk, 0) for goal in goals]
 
 
 def create_goal(
@@ -33,10 +82,8 @@ def create_goal(
     place_id: int | None = None,
     occurred_at: datetime | None = None,
 ) -> Goal:
-    now = timezone.now()
-    if occurred_at is not None and occurred_at > now:
-        raise DepositTimeInFuture
     with transaction.atomic():
+        entry_time = _entry_time(saver, {place_id} if place_id is not None else set(), occurred_at)
         goal = Goal.objects.create(saver=saver, name=name)
         if starting_minor > 0:
             if place_id is None:
@@ -51,7 +98,7 @@ def create_goal(
                 kind=Transaction.Kind.DEPOSIT,
                 amount_minor=starting_minor,
                 place=place,
-                occurred_at=occurred_at or now,
+                occurred_at=entry_time,
             )
     return goal
 
@@ -129,15 +176,11 @@ def apply_movements(
     withdrawals: dict[int, Movement],
     occurred_at: datetime | None = None,
 ) -> None:
-    now = timezone.now()
-    if occurred_at is not None and occurred_at > now:
-        raise DepositTimeInFuture
-    entry_time = occurred_at or now
     requested = set(deposits) | set(withdrawals)
     place_ids = {movement.place_id for movement in (*deposits.values(), *withdrawals.values())}
     errors: dict[int, str] = {}
     with transaction.atomic():
-        # Locks come first: a balance read before them would not see a concurrent commit.
+        entry_time = _entry_time(saver, place_ids, occurred_at)
         # Goals then places, the same order retire_place takes them in.
         locked = Goal.objects.select_for_update().filter(
             saver=saver, pk__in=requested, closed_at__isnull=True,
@@ -207,26 +250,24 @@ class InterestRejected(Exception):
     pass
 
 
-def apply_interest(saver: AbstractBaseUser, amount_minor: int) -> UUID:
+def apply_interest(
+    saver: AbstractBaseUser, place_id: int, amount_minor: int, occurred_at: datetime | None = None,
+) -> UUID:
     if amount_minor <= 0:
         raise InterestRejected('Interest must be positive.')
     with transaction.atomic():
+        entry_time = _entry_time(saver, {place_id}, occurred_at)
         # Locks come first, so the balances read below cannot be stale against a concurrent write.
+        # Goals then the place, the order retire_place takes them in.
         goals = list(
             Goal.objects.select_for_update().filter(
                 saver=saver, closed_at__isnull=True,
             ).order_by('pk'),
         )
-        totals = {
-            row['goal_id']: row['total']
-            for row in Transaction.objects.filter(goal_id__in=[goal.pk for goal in goals])
-            .order_by()
-            .values('goal_id')
-            .annotate(total=Sum('amount_minor'))
-        }
-        balances = [totals.get(goal.pk, 0) for goal in goals]
+        place = _entry_place(saver, place_id, InterestRejected)
+        balances = _place_balances(place, goals)
         if sum(balances) == 0:
-            raise InterestRejected('No goal has a balance to receive interest.')
+            raise InterestRejected('No goal has a balance in this place to receive interest.')
 
         shares = split_proportionally(amount_minor, balances)
         entry_id = uuid4()
@@ -237,6 +278,8 @@ def apply_interest(saver: AbstractBaseUser, amount_minor: int) -> UUID:
                     kind=Transaction.Kind.INTEREST,
                     amount_minor=share,
                     entry_id=entry_id,
+                    place=place,
+                    occurred_at=entry_time,
                 )
                 for goal, share in zip(goals, shares, strict=True)
                 if share > 0
@@ -249,29 +292,26 @@ class FeeRejected(Exception):
     pass
 
 
-def apply_fee(saver: AbstractBaseUser, amount_minor: int) -> UUID:
+def apply_fee(
+    saver: AbstractBaseUser, place_id: int, amount_minor: int, occurred_at: datetime | None = None,
+) -> UUID:
     if amount_minor <= 0:
         raise FeeRejected('Fee must be positive.')
     with transaction.atomic():
+        entry_time = _entry_time(saver, {place_id}, occurred_at)
         # Lock in pk order, like the other paths, so lock acquisition cannot deadlock against them.
         # The split then runs oldest first, which is the fee rule's meaning of "oldest".
         locked = Goal.objects.select_for_update().filter(
             saver=saver, closed_at__isnull=True,
         ).order_by('pk')
         goals = sorted(locked, key=lambda goal: (goal.created_at, goal.pk))
-        totals = {
-            row['goal_id']: row['total']
-            for row in Transaction.objects.filter(goal_id__in=[goal.pk for goal in goals])
-            .order_by()
-            .values('goal_id')
-            .annotate(total=Sum('amount_minor'))
-        }
-        balances = [totals.get(goal.pk, 0) for goal in goals]
+        place = _entry_place(saver, place_id, FeeRejected)
+        balances = _place_balances(place, goals)
         total = sum(balances)
         if total == 0:
-            raise FeeRejected('There is no balance to take a fee from.')
+            raise FeeRejected('There is no balance in this place to take a fee from.')
         if amount_minor > total:
-            raise FeeRejected('The fee is more than the total across all goals.')
+            raise FeeRejected('The fee is more than the money in this place.')
 
         takes = split_fee_oldest_first(amount_minor, balances)
         entry_id = uuid4()
@@ -282,6 +322,8 @@ def apply_fee(saver: AbstractBaseUser, amount_minor: int) -> UUID:
                     kind=Transaction.Kind.FEE,
                     amount_minor=-take,
                     entry_id=entry_id,
+                    place=place,
+                    occurred_at=entry_time,
                 )
                 for goal, take in zip(goals, takes, strict=True)
                 if take > 0

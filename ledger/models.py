@@ -55,18 +55,17 @@ class Transaction(models.Model):
     kind = models.CharField(max_length=20, choices=Kind.choices)
     # Signed: deposits and interest are positive, withdrawals are negative.
     amount_minor = models.BigIntegerField()
-    # Shared by the rows of one interest entry; NULL for deposits and withdrawals.
+    # Shared by the rows of one interest or fee entry; NULL for deposits and withdrawals.
     entry_id = models.UUIDField(null=True, blank=True, editable=False, db_index=True)
     place = models.ForeignKey(
         Place,
         on_delete=models.PROTECT,
         related_name='transactions',
-        null=True,
-        blank=True,
         editable=False,
     )
-    # Saver-entered time of a deposit or withdrawal; NULL for interest and fees.
-    occurred_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # Saver-entered time (Polish local time in the form, stored as UTC) or the server's now, to the
+    # minute. Never earlier than the latest entry of its place (see goals._entry_time).
+    occurred_at = models.DateTimeField(editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -150,22 +150,22 @@ dozen).
   > product must handle the zero-goal state as a first-class empty state.
 
 ### Money movements
-- FR-010: Saver can record a deposit against a chosen goal. Priority: must-have
+- FR-010: Saver can record a deposit against a chosen goal and place, at a time the saver enters (blank = now). Priority: must-have
   > Socrates: Counter-arguments considered (one deposit often funds several goals;
   > manual entry keeps the spreadsheet burden; no transaction date blocks bank
-  > reconciliation). Resolution: stands as written — every entry is timestamped at the
-  > moment it is recorded and the saver cannot supply or change a date, so back-dating
+  > reconciliation). Resolution: revised 2026-12-02 — the saver enters the time (blank = now), but it
+  > cannot be in the future or earlier than the latest recorded entry of the same place, so back-dating
   > cannot retroactively alter a split that already happened.
-- FR-011: Saver can record a withdrawal from a chosen goal, up to that goal's current balance. Priority: must-have
+- FR-011: Saver can record a withdrawal from a chosen goal and place, up to that goal's balance in that place, at a time the saver enters. Priority: must-have
   > Socrates: Counter-arguments considered (the per-goal cap blocks withdrawals spanning
   > goals; rejecting is unhelpful; blocking negatives is paternalistic). Resolution:
   > stands as written — the non-negative guardrail wins.
-- FR-012: Saver can record an interest capitalization, distributed across all goals in proportion to each goal's balance at the moment of entry. Priority: must-have
+- FR-012: Saver can record an interest capitalization against one active place, distributed across the goals holding money in that place, in proportion to each goal's balance there. Priority: must-have
   > Socrates: Counter-argument considered: "rounding is undefined — splitting an amount
   > across goals leaves a fractional cent." Resolution: revised — each share rounds down
   > to the cent and the remainder goes to the goal with the largest balance, so the
   > split sums exactly to the amount entered.
-- FR-013: Saver can record an account maintenance fee through the same "Add interest/fee" entry as interest, choosing the type, deducted from all goals in proportion to each goal's balance at the moment of entry, with the remainder taken oldest goal first and spilling into the next goal when a goal has no room. Priority: must-have
+- FR-013: Saver can record an account maintenance fee against one active place through the same "Add interest/fee" entry as interest, choosing the type, deducted from the goals holding money in that place in proportion to each goal's balance there, with the remainder taken oldest goal first and spilling into the next goal when a goal has no room. Priority: must-have
   > Socrates: Counter-argument considered: "this is FR-012 with a sign flip and shouldn't
   > be a separate FR." Resolution: kept as a separate FR, but recorded through one
   > "Add interest/fee" entry with a type choice (interest or fee), since both share one
@@ -191,7 +191,7 @@ across the saver's goals in proportion to each goal's balance at that moment, so
 single pooled account behaves like separate per-goal accounts.
 
 The rule consumes two things the saver supplies: the amount of the account-level event
-(the interest the bank paid, or the fee it charged) and the set of goal balances as they
+(the interest the bank paid, or the fee it charged) and the set of goal balances in the chosen place as they
 stand at the instant the entry is recorded. Its output is a per-goal adjustment for
 every goal, positive for interest and negative for a fee. Goal-level movements —
 deposits and withdrawals — bypass the rule entirely: the saver names the goal and the
@@ -211,12 +211,12 @@ proportional idea but round differently:
   goal goes negative.
 
 Two entries are refused rather than approximated: an interest or
-fee entry made while every goal balance is zero (there is no proportion to split by),
-and a fee larger than the total across all goals (it would drive a goal below zero).
+fee entry made while every goal balance in the place is zero (there is no proportion to split by),
+and a fee larger than the place's total across its goals (it would drive a goal below zero).
 
-Every entry is timestamped at the moment it is recorded; the saver cannot supply or
-change a date. Ordering is therefore entry order, which is what "balance at that moment"
-resolves against. The saver encounters the rule as a single entry — they type the amount
+Every entry takes a time the saver may enter in Polish local time (blank means now), but never a future time
+and never one earlier than the latest recorded entry of the same place. Ordering is therefore time order per
+place, and the balance at an entered time equals the current balance. The saver encounters the rule as a single entry — they type the amount
 the bank gave or took and choose the entry type — after which every goal balance updates
 and the entry appears in each affected goal's history.
 
@@ -262,8 +262,9 @@ the account unrecoverable; the only remedy is deletion by the admin and re-creat
   append-only; a mistake is corrected with a new entry. Exception: admin account deletion
   (FR-005) removes a saver with all their goals and transactions regardless of balance;
   closing a zero-balance goal (FR-007) keeps its transactions on record.
-- **No saver-supplied or back-dated transaction dates** — entries are timestamped when
-  recorded, so a late entry cannot retroactively change a past interest split.
+- **No back-dating past recorded history** — an entry's saver-entered time cannot be in the future or
+  earlier than the latest recorded entry of its place, so a late entry cannot retroactively change a past
+  interest split.
 - **No charts, summaries, reports or exports** — the interface shows goal balances, the
   total, and a plain chronological history.
 - **No email of any kind** — no verification, no recovery, no notifications; consistent

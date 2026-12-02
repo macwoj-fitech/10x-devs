@@ -158,7 +158,7 @@ class PlacedGoalCreationTests(TestCase):
         self.assertEqual(goal.transactions.get().occurred_at, chosen)
 
     def test_a_blank_time_stores_server_now_on_the_starting_deposit(self):
-        before = timezone.now()
+        before = timezone.now().replace(second=0, microsecond=0)
 
         goal = goals.create_goal(self.saver, 'Holiday', 1250, place_id=self.bank.pk)
 

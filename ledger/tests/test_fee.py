@@ -4,9 +4,11 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from ledger.goals import FeeRejected, apply_fee, apply_interest, goals_with_balances
+from ledger import goals
+from ledger.goals import FeeRejected, goals_with_balances
 from ledger.models import Goal, Transaction
-from ledger.tests.support import create_goal
+from ledger.places import retire_place
+from ledger.tests.support import apply_fee, apply_interest, create_goal, make_place
 
 User = get_user_model()
 
@@ -66,7 +68,8 @@ class FeeServiceTests(TestCase):
         with self.assertRaises(FeeRejected) as rejected:
             apply_fee(self.saver, 100)
 
-        self.assertEqual(str(rejected.exception), 'There is no balance to take a fee from.')
+        self.assertEqual(str(rejected.exception),
+                         'There is no balance in this place to take a fee from.')
         self.assertFalse(self.fee_rows().exists())
 
     def test_a_fee_equal_to_the_total_drains_every_goal_to_zero(self):
@@ -110,6 +113,36 @@ class FeeServiceTests(TestCase):
             apply_fee(self.saver, 801)
 
         self.assertEqual(str(rejected.exception),
-                         'The fee is more than the total across all goals.')
+                         'The fee is more than the money in this place.')
         self.assertEqual(self.balances(), [500, 300])
+        self.assertFalse(self.fee_rows().exists())
+
+
+class PlacedFeeTests(TestCase):
+    def setUp(self):
+        self.saver = User.objects.create_user(username='placed-fee', password='unused')
+        self.bank = make_place(self.saver, 'Bank')
+        self.cash = make_place(self.saver, 'Cash')
+
+    def fee_rows(self):
+        return Transaction.objects.filter(kind=Transaction.Kind.FEE)
+
+    def test_a_fee_above_the_place_total_is_refused_even_when_the_account_total_covers_it(self):
+        goals.create_goal(self.saver, 'In bank', 100, place_id=self.bank.pk)
+        goals.create_goal(self.saver, 'In cash', 1000, place_id=self.cash.pk)
+
+        with self.assertRaises(FeeRejected) as rejected:
+            goals.apply_fee(self.saver, self.bank.pk, 500)
+
+        self.assertEqual(str(rejected.exception), 'The fee is more than the money in this place.')
+        self.assertFalse(self.fee_rows().exists())
+
+    def test_a_retired_place_refuses_a_fee(self):
+        goals.create_goal(self.saver, 'In cash', 1000, place_id=self.cash.pk)
+        retire_place(self.saver, self.bank.pk)
+
+        with self.assertRaises(FeeRejected) as rejected:
+            goals.apply_fee(self.saver, self.bank.pk, 10)
+
+        self.assertEqual(str(rejected.exception), 'Bank is retired.')
         self.assertFalse(self.fee_rows().exists())

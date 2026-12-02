@@ -20,20 +20,23 @@ before touching money-splitting or account logic:
 
 - **Money is integer minor units** (cents), never floats. Two decimal places of
   presentation only.
-- **Interest split**: distribute proportionally to each goal's balance *at the
-  instant the entry is recorded*. Round each share **down**, and assign the leftover
+- **Interest split** (per place): distribute proportionally to the balance each goal holds in the
+  chosen active place *at the instant the entry is recorded*. Round each share **down**, and assign the leftover
   remainder to the goal with the **largest balance**, so shares always sum exactly to
   the entered amount.
-- **Fee split**: distribute proportionally to each goal's balance at the same instant.
-  Round each share **down**, then take the leftover remainder oldest goal first, each goal
+- **Fee split** (per place): distribute proportionally to each goal's balance in the chosen place at the same
+  instant. Round each share **down**, then take the leftover remainder oldest goal first, each goal
   giving up no more than its balance after its share, spilling to the next goal when one
   is full. The fee shares sum exactly to the fee entered and never drive a goal negative.
-- Reject an interest/fee entry if all goal balances are zero, or if a fee exceeds the
-  total across all goals — never clamp or approximate.
-- Deposits/withdrawals are per-goal only (no proportional split); a goal's starting
-  amount is recorded as its first deposit, not a bare opening balance.
-- Transactions are **append-only** — no editing/deleting past entries, no
-  saver-supplied or back-dated timestamps. A saver closes a zero-balance goal with
+- Reject an interest/fee entry if the place's total is zero, or if a fee exceeds the place's total —
+  never clamp or approximate. A retired place takes no entries.
+- Deposits/withdrawals name a goal and a place (no proportional split); a withdrawal is capped by the
+  goal's balance in that place. A goal's starting amount is recorded as its first deposit into a chosen
+  place, not a bare opening balance.
+- Transactions are **append-only** — no editing/deleting past entries. Every entry (deposit,
+  withdrawal, interest, fee) takes a saver-entered time, read as Polish local time (Europe/Warsaw);
+  blank means server now. An entry's time cannot be in the future or earlier than the latest entry of its
+  place, so entries stay in time order per place (`ledger.goals._entry_time`). A saver closes a zero-balance goal with
   `ledger.goals.close_goal`: its transactions are kept, it is renamed with a "closed on <date>"
   suffix, and closed goals are excluded from all active reads and splits. The one exception is
   admin account deletion, which removes a saver together with all their goals and transactions,

@@ -5,9 +5,10 @@ from django.db import IntegrityError, connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
-from ledger.goals import InterestRejected, apply_interest
+from ledger import goals
+from ledger.goals import InterestRejected
 from ledger.models import Transaction
-from ledger.tests.support import apply_movements, create_goal
+from ledger.tests.support import apply_interest, apply_movements, create_goal, make_place
 
 User = get_user_model()
 
@@ -148,3 +149,43 @@ class ApplyInterestTests(TestCase):
             if 'SUM(' in sql and 'ledger_transaction' in sql
         )
         self.assertLess(lock_index, sum_index)
+
+
+class PlacedInterestTests(TestCase):
+    def setUp(self):
+        self.saver = User.objects.create_user(username='placed-interest', password='unused')
+        self.bank = make_place(self.saver, 'Bank')
+        self.cash = make_place(self.saver, 'Cash')
+        self.spare = make_place(self.saver, 'Spare')
+        self.in_bank = goals.create_goal(self.saver, 'In bank', 1000, place_id=self.bank.pk)
+        self.in_cash = goals.create_goal(self.saver, 'In cash', 3000, place_id=self.cash.pk)
+
+    def test_interest_at_a_place_reaches_only_the_goals_holding_money_there(self):
+        goals.apply_interest(self.saver, self.bank.pk, 100)
+
+        self.assertEqual(
+            sum(Transaction.objects.filter(goal=self.in_bank, kind=Transaction.Kind.INTEREST)
+                .values_list('amount_minor', flat=True)),
+            100,
+        )
+        self.assertFalse(
+            Transaction.objects.filter(goal=self.in_cash, kind=Transaction.Kind.INTEREST).exists(),
+        )
+
+    def test_a_goal_in_two_places_is_weighted_by_its_balance_in_the_chosen_place(self):
+        both = goals.create_goal(self.saver, 'Both', 300, place_id=self.bank.pk)
+        goals.apply_movements(self.saver, {both.pk: goals.Movement(self.cash.pk, 2000)}, {})
+
+        goals.apply_interest(self.saver, self.bank.pk, 100)
+
+        share = Transaction.objects.get(goal=both, kind=Transaction.Kind.INTEREST).amount_minor
+        self.assertEqual(share, 23)
+
+    def test_interest_at_a_place_with_no_money_is_rejected(self):
+        with self.assertRaises(InterestRejected) as rejected:
+            goals.apply_interest(self.saver, self.spare.pk, 100)
+
+        self.assertEqual(
+            str(rejected.exception), 'No goal has a balance in this place to receive interest.',
+        )
+        self.assertFalse(Transaction.objects.filter(kind=Transaction.Kind.INTEREST).exists())

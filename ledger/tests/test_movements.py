@@ -7,10 +7,21 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from ledger import goals
-from ledger.goals import DepositTimeInFuture, MovementRejected, goals_with_balances
+from ledger.goals import (
+    DepositTimeInFuture,
+    EntryTimeTooEarly,
+    MovementRejected,
+    goals_with_balances,
+)
 from ledger.models import Transaction
 from ledger.places import retire_place
-from ledger.tests.support import apply_movements, create_goal, default_place, make_place
+from ledger.tests.support import (
+    apply_movements,
+    create_goal,
+    default_place,
+    make_entry,
+    make_place,
+)
 
 User = get_user_model()
 
@@ -127,7 +138,7 @@ class ApplyMovementsTests(TestCase):
         balance_seen_by_form = goals_with_balances(self.saver)[0].balance_minor
         self.assertEqual(balance_seen_by_form, 1000)
 
-        Transaction.objects.create(
+        make_entry(
             goal=self.goal, place=default_place(self.saver),
             kind=Transaction.Kind.WITHDRAWAL, amount_minor=-600,
         )
@@ -233,7 +244,7 @@ class PlacedMovementsTests(TestCase):
         self.assertEqual(Transaction.objects.filter(goal=self.goal).count(), 2)
 
     def test_a_blank_time_is_server_now_for_deposits_and_withdrawals(self):
-        before = timezone.now()
+        before = timezone.now().replace(second=0, microsecond=0)
 
         goals.apply_movements(
             self.saver,
@@ -247,9 +258,11 @@ class PlacedMovementsTests(TestCase):
         withdrawal = Transaction.objects.get(goal=self.goal, kind=Transaction.Kind.WITHDRAWAL)
         for row in (deposit, withdrawal):
             self.assertGreaterEqual(row.occurred_at, before)
+            self.assertEqual(row.occurred_at.second, 0)
             self.assertLessEqual(row.occurred_at, timezone.now())
 
     def test_a_saver_supplied_time_is_stored_on_deposits_and_withdrawals(self):
+        Transaction.objects.update(occurred_at=timezone.now() - timedelta(days=3))
         chosen = timezone.now() - timedelta(days=2)
 
         goals.apply_movements(
@@ -267,3 +280,43 @@ class PlacedMovementsTests(TestCase):
         )
         self.assertEqual(deposit.occurred_at, chosen)
         self.assertEqual(withdrawal.occurred_at, chosen)
+
+    def test_an_entry_cannot_be_dated_before_the_latest_entry_of_its_place(self):
+        now = timezone.now()
+        place = self.bank
+        Transaction.objects.update(occurred_at=now - timedelta(days=3))
+        goals.apply_interest(self.saver, place.pk, 50, occurred_at=now - timedelta(days=2))
+        goals.apply_fee(self.saver, place.pk, 20, occurred_at=now - timedelta(days=2))
+
+        deposits_before = Transaction.objects.filter(kind=Transaction.Kind.DEPOSIT).count()
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_movements(
+                self.saver,
+                {self.goal.pk: goals.Movement(place.pk, 10)},
+                {},
+                occurred_at=now - timedelta(days=3),
+            )
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_interest(self.saver, place.pk, 10, occurred_at=now - timedelta(days=3))
+        self.assertEqual(
+            Transaction.objects.filter(kind=Transaction.Kind.DEPOSIT).count(), deposits_before,
+        )
+        self.assertEqual(Transaction.objects.filter(kind=Transaction.Kind.INTEREST).count(), 1)
+
+        goals.apply_movements(
+            self.saver,
+            {self.goal.pk: goals.Movement(self.cash.pk, 10)},
+            {},
+            occurred_at=now - timedelta(days=3),
+        )
+        goals.apply_movements(
+            self.saver,
+            {self.goal.pk: goals.Movement(place.pk, 10)},
+            {},
+            occurred_at=now - timedelta(days=2),
+        )
+
+        self.assertEqual(
+            Transaction.objects.get(goal=self.goal, place=place, amount_minor=10).occurred_at,
+            now - timedelta(days=2),
+        )

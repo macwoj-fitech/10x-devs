@@ -6,7 +6,7 @@
 <h1 class="page-header">Record money change</h1>
 
 <div class="card">
-<h2>Deposit or withdraw</h2>
+<h2>Deposit or withdraw <span class="muted">Times are Polish local time; blank means now.</span></h2>
 <form method="post" action="{% url 'movements' %}" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
   {% csrf_token %}
   {% for error in movements_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
@@ -45,7 +45,7 @@
 </div>
 
 <div class="card">
-<h2>Add interest or fee</h2>
+<h2>Add interest or fee <span class="muted">Times are Polish local time; blank means now.</span></h2>
 <form method="post" action="{% url 'entries' %}" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
   {% csrf_token %}
   {% for error in entry_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}

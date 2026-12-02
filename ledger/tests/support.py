@@ -5,9 +5,10 @@ caps behave as before places existed. Tests about places call ledger.goals with 
 """
 
 from django.contrib.auth.models import AbstractBaseUser
+from django.utils import timezone
 
 from ledger import goals
-from ledger.models import Place
+from ledger.models import Place, Transaction
 from ledger.places import create_place
 
 DEFAULT_PLACE_NAME = 'Default place'
@@ -37,3 +38,20 @@ def apply_movements(
         {goal_id: goals.Movement(place_id, amount) for goal_id, amount in deposits.items()},
         {goal_id: goals.Movement(place_id, amount) for goal_id, amount in withdrawals.items()},
     )
+
+
+def apply_interest(saver: AbstractBaseUser, amount_minor: int, occurred_at=None):
+    return goals.apply_interest(
+        saver, default_place(saver).pk, amount_minor, occurred_at=occurred_at,
+    )
+
+
+def apply_fee(saver: AbstractBaseUser, amount_minor: int, occurred_at=None):
+    return goals.apply_fee(saver, default_place(saver).pk, amount_minor, occurred_at=occurred_at)
+
+
+def make_entry(**fields) -> Transaction:
+    """Insert a transaction stamped now, in the goal saver's default place unless given."""
+    if 'place' not in fields:
+        fields['place'] = default_place(fields['goal'].saver)
+    return Transaction.objects.create(occurred_at=timezone.now(), **fields)
