@@ -5,7 +5,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import AbstractBaseUser
 
 from ledger.admin_identity import is_protected_admin
-from ledger.models import Goal
+from ledger.models import Goal, Place
 from ledger.money import from_decimal
 
 
@@ -106,6 +106,21 @@ class GoalForm(forms.Form):
         if amount is None:
             return 0
         return from_decimal(amount)
+
+
+class PlaceForm(forms.Form):
+    name = forms.CharField(max_length=100)
+
+    def __init__(self, *args, saver: AbstractBaseUser, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.saver = saver
+
+    def clean_name(self) -> str:
+        name = self.cleaned_data['name']
+        # Retired places count too, since the unique constraint covers them.
+        if Place.objects.filter(saver=self.saver, name__iexact=name).exists():
+            raise forms.ValidationError('You already have a place with this name.')
+        return name
 
 
 ENTRY_TYPE_CHOICES = [('interest', 'Interest'), ('fee', 'Fee')]

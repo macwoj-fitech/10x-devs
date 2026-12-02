@@ -7,7 +7,7 @@ from django.shortcuts import redirect, render
 from django.views.generic import TemplateView, View
 
 from ledger.access import SaverRequiredMixin
-from ledger.forms import EntryForm, GoalForm, MovementsForm, SaverAuthenticationForm
+from ledger.forms import EntryForm, GoalForm, MovementsForm, PlaceForm, SaverAuthenticationForm
 from ledger.goals import (
     FeeRejected,
     GoalNotEmpty,
@@ -23,6 +23,14 @@ from ledger.goals import (
     goals_with_balances,
 )
 from ledger.money import to_decimal
+from ledger.places import (
+    PlaceNotEmpty,
+    PlaceNotFound,
+    create_place,
+    places_with_totals,
+    reactivate_place,
+    retire_place,
+)
 
 
 class SaverLoginView(LoginView):
@@ -217,3 +225,73 @@ class GoalCloseView(SaverRequiredMixin, View):
             "can_close": balance_minor == 0,
         }
         return render(request, "ledger/goal_close.html", context)
+
+
+PLACE_IN_USE_NOTICE = "This place still holds money, so it cannot be retired."
+
+
+def _place_rows(saver) -> list[dict]:
+    return [
+        {
+            "pk": place.pk,
+            "name": place.name,
+            "total": to_decimal(place.total_minor),
+            "retired": place.retired_at is not None,
+            # Display only; retire_place re-checks the total under lock.
+            "retirable": place.total_minor == 0,
+        }
+        for place in places_with_totals(saver)
+    ]
+
+
+class PlacesView(SaverRequiredMixin, View):
+    http_method_names = ["get", "post"]
+
+    def get(self, request, *args, **kwargs):
+        return self._render(request, PlaceForm(saver=request.user))
+
+    def post(self, request, *args, **kwargs):
+        form = PlaceForm(request.POST, saver=request.user)
+        if not form.is_valid():
+            return self._render(request, form)
+        try:
+            create_place(request.user, form.cleaned_data["name"])
+        except IntegrityError as error:
+            if "unique_place_name_per_saver" not in str(error):
+                raise
+            # Lost a race with a concurrent add of the same name.
+            form.add_error("name", "You already have a place with this name.")
+            return self._render(request, form)
+        messages.success(request, "Place added.")
+        return redirect("places")
+
+    def _render(self, request, form):
+        context = {"form": form, "place_rows": _place_rows(request.user)}
+        return render(request, "ledger/places.html", context)
+
+
+class PlaceRetireView(SaverRequiredMixin, View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk, *args, **kwargs):
+        try:
+            retire_place(request.user, pk)
+        except PlaceNotFound:
+            raise Http404 from None
+        except PlaceNotEmpty:
+            messages.error(request, PLACE_IN_USE_NOTICE)
+            return redirect("places")
+        messages.success(request, "Place retired.")
+        return redirect("places")
+
+
+class PlaceReactivateView(SaverRequiredMixin, View):
+    http_method_names = ["post"]
+
+    def post(self, request, pk, *args, **kwargs):
+        try:
+            reactivate_place(request.user, pk)
+        except PlaceNotFound:
+            raise Http404 from None
+        messages.success(request, "Place reactivated.")
+        return redirect("places")

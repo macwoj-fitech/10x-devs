@@ -1,0 +1,58 @@
+{% extends "ledger/base.html" %}
+
+{% block title %}Places{% endblock %}
+
+{% block content %}
+<h1 class="page-header">Places</h1>
+{% if place_rows %}
+<div class="card">
+<table class="data-table">
+  <thead>
+    <tr><th>Place</th><th>Total</th><th>Status</th><th class="col-action">Action</th></tr>
+  </thead>
+  <tbody>
+    {% for row in place_rows %}
+    <tr>
+      <td>{{ row.name }}</td>
+      <td>{{ row.total }}</td>
+      <td>{% if row.retired %}Retired{% else %}Active{% endif %}</td>
+      <td>
+        {% if row.retired %}
+        <form method="post" action="{% url 'place_reactivate' row.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn">Reactivate</button>
+        </form>
+        {% elif row.retirable %}
+        <form method="post" action="{% url 'place_retire' row.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn">Retire</button>
+        </form>
+        {% else %}
+        <button type="button" class="btn" disabled>Retire</button>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="card"><p>You have no places yet.</p></div>
+{% endif %}
+
+<div class="card">
+<form method="post" action="{% url 'places' %}">
+  {% csrf_token %}
+  {% for error in form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
+  {% for field in form %}
+  <div class="field">
+    {{ field.label_tag }}
+    {{ field }}
+    {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+  </div>
+  {% endfor %}
+  <button type="submit">Add place</button>
+</form>
+</div>
+<p><a class="btn" href="{% url 'home' %}">Back to goals</a></p>
+{% endblock %}
