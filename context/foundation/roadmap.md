@@ -95,7 +95,7 @@ milestone matters if it does not work.
 | S-09 | `admin-user-list-and-deletion`     | Admin lists usernames and deletes a saver with all their goals and transactions | F-02, S-01, S-04  | FR-004, FR-005                  | done |
 | S-10 | `auto-deploy-on-merge`             | Operator merges to `main` and the live server updates without an SSH session    | F-01              | MS-01                           | done |
 | S-13 | `close-goal-instead-of-delete`     | Saver closes a goal whose balance is zero, and its transactions stay on record  | S-08              | FR-007, MS-02                   | done |
-| S-07 | `add-place-and-time-where-money-is-deposited` | Saver manages places, deposits and withdraws per place with a saver-entered deposit time, records interest or a fee against one place, and checks the min and max deposited per place on a date | S-06, S-13 | FR-010 to FR-013, MS-02, MS-05 | planning |
+| S-07 | `add-place-and-time-where-money-is-deposited` | Saver manages places, deposits and withdraws per place with a saver-entered deposit time, records interest or a fee against one place, and checks the min and max deposited per place on a date | S-06, S-13 | FR-010 to FR-013, MS-02, MS-05 | in-progress |
 | S-11 | `goal-transaction-history`         | Saver can check a single or all (account global) goal history in order - present and past | S-07 | FR-009, MS-03          | proposed |
 | S-12 | `transaction-message`              | Saver attaches a message to every starting amount, deposit, withdrawal, fee and interest entry | S-11       | MS-04       | proposed |
 
@@ -426,7 +426,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   goals, transactions and saver accounts, so it is destructive on the live database with no staging
   server to catch it, and a push to `main` auto-deploys it. The PRD (timestamp rule, deposits,
   withdrawals, splits) and the AGENTS.md domain rules change with it.
-- **Status:** planning
+- **Status:** in-progress
 
 ### S-11: Saver can check one goal's or all goals' history, present and past
 

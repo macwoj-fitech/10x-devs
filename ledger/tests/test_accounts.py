@@ -5,7 +5,8 @@ from django.test import TestCase, override_settings
 from ledger.accounts import delete_saver_account
 from ledger.admin_identity import sync_admin_account
 from ledger.goals import apply_movements, create_goal
-from ledger.models import Goal, Transaction
+from ledger.models import Goal, Place, Transaction
+from ledger.places import create_place
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
 
 User = get_user_model()
@@ -60,6 +61,19 @@ class DeleteSaverAccountTests(TestCase):
             list(Transaction.objects.filter(goal=kept).values_list('pk', flat=True)),
             kept_transactions,
         )
+
+    def test_removes_saver_places_including_ones_that_held_money(self):
+        place = create_place(self.saver, 'Bank')
+        kept = create_place(self.other_saver, 'Bank')
+        goal = create_goal(self.saver, 'Funded', 0)
+        Transaction.objects.create(
+            goal=goal, place=place, kind=Transaction.Kind.DEPOSIT, amount_minor=500,
+        )
+
+        delete_saver_account(self.saver)
+
+        self.assertFalse(Place.objects.filter(pk=place.pk).exists())
+        self.assertTrue(Place.objects.filter(pk=kept.pk).exists())
 
     def test_refuses_protected_admin_and_rolls_back_its_goal_deletion(self):
         admin_goal = create_goal(self.admin_user, 'Admin goal', 300)

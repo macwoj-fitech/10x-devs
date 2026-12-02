@@ -22,6 +22,24 @@ class Goal(models.Model):
         ]
 
 
+class Place(models.Model):
+    saver = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='places',
+    )
+    name = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+    # Server-set by retire_place; NULL means the place is active.
+    retired_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+        constraints = [
+            models.UniqueConstraint(fields=['saver', 'name'], name='unique_place_name_per_saver'),
+        ]
+
+
 class Transaction(models.Model):
     class Kind(models.TextChoices):
         DEPOSIT = 'deposit', 'Deposit'
@@ -39,6 +57,16 @@ class Transaction(models.Model):
     amount_minor = models.BigIntegerField()
     # Shared by the rows of one interest entry; NULL for deposits and withdrawals.
     entry_id = models.UUIDField(null=True, blank=True, editable=False, db_index=True)
+    place = models.ForeignKey(
+        Place,
+        on_delete=models.PROTECT,
+        related_name='transactions',
+        null=True,
+        blank=True,
+        editable=False,
+    )
+    # Saver-entered time of a deposit; NULL for every other kind.
+    occurred_at = models.DateTimeField(null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -531,14 +531,14 @@ runs safely after 0007 and the code that sets `place` is deployed together, whic
 
 #### Automated
 
-- [ ] 1.1 Place service tests pass: `scripts/test.sh ledger.tests.test_places`
-- [ ] 1.2 Account deletion and admin preview tests pass: `scripts/test.sh ledger.tests.test_accounts ledger.tests.test_admin_http`
-- [ ] 1.3 No pending model changes: `set -a; . ./.env; set +a; uv run python manage.py makemigrations --check --dry-run`
-- [ ] 1.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 1.1 Place service tests pass: `scripts/test.sh ledger.tests.test_places`
+- [x] 1.2 Account deletion and admin preview tests pass: `scripts/test.sh ledger.tests.test_accounts ledger.tests.test_admin_http`
+- [x] 1.3 No pending model changes: `set -a; . ./.env; set +a; uv run python manage.py makemigrations --check --dry-run`
+- [x] 1.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 1.5 On local MariaDB seeded with a saver, goals and transactions, `migrate` deletes the saver, goals and transactions and keeps the configured admin, who can still sign in to `/admin/`
+- [x] 1.5 On local MariaDB seeded with a saver, goals and transactions, `migrate` deletes the saver, goals and transactions and keeps the configured admin, who can still sign in to `/admin/`
 
 ### Phase 2: Places management page
 

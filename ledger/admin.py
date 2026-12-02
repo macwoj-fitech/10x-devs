@@ -8,7 +8,7 @@ from django.db import transaction
 
 from .accounts import delete_saver_account
 from .admin_identity import is_protected_admin, validate_not_admin_username
-from .models import Goal, Transaction
+from .models import Goal, Place, Transaction
 
 User = get_user_model()
 
@@ -53,15 +53,18 @@ class ProtectedUserAdmin(DjangoUserAdmin):
                 Goal.objects.filter(saver=user).order_by('pk').values_list('pk', flat=True)
             )
             transaction_count = Transaction.objects.filter(goal__saver=user).count()
+            place_count = Place.objects.filter(saver=user).count()
             to_delete.append(
                 f'{user.username}: {len(goal_pks)} goals '
                 f'(primary keys: {", ".join(map(str, goal_pks))}), '
-                f'{transaction_count} transactions'
+                f'{transaction_count} transactions, {place_count} places'
             )
             goal_key = Goal._meta.verbose_name_plural
             transaction_key = Transaction._meta.verbose_name_plural
+            place_key = Place._meta.verbose_name_plural
             model_count[goal_key] = model_count.get(goal_key, 0) + len(goal_pks)
             model_count[transaction_key] = model_count.get(transaction_key, 0) + transaction_count
+            model_count[place_key] = model_count.get(place_key, 0) + place_count
         return to_delete, model_count, perms_needed, []
 
     def delete_model(self, request, obj):
