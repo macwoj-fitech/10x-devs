@@ -1,9 +1,9 @@
 ---
 change_id: add-place-and-time-where-money-is-deposited
 title: Add place and time where money is deposited
-status: preparing
+status: planned
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-02
 archived_at: null
 ---
 

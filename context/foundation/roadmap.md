@@ -3,7 +3,7 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-11-30
+updated: 2026-12-02
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -94,7 +94,7 @@ milestone matters if it does not work.
 | S-09 | `admin-user-list-and-deletion`     | Admin lists usernames and deletes a saver with all their goals and transactions | F-02, S-01, S-04  | FR-004, FR-005                  | done |
 | S-10 | `auto-deploy-on-merge`             | Operator merges to `main` and the live server updates without an SSH session    | F-01              | MS-01                           | done |
 | S-13 | `close-goal-instead-of-delete`     | Saver closes a goal whose balance is zero, and its transactions stay on record  | S-08              | FR-007, MS-02                   | done |
-| S-07 | `add-place-and-time-where-money-is-deposited` | Saver can check the min and max of money deposited on any day at any current and past place of deposit for a provided date | S-04, S-13 | FR-010, FR-011, MS-02 | proposed |
+| S-07 | `add-place-and-time-where-money-is-deposited` | Saver can check the min and max of money deposited on any day at any current and past place of deposit for a provided date | S-04, S-13 | FR-010, FR-011, MS-02 | planning |
 | S-11 | `goal-transaction-history`         | Saver can check a single or all (account global) goal history in order - present and past | S-07 | FR-009, MS-03          | proposed |
 | S-14 | `place-scoped-interest-and-fee-split` | Saver records interest or a fee against one active place and sees it split across the goals holding money there | S-06, S-07 | US-01, FR-012, FR-013, MS-05 | proposed |
 | S-12 | `transaction-message`              | Saver attaches a message to every starting amount, deposit, withdrawal, fee and interest entry | S-11, S-14 | MS-04       | proposed |
@@ -419,7 +419,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   forward-only migration discards existing goals and transactions, so it is destructive on the live
   database with no staging server to catch it. The PRD (timestamp rule, deposits and withdrawals)
   and the AGENTS.md domain rules change with it.
-- **Status:** proposed
+- **Status:** planning
 
 ### S-11: Saver can check one goal's or all goals' history, present and past
 
@@ -558,6 +558,10 @@ PRD non-goal means revising the PRD first.
 - **Reset a forgotten password by email** — Why parked: PRD §Non-Goals rules out any password reset
   and any email, and AGENTS.md tells agents not to add either. Unparking it means revising those PRD
   sections first. **Second thing to pick up if time allows.**
+- **Saver local time zone for deposit dates** — Why parked: S-07 enters and shows deposit times in UTC
+  (decided 2026-12-02), so a saver far from UTC sees UTC calendar days in the deposit lookup. Picking it
+  up means a per-saver zone setting plus `CONVERT_TZ` (MariaDB time-zone tables on the VPS) for the
+  per-date lookup.
 - **Mobile-optimized interface** — Why parked: PRD §Non-Goals; the quality target is mainstream
   desktop browsers only.  
 - **Permanent deletion of closed goals** Why Parked: PRD §Non-Goals, exceeds the MVP list of features
