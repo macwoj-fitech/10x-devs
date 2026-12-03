@@ -624,10 +624,10 @@ runs safely after 0007 and the code that sets `place` is deployed together, whic
 
 #### Automated
 
-- [ ] 5.1 Lookup tests pass: `scripts/test.sh ledger.tests.test_deposit_lookup`
-- [ ] 5.2 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals`
-- [ ] 5.3 Kitchen sink test passes: `scripts/test.sh ledger.tests.test_kitchen_sink`
-- [ ] 5.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 5.1 Lookup tests pass: `scripts/test.sh ledger.tests.test_deposit_lookup` — cf1fee0
+- [x] 5.2 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals` — cf1fee0
+- [x] 5.3 Kitchen sink test passes: `scripts/test.sh ledger.tests.test_kitchen_sink` — cf1fee0
+- [x] 5.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — cf1fee0
 
 #### Manual
 
