@@ -154,7 +154,8 @@ dozen).
   > Socrates: Counter-arguments considered (one deposit often funds several goals;
   > manual entry keeps the spreadsheet burden; no transaction date blocks bank
   > reconciliation). Resolution: revised 2026-12-02 — the saver enters the time (blank = now), but it
-  > cannot be in the future or earlier than the latest recorded entry of the same place, so back-dating
+  > cannot be in the future, and back-dating is bounded per goal and place (see Business logic; per-place on
+  > 2026-12-02, refined to goal-and-place by the user on 2026-12-03), so it
   > cannot retroactively alter a split that already happened.
 - FR-011: Saver can record a withdrawal from a chosen goal and place, up to that goal's balance in that place, at a time the saver enters. Priority: must-have
   > Socrates: Counter-arguments considered (the per-goal cap blocks withdrawals spanning
@@ -214,11 +215,22 @@ Two entries are refused rather than approximated: an interest or
 fee entry made while every goal balance in the place is zero (there is no proportion to split by),
 and a fee larger than the place's total across its goals (it would drive a goal below zero).
 
-Every entry takes a time the saver may enter in Polish local time (blank means now), but never a future time
-and never one earlier than the latest recorded entry of the same place. Ordering is therefore time order per
-place, and the balance at an entered time equals the current balance. The saver encounters the rule as a single entry — they type the amount
+The saver encounters the rule as a single entry — they type the amount
 the bank gave or took and choose the entry type — after which every goal balance updates
 and the entry appears in each affected goal's history.
+
+Every entry takes a time the saver may enter in Polish local time (blank means now), but never a future time.
+Back-dating is bounded by what the entry changes, per goal and place:
+
+- A deposit or withdrawal changes one goal in one place. Its time cannot be earlier than that goal's latest
+  entry in that place, nor earlier than the latest interest or fee in that place (those reshaped every goal
+  there). Other goals in the same place, and the same goal in other places, are not constrained by it.
+- An interest or fee changes a place as a whole. Its time cannot be earlier than the latest entry of any
+  goal, of any kind, in that place. Once one exists, nothing at that place can be dated before it; other
+  places are unaffected.
+
+Closed goals count toward these bounds. No interest or fee split can therefore be invalidated by a later
+back-dated entry: every goal's balance at the time of a place-wide entry equals the balance it was split on.
 
 ## Access Control
 
@@ -262,9 +274,11 @@ the account unrecoverable; the only remedy is deletion by the admin and re-creat
   append-only; a mistake is corrected with a new entry. Exception: admin account deletion
   (FR-005) removes a saver with all their goals and transactions regardless of balance;
   closing a zero-balance goal (FR-007) keeps its transactions on record.
-- **No back-dating past recorded history** — an entry's saver-entered time cannot be in the future or
-  earlier than the latest recorded entry of its place, so a late entry cannot retroactively change a past
-  interest split.
+- **No back-dating past recorded history** — an entry's saver-entered time cannot be in the future. A
+  deposit or withdrawal cannot be earlier than the latest entry of the same goal in the same place, nor
+  than the latest interest or fee in that place; an interest or fee cannot be earlier than the latest
+  entry of any goal in its place. A late entry therefore cannot retroactively change a past split, while
+  other goals and other places stay open to back-dated entries.
 - **No charts, summaries, reports or exports** — the interface shows goal balances, the
   total, and a plain chronological history.
 - **No email of any kind** — no verification, no recovery, no notifications; consistent

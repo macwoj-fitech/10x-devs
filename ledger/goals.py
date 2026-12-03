@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.db.models import Count, Max, Sum, Value
+from django.db.models import Count, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -32,13 +32,21 @@ class GoalRejected(Exception):
 
 
 def _entry_time(
-    saver: AbstractBaseUser, place_ids: set[int], occurred_at: datetime | None,
+    saver: AbstractBaseUser,
+    places: dict[int, set[int] | None],
+    occurred_at: datetime | None,
 ) -> datetime:
     """Return the time an entry is stamped with. Call first inside transaction.atomic().
 
-    The saver row is locked before anything else, so the latest-entry reads below cannot miss a
-    concurrent commit. Every entry writer takes it before its goal and place locks. Server time is
-    cut to the minute like typed times, so an entry typed for the current minute is never refused.
+    `places` maps each place the entry touches to the goals it changes there, or to None when the
+    entry changes the place as a whole (interest, fee). A time may not be earlier than:
+    - for a goal-and-place pair: the latest entry of that goal in that place, or the latest
+      interest or fee of the place (those reshaped every goal in it);
+    - for a whole place: the latest entry of any kind in that place.
+    The bounds are inclusive and include closed goals. The saver row is locked before anything
+    else, so the reads below cannot miss a concurrent commit. Every entry writer takes it before
+    its goal and place locks. Server time is cut to the minute like typed times, so an entry typed
+    for the current minute is never refused.
     """
     get_user_model().objects.select_for_update().get(pk=saver.pk)
     now = timezone.now().replace(second=0, microsecond=0)
@@ -46,11 +54,24 @@ def _entry_time(
         return now
     if occurred_at > now:
         raise DepositTimeInFuture
-    for place in Place.objects.filter(saver=saver, pk__in=place_ids):
-        latest = Transaction.objects.filter(place=place).aggregate(latest=Max('occurred_at'))
-        if latest['latest'] is not None and occurred_at < latest['latest']:
+    for place in Place.objects.filter(saver=saver, pk__in=places):
+        later = Transaction.objects.filter(place=place, occurred_at__gt=occurred_at)
+        goal_ids = places[place.pk]
+        if goal_ids is None:
+            if later.exists():
+                raise EntryTimeTooEarly(
+                    f'The time cannot be earlier than the latest entry in {place.name}.',
+                )
+            continue
+        if later.filter(kind__in=(Transaction.Kind.INTEREST, Transaction.Kind.FEE)).exists():
             raise EntryTimeTooEarly(
-                f'The time cannot be earlier than the latest entry in {place.name}.',
+                f'The time cannot be earlier than the latest interest or fee in {place.name}.',
+            )
+        own = later.filter(goal_id__in=goal_ids).select_related('goal').order_by('goal_id').first()
+        if own is not None:
+            raise EntryTimeTooEarly(
+                f'The time cannot be earlier than the latest entry of {own.goal.name} '
+                f'in {place.name}.',
             )
     return occurred_at
 
@@ -83,7 +104,9 @@ def create_goal(
     occurred_at: datetime | None = None,
 ) -> Goal:
     with transaction.atomic():
-        entry_time = _entry_time(saver, {place_id} if place_id is not None else set(), occurred_at)
+        entry_time = _entry_time(
+            saver, {place_id: set()} if place_id is not None else {}, occurred_at,
+        )
         goal = Goal.objects.create(saver=saver, name=name)
         if starting_minor > 0:
             if place_id is None:
@@ -178,9 +201,14 @@ def apply_movements(
 ) -> None:
     requested = set(deposits) | set(withdrawals)
     place_ids = {movement.place_id for movement in (*deposits.values(), *withdrawals.values())}
+    goals_by_place: dict[int, set[int] | None] = {place_id: set() for place_id in place_ids}
+    for goal_id, movement in (*deposits.items(), *withdrawals.items()):
+        goal_ids = goals_by_place[movement.place_id]
+        assert goal_ids is not None
+        goal_ids.add(goal_id)
     errors: dict[int, str] = {}
     with transaction.atomic():
-        entry_time = _entry_time(saver, place_ids, occurred_at)
+        entry_time = _entry_time(saver, goals_by_place, occurred_at)
         # Goals then places, the same order retire_place takes them in.
         locked = Goal.objects.select_for_update().filter(
             saver=saver, pk__in=requested, closed_at__isnull=True,
@@ -256,7 +284,7 @@ def apply_interest(
     if amount_minor <= 0:
         raise InterestRejected('Interest must be positive.')
     with transaction.atomic():
-        entry_time = _entry_time(saver, {place_id}, occurred_at)
+        entry_time = _entry_time(saver, {place_id: None}, occurred_at)
         # Locks come first, so the balances read below cannot be stale against a concurrent write.
         # Goals then the place, the order retire_place takes them in.
         goals = list(
@@ -298,7 +326,7 @@ def apply_fee(
     if amount_minor <= 0:
         raise FeeRejected('Fee must be positive.')
     with transaction.atomic():
-        entry_time = _entry_time(saver, {place_id}, occurred_at)
+        entry_time = _entry_time(saver, {place_id: None}, occurred_at)
         # Lock in pk order, like the other paths, so lock acquisition cannot deadlock against them.
         # The split then runs oldest first, which is the fee rule's meaning of "oldest".
         locked = Goal.objects.select_for_update().filter(

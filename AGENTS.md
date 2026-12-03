@@ -35,8 +35,12 @@ before touching money-splitting or account logic:
   place, not a bare opening balance.
 - Transactions are **append-only** — no editing/deleting past entries. Every entry (deposit,
   withdrawal, interest, fee) takes a saver-entered time, read as Polish local time (Europe/Warsaw);
-  blank means server now. An entry's time cannot be in the future or earlier than the latest entry of its
-  place, so entries stay in time order per place (`ledger.goals._entry_time`). A saver closes a zero-balance goal with
+  blank means server now. An entry's time cannot be in the future, and back-dating is bounded by what
+  the entry changes (`ledger.goals._entry_time`): a deposit/withdrawal for a goal in a place cannot be
+  earlier than that goal's latest entry in that place, nor than the latest interest or fee in that place;
+  an interest/fee changes a whole place, so it cannot be earlier than the latest entry of any goal in it.
+  Other goals and other places stay free (a back-dated entry for goal 2 in place A is fine after goal 1's
+  later entry there, until an interest or fee lands in A). A saver closes a zero-balance goal with
   `ledger.goals.close_goal`: its transactions are kept, it is renamed with a "closed on <date>"
   suffix, and closed goals are excluded from all active reads and splits. The one exception is
   admin account deletion, which removes a saver together with all their goals and transactions,

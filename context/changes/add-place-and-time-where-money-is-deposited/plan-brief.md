@@ -25,7 +25,7 @@ is reset by the migration.
 | Decision | Choice | Why | Source |
 | -------- | ------ | --- | ------ |
 | Interim before S-14 | Fold S-14 into this change | Avoids a state where place-capped withdrawals meet unplaced fees | Plan |
-| Time zone / future | Polish local time for typed times; future and earlier-than-latest refused; per-saver zone parked | Fixed zone, no new settings; the saver's ordering rule | Plan |
+| Time zone / future | Polish local time for typed times; future refused, back-dating bounded per goal and place (a place-wide interest/fee bounds the whole place); per-saver zone parked | Fixed zone, no new settings; the saver's ordering rule | Plan |
 | Form shape | Place per row, one shared date/time, blank = now | One extra column, fits the existing table | Plan |
 | Min/max meaning | Smallest/largest single deposit per place, all goals, starting amounts and closed goals included | Matches roadmap reading | Plan |
 | Data reset | Delete goals, transactions and saver accounts; keep admin | User decision | Plan |

@@ -320,3 +320,95 @@ class PlacedMovementsTests(TestCase):
             Transaction.objects.get(goal=self.goal, place=place, amount_minor=10).occurred_at,
             now - timedelta(days=2),
         )
+
+    def test_deposit_time_is_bound_by_its_own_goal_and_place_only(self):
+        now = timezone.now()
+        other_goal = goals.create_goal(self.saver, 'Car', 0)
+        Transaction.objects.update(occurred_at=now - timedelta(days=10))
+        goals.apply_movements(
+            self.saver,
+            {self.goal.pk: goals.Movement(self.bank.pk, 10)},
+            {},
+            occurred_at=now - timedelta(days=2),
+        )
+
+        for goal, place in ((other_goal, self.bank), (self.goal, self.cash)):
+            goals.apply_movements(
+                self.saver,
+                {goal.pk: goals.Movement(place.pk, 10)},
+                {},
+                occurred_at=now - timedelta(days=3),
+            )
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_movements(
+                self.saver,
+                {self.goal.pk: goals.Movement(self.bank.pk, 10)},
+                {},
+                occurred_at=now - timedelta(days=3),
+            )
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_movements(
+                self.saver,
+                {},
+                {self.goal.pk: goals.Movement(self.bank.pk, 10)},
+                occurred_at=now - timedelta(days=3),
+            )
+
+    def test_an_interest_or_fee_closes_its_whole_place_to_back_dated_goal_entries(self):
+        now = timezone.now()
+        other_goal = goals.create_goal(self.saver, 'Car', 0)
+        Transaction.objects.update(occurred_at=now - timedelta(days=10))
+        goals.apply_interest(self.saver, self.bank.pk, 5, occurred_at=now - timedelta(days=2))
+        goals.apply_fee(self.saver, self.cash.pk, 5, occurred_at=now - timedelta(days=1))
+
+        # The interest at the bank blocks every goal there, including one with no bank history.
+        for goal in (self.goal, other_goal):
+            with self.assertRaises(EntryTimeTooEarly):
+                goals.apply_movements(
+                    self.saver,
+                    {goal.pk: goals.Movement(self.bank.pk, 10)},
+                    {},
+                    occurred_at=now - timedelta(days=3),
+                )
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.create_goal(
+                self.saver, 'New', 10, self.bank.pk, occurred_at=now - timedelta(days=3),
+            )
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_fee(self.saver, self.bank.pk, 5, occurred_at=now - timedelta(days=3))
+        # The same time is fine at the bank once it is not before the interest, and the cash
+        # place is untouched by the bank's interest.
+        goals.apply_movements(
+            self.saver,
+            {self.goal.pk: goals.Movement(self.bank.pk, 10)},
+            {},
+            occurred_at=now - timedelta(days=2),
+        )
+        goals.apply_movements(
+            self.saver,
+            {other_goal.pk: goals.Movement(self.cash.pk, 10)},
+            {},
+            occurred_at=now - timedelta(days=1),
+        )
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_movements(
+                self.saver,
+                {other_goal.pk: goals.Movement(self.cash.pk, 10)},
+                {},
+                occurred_at=now - timedelta(days=2),
+            )
+
+    def test_a_goal_entry_closes_the_place_to_a_back_dated_interest(self):
+        now = timezone.now()
+        other_goal = goals.create_goal(self.saver, 'Car', 0)
+        Transaction.objects.update(occurred_at=now - timedelta(days=10))
+        goals.apply_movements(
+            self.saver,
+            {other_goal.pk: goals.Movement(self.bank.pk, 10)},
+            {},
+            occurred_at=now - timedelta(days=2),
+        )
+
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_interest(self.saver, self.bank.pk, 5, occurred_at=now - timedelta(days=3))
+        goals.apply_interest(self.saver, self.cash.pk, 5, occurred_at=now - timedelta(days=3))

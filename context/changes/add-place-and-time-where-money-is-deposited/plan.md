@@ -32,11 +32,31 @@ matrix. A forward-only migration resets existing data, including saver accounts.
 - PRD and AGENTS.md still say "no saver-supplied or back-dated timestamps" and per-goal-only
   deposits ([prd.md:153-157,217-218,265-266](../../foundation/prd.md)).
 
+## Time rule
+
+**Decision history.** 2026-12-02 (impl-review Phase 3, F3): the user ruled that an entry may not be dated before the
+previous last transaction. Implemented in `20dfbcf` as a per-place bound. 2026-12-03: the user refined it, by their
+own design choice and not a review finding, to the goal-and-place rule below, because a per-place bound also
+blocked unrelated goals in the same place. Phases 3 and 4 as committed in `20dfbcf` carry the earlier rule;
+the refinement is a follow-up commit.
+
+Back-dating is bounded by what an entry changes, and every bound is inclusive and counts closed goals:
+
+- Deposit, withdrawal, starting amount (one goal, one place): not earlier than that goal's latest entry in
+  that place, and not earlier than the latest interest or fee in that place. A new goal has no history of
+  its own, so only the place's latest interest or fee bounds its starting amount.
+- Interest, fee (a whole place): not earlier than the latest entry of any goal and kind in that place.
+- Other goals and other places are unconstrained. Example: after a deposit to goal 1 in place A on 02.01,
+  a deposit to goal 2 in A or to goal 1 in B on 01.01 is allowed, goal 1 in A on 01.01 is refused; after an
+  interest at B on 02.01 nothing at B can be dated before 02.01, while A stays open.
+- Enforced by `_entry_time(saver, places, occurred_at)` where `places` maps each touched place to the set
+  of goal ids it changes, or to `None` for a whole-place entry.
+
 ## Desired End State
 
 - A saver manages places (add, retire only when no money is held in them, reactivate) on a Places page.
 - Starting amounts, deposits and withdrawals take a place and an optional Polish-local date/time (blank = now);
-  an entry cannot be in the future or earlier than the latest entry of its place. Withdrawals
+  an entry cannot be in the future, and back-dating is bounded per goal and place (see Time rule below). Withdrawals
   are capped by the goal's balance in their place.
 - Interest and fee take one active place; only goals holding money in that place take a share, in
   proportion to their balance in that place, with the existing round-down, largest-balance (interest)
@@ -65,7 +85,7 @@ matrix. A forward-only migration resets existing data, including saver accounts.
 
 - No renaming or deleting places, no editing or deleting past entries.
 - No per-saver local time zone (added to the roadmap's Parked list), no `CONVERT_TZ`.
-- No future-dated entries and no entry dated before the latest entry of its place (a rule, see Overview).
+- No future-dated entries and no entry dated before the bounds of the time rule (a rule, see Overview and Time rule).
 - No per-saver time zone; every typed entry time is Polish local time (Europe/Warsaw).
 - No backfill of old data into a place; no built-in "unspecified" place.
 - No history view (S-11), no messages (S-12), no admin access to places.
@@ -238,6 +258,10 @@ other saver's place returns 404, anonymous redirected to login. Assert on text a
 Deposits, starting amounts and withdrawals take a place and a saver-entered Polish-local time (blank = now); the
 withdrawal cap is the goal's balance in that place.
 
+> **Amendment 2026-12-03 (user decision):** entry times follow the goal-and-place "Time rule" at the top of this
+> plan. Commit `26b6cbb` had no time bound, `20dfbcf` added a per-place bound, and a later follow-up commit refined
+> it to goal-and-place. Review this phase against the Time rule, not against the earlier commits alone.
+
 ### Changes Required:
 
 #### 1. Service
@@ -255,8 +279,8 @@ write them. The withdrawal cap becomes the goal's balance in the chosen place.
 - Place must belong to the saver and be active (else a per-goal `MovementRejected` message, naming the
   place when known); `DepositTimeInFuture` is raised when `occurred_at` is after now.
 - Deposits, withdrawals, interest and fees all write `occurred_at` (the entered time, or server now) through
-  `_entry_time`, which locks the saver row, refuses a future time and a time before the latest entry of its
-  place; server now is cut to the minute.
+  `_entry_time`, which locks the saver row, refuses a future time and a time before the goal-and-place or
+  whole-place bound (see Time rule); server now is cut to the minute.
   transaction. The cap uses the pre-batch balance in that place; the pre-batch balance in that place;
   message: "Withdrawal exceeds the goal's balance in <place>."
 - Locks: goals then places, per Critical Implementation Details.
@@ -286,7 +310,9 @@ maps `DepositTimeInFuture` to a form error on the time field. The interest/fee f
 place A and 50 in B can withdraw 100 from A, is refused 101 from A although its total is 150, and a
 withdrawal from B does not change A's cap; one bad row among several rejects only that row and writes
 nothing; foreign or retired place ids are refused; future time refused; blank time stored as server now;
-a saver time is stored on withdrawals as well as deposits. Keep the existing same-batch service-level case
+a saver time is stored on withdrawals as well as deposits; the time rule holds (an entry is refused before the
+same goal's latest entry in the same place or before the place's latest interest or fee, while another goal or
+another place stays open; an interest or fee is refused before any entry in its place). Keep the existing same-batch service-level case
 (`test_deposit_in_same_batch_does_not_raise_withdrawal_cap`) re-aimed at per-place balances; it is not
 reachable from the UI, which offers one action per goal row.
 
@@ -316,6 +342,10 @@ reachable from the UI, which offers one action per goal row.
 
 Interest and fee are recorded against one active place and split only across the goals holding money
 there. The migration then makes `place` required.
+
+> **Amendment 2026-12-03 (user decision):** the time rule is goal-and-place, not per place. See "Time rule" at the top.
+> Commit `20dfbcf` implemented the per-place version of it; a later follow-up commit refined it. Review this
+> phase against the Time rule, not against `20dfbcf` alone.
 
 ### Changes Required:
 
@@ -361,7 +391,7 @@ within a place; goals not holding money in the place get no row; the same goal i
 chosen place's balance; interest rejected at a zero-total place; fee above the place total rejected even
 when the account total would cover it; fee remainder goes oldest goal first among the place's holders and
 never drives a goal-place balance negative; retired place refused; constraint tests for `place` NOT NULL
-and the deposit/`occurred_at` rule; closing a goal at total 0 holds after multi-place activity.
+and `occurred_at` (every kind takes a time); closing a goal at total 0 holds after multi-place activity.
 
 ### Success Criteria:
 
@@ -457,7 +487,7 @@ Update the rules documents and roadmap to match the behaviour, then verify the w
 **Intent**: Update FR-006, FR-010 to FR-013, add functional requirements for place management and the
 deposit lookup, rewrite the Business Logic split rules per place, and narrow the "no saver-supplied or
 back-dated transaction dates" non-goal to the rule that every entry takes a saver time, never in the future and
-never before the latest entry of its place (Polish local time). Note that admin deletion also removes places.
+never before the goal-and-place / whole-place bounds of the time rule (Polish local time). Note that admin deletion also removes places.
 
 **Contract**: numbering continues after FR-013; preserve the existing Socrates-note format.
 
@@ -579,11 +609,11 @@ runs safely after 0007 and the code that sets `place` is deployed together, whic
 
 #### Automated
 
-- [x] 4.1 Interest tests pass: `scripts/test.sh ledger.tests.test_interest ledger.tests.test_home_interest`
-- [x] 4.2 Fee tests pass: `scripts/test.sh ledger.tests.test_fee ledger.tests.test_home_fee ledger.tests.test_fee_kind`
-- [x] 4.3 Model constraint tests pass: `scripts/test.sh ledger.tests.test_goal_models`
-- [x] 4.4 No pending model changes: `set -a; . ./.env; set +a; uv run python manage.py makemigrations --check --dry-run`
-- [x] 4.5 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 4.1 Interest tests pass: `scripts/test.sh ledger.tests.test_interest ledger.tests.test_home_interest` — 20dfbcf
+- [x] 4.2 Fee tests pass: `scripts/test.sh ledger.tests.test_fee ledger.tests.test_home_fee ledger.tests.test_fee_kind` — 20dfbcf
+- [x] 4.3 Model constraint tests pass: `scripts/test.sh ledger.tests.test_goal_models` — 20dfbcf
+- [x] 4.4 No pending model changes: `set -a; . ./.env; set +a; uv run python manage.py makemigrations --check --dry-run` — 20dfbcf
+- [x] 4.5 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 20dfbcf
 
 #### Manual
 

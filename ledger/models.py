@@ -64,7 +64,7 @@ class Transaction(models.Model):
         editable=False,
     )
     # Saver-entered time (Polish local time in the form, stored as UTC) or the server's now, to the
-    # minute. Never earlier than the latest entry of its place (see goals._entry_time).
+    # minute. Back-dating is bounded per goal and place (see goals._entry_time).
     occurred_at = models.DateTimeField(editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
