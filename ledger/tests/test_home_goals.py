@@ -1,3 +1,4 @@
+from decimal import Decimal
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -5,10 +6,12 @@ from django.db import IntegrityError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from ledger import goals
 from ledger.admin_identity import sync_admin_account
 from ledger.forms import GoalForm
 from ledger.goals import goals_with_balances
 from ledger.models import Goal
+from ledger.places import retire_place
 from ledger.tests.support import create_goal, make_place
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
@@ -195,3 +198,33 @@ class HomeGoalsTests(TestCase):
         self.assertNotContains(response, 'Trip (closed on')
         self.assertNotContains(response, '<td>Trip</td>')
         self.assertContains(response, 'Total: 12.50')
+
+    def test_each_active_place_gets_a_column_with_per_goal_balances(self):
+        bank = self.bank
+        cash = make_place(self.saver, 'Cash')
+        goals.create_goal(self.saver, 'Holiday', 1250, place_id=bank.pk)
+        goals.apply_movements(
+            self.saver, {Goal.objects.get(name='Holiday').pk: goals.Movement(cash.pk, 300)}, {},
+        )
+        create_goal(self.saver, 'Car', 0)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, '<th>Bank</th>')
+        self.assertContains(response, '<th>Cash</th>')
+        rows = {row['name']: row for row in response.context['goal_rows']}
+        self.assertEqual(rows['Holiday']['place_balances'], [Decimal('12.50'), Decimal('3.00')])
+        self.assertEqual(rows['Holiday']['balance'], Decimal('15.50'))
+        self.assertEqual(rows['Car']['place_balances'], [Decimal('0.00'), Decimal('0.00')])
+        self.assertContains(response, 'Total: 15.50')
+
+    def test_a_retired_place_has_no_column(self):
+        bank = self.bank
+        old = make_place(self.saver, 'Old card')
+        goals.create_goal(self.saver, 'Holiday', 1250, place_id=bank.pk)
+        retire_place(self.saver, old.pk)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, '<th>Bank</th>')
+        self.assertNotContains(response, 'Old card')

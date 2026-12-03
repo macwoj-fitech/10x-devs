@@ -1,13 +1,24 @@
+from datetime import datetime, time, timedelta
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, PasswordChangeDoneView, PasswordChangeView
 from django.db import IntegrityError
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views.generic import TemplateView, View
 
 from ledger.access import SaverRequiredMixin
-from ledger.forms import EntryForm, GoalForm, MovementsForm, PlaceForm, SaverAuthenticationForm
+from ledger.forms import (
+    ENTRY_TIME_ZONE,
+    DepositLookupForm,
+    EntryForm,
+    GoalForm,
+    MovementsForm,
+    PlaceForm,
+    SaverAuthenticationForm,
+)
 from ledger.goals import (
     DepositTimeInFuture,
     EntryTimeTooEarly,
@@ -31,6 +42,8 @@ from ledger.places import (
     PlaceNotFound,
     active_places,
     create_place,
+    deposit_extremes,
+    goal_place_balances,
     places_with_totals,
     reactivate_place,
     retire_place,
@@ -112,13 +125,20 @@ class HomeView(SaverRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        goals = goals_with_balances(self.request.user)
+        saver = self.request.user
+        goals = goals_with_balances(saver)
+        places = active_places(saver)
+        balances = goal_place_balances(saver)
         context.update({
+            "place_names": [place.name for place in places],
             "goal_rows": [
                 {
                     "pk": goal.pk,
                     "name": goal.name,
                     "balance": to_decimal(goal.balance_minor),
+                    "place_balances": [
+                        to_decimal(balances.get((goal.pk, place.pk), 0)) for place in places
+                    ],
                     # Display only; close_goal re-checks the balance under lock.
                     "closable": goal.balance_minor == 0,
                 }
@@ -275,6 +295,43 @@ class GoalCloseView(SaverRequiredMixin, View):
 
 
 PLACE_IN_USE_NOTICE = "This place still holds money, so it cannot be retired."
+
+
+def polish_day_bounds(day) -> tuple[datetime, datetime]:
+    """The half-open instant range of a Polish-local calendar day."""
+    start = datetime.combine(day, time.min, tzinfo=ENTRY_TIME_ZONE)
+    end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=ENTRY_TIME_ZONE)
+    return start, end
+
+
+class DepositLookupView(SaverRequiredMixin, View):
+    http_method_names = ["get"]
+
+    def get(self, request, *args, **kwargs):
+        today = timezone.now().astimezone(ENTRY_TIME_ZONE).date()
+        if request.GET:
+            form = DepositLookupForm(request.GET)
+            day = form.cleaned_data["date"] if form.is_valid() else None
+        else:
+            form = DepositLookupForm(initial={"date": today})
+            day = today
+        rows = []
+        if day is not None:
+            start, end = polish_day_bounds(day)
+            rows = [
+                {
+                    "name": row["name"],
+                    "retired": row["retired"],
+                    "smallest": to_decimal(row["smallest"]),
+                    "largest": to_decimal(row["largest"]),
+                }
+                for row in deposit_extremes(request.user, start, end)
+            ]
+        return render(request, "ledger/deposit_lookup.html", {
+            "form": form,
+            "day": day,
+            "rows": rows,
+        })
 
 
 def _place_rows(saver) -> list[dict]:

@@ -1,6 +1,8 @@
+from datetime import datetime
+
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.db.models import Sum, Value
+from django.db.models import Max, Min, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -42,6 +44,35 @@ def goal_place_balances(saver: AbstractBaseUser) -> dict[tuple[int, int], int]:
         .annotate(total=Sum('amount_minor'))
     )
     return {(row['goal_id'], row['place_id']): row['total'] for row in rows}
+
+
+def deposit_extremes(saver: AbstractBaseUser, start: datetime, end: datetime) -> list[dict]:
+    """Smallest and largest single deposit per place for deposits in [start, end).
+
+    Deposits only: starting amounts count, interest, fees and withdrawals do not. Closed goals and
+    retired places are included. Places with no deposit in the range are left out.
+    """
+    rows = (
+        Transaction.objects.filter(
+            goal__saver=saver,
+            kind=Transaction.Kind.DEPOSIT,
+            occurred_at__gte=start,
+            occurred_at__lt=end,
+        )
+        .order_by()
+        .values('place_id', 'place__name', 'place__retired_at')
+        .annotate(smallest=Min('amount_minor'), largest=Max('amount_minor'))
+        .order_by('place__name')
+    )
+    return [
+        {
+            'name': row['place__name'],
+            'retired': row['place__retired_at'] is not None,
+            'smallest': row['smallest'],
+            'largest': row['largest'],
+        }
+        for row in rows
+    ]
 
 
 def retire_place(saver: AbstractBaseUser, place_id: int) -> Place:

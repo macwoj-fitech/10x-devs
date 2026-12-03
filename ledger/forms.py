@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -86,6 +86,50 @@ class DepositTimeField(forms.MultiValueField):
             return datetime(year, month, day, hour, minute, tzinfo=ENTRY_TIME_ZONE)
         except ValueError:
             raise forms.ValidationError('Enter a real date and time.', code='invalid') from None
+
+
+class DateOnlyWidget(forms.MultiWidget):
+    """Three number inputs for dd-mm-yyyy; the separators are plain text, arrows step each part."""
+
+    template_name = 'ledger/widgets/date_parts.html'
+
+    def __init__(self, attrs=None):
+        widgets = [
+            _time_part('dd', 'Day', 1, 31),
+            _time_part('mm', 'Month', 1, 12),
+            _time_part('yyyy', 'Year', 1900, 9999),
+        ]
+        super().__init__(widgets, attrs)
+
+    def decompress(self, value):
+        if value is None:
+            return [None] * 3
+        return [value.day, value.month, value.year]
+
+
+class DateOnlyField(forms.MultiValueField):
+    def __init__(self, **kwargs):
+        fields = (
+            forms.IntegerField(min_value=1, max_value=31),
+            forms.IntegerField(min_value=1, max_value=12),
+            forms.IntegerField(min_value=1900, max_value=9999),
+        )
+        super().__init__(fields=fields, widget=DateOnlyWidget, **kwargs)
+
+    def compress(self, data_list):
+        if not data_list:
+            return None
+        if any(part is None for part in data_list):
+            raise forms.ValidationError('Enter the full date.', code='incomplete')
+        day, month, year = data_list
+        try:
+            return date(year, month, day)
+        except ValueError:
+            raise forms.ValidationError('Enter a real date.', code='invalid') from None
+
+
+class DepositLookupForm(forms.Form):
+    date = DateOnlyField(label='Date (Polish time)', required=True)
 
 
 DEPOSIT_TIME_LABEL = 'Deposit/withdraw date and time (Polish time, blank = now)'

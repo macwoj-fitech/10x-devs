@@ -1,0 +1,44 @@
+{% extends "ledger/base.html" %}
+
+{% block title %}Deposit lookup{% endblock %}
+
+{% block content %}
+<h1 class="page-header">Deposit lookup</h1>
+<p>Times are Polish local time. Shows the smallest and largest single deposit per place on the chosen day.</p>
+
+<div class="card">
+<form method="get" action="{% url 'deposit_lookup' %}">
+  {% for error in form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
+  {% for field in form %}
+  <div class="field">
+    {{ field.label_tag }}
+    {{ field }}
+    {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+  </div>
+  {% endfor %}
+  <button type="submit">Show deposits</button>
+</form>
+</div>
+
+{% if day and rows %}
+<div class="card">
+<table class="data-table">
+  <thead>
+    <tr><th>Place</th><th>Smallest deposit</th><th>Largest deposit</th></tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.name }}{% if row.retired %} (retired){% endif %}</td>
+      <td>{{ row.smallest }}</td>
+      <td>{{ row.largest }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% elif day %}
+<div class="card"><p>No deposits on this date.</p></div>
+{% endif %}
+<p><a class="btn" href="{% url 'home' %}">Back to goals</a></p>
+{% endblock %}
