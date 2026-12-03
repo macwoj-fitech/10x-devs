@@ -617,8 +617,8 @@ runs safely after 0007 and the code that sets `place` is deployed together, whic
 
 #### Manual
 
-- [ ] 4.6 Record interest at a place where two goals hold money; a goal holding money only elsewhere gets nothing and the shares sum to the amount entered
-- [ ] 4.7 A fee larger than that place's total is refused even though the account total is larger
+- [x] 4.6 Record interest at a place where two goals hold money; a goal holding money only elsewhere gets nothing and the shares sum to the amount entered — ebcb50a
+- [x] 4.7 A fee larger than that place's total is refused even though the account total is larger — ebcb50a
 
 ### Phase 5: Deposit lookup and home matrix
 
