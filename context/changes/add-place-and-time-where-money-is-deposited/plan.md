@@ -429,8 +429,8 @@ Add the per-date min/max deposit lookup and the goal × place matrix on home.
 goals including starting amounts and closed goals; interest and withdrawals are excluded. Retired places
 appear, labelled. Only places with deposits that date are listed.
 
-**Contract**: route `deposits/lookup/` (name `deposit_lookup`), GET `date=YYYY-MM-DD`, default today in Polish
-time; invalid date shows a form error; empty result shows "No deposits on this date." Query uses the half-open
+**Contract**: route `deposits/lookup/` (name `deposit_lookup`), GET `date_0`, `date_1`, `date_2` (day, month, year; three
+parts chosen by the user, same as the entry date), default today in Polish time; invalid date shows a form error; empty result shows "No deposits on this date." Query uses the half-open
 range `[date 00:00, next day 00:00)` in Polish local time (converted to UTC for the query) over `kind='deposit'`
 on `occurred_at`, filtered to the saver's goals.
 
