@@ -1069,8 +1069,8 @@ runs safely after 0007 and the code that sets `place` is deployed together, whic
 
 #### Manual
 
-- [ ] 5.5 Desktop-width screenshot of the lookup page for a date with deposits at an active and a retired place
-- [ ] 5.6 Home matrix lists every active place with zeros where a goal holds nothing and the Balance column equals the sum of its row
+- [x] 5.5 Desktop-width screenshot of the lookup page for a date with deposits at an active and a retired place
+- [x] 5.6 Home matrix lists every active place with zeros where a goal holds nothing and the Balance column equals the sum of its row
 
 ### Phase 6: Place status log and entered place times
 
