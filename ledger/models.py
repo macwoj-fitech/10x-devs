@@ -30,7 +30,8 @@ class Place(models.Model):
     )
     name = models.CharField(max_length=100)
     created_at = models.DateTimeField(auto_now_add=True)
-    # Server-set by retire_place; NULL means the place is active.
+    # Server-set by retire_place; NULL means the place is active. While retired, mirrors the time
+    # of the latest retired status event.
     retired_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
@@ -38,6 +39,29 @@ class Place(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['saver', 'name'], name='unique_place_name_per_saver'),
         ]
+
+
+class PlaceStatusEvent(models.Model):
+    """Append-only log of a place's opened, retired and reactivated times. Not in the admin."""
+
+    class Kind(models.TextChoices):
+        OPENED = 'opened', 'Opened'
+        RETIRED = 'retired', 'Retired'
+        REACTIVATED = 'reactivated', 'Reactivated'
+
+    place = models.ForeignKey(
+        Place,
+        on_delete=models.PROTECT,
+        related_name='status_events',
+    )
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    # Saver-entered time (Polish local time in the form, stored as UTC) or the server's now, to the
+    # minute. Each event must be strictly later than the place's previous event.
+    occurred_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['occurred_at', 'id']
 
 
 class Transaction(models.Model):

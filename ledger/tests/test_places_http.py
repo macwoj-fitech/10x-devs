@@ -1,11 +1,15 @@
+from datetime import UTC, datetime, timedelta
+from unittest import mock
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from ledger.goals import create_goal
-from ledger.models import Place, Transaction
+from ledger.models import Place, PlaceStatusEvent, Transaction
 from ledger.places import create_place, retire_place
-from ledger.tests.support import make_entry
+from ledger.tests.support import make_entry, make_place
 
 User = get_user_model()
 
@@ -53,8 +57,21 @@ class PlacesPageTests(TestCase):
         place.refresh_from_db()
         self.assertIsNone(place.retired_at)
 
+    def test_retire_in_the_minute_the_place_opened_is_refused_with_a_message(self):
+        opened = datetime(2025, 6, 1, 12, 0, tzinfo=UTC)
+        place = make_place(self.saver, 'Cash', opened_at=opened)
+
+        with mock.patch('django.utils.timezone.now', return_value=opened):
+            response = self.client.post(reverse('place_retire', args=[place.pk]), follow=True)
+
+        self.assertContains(
+            response, 'The time must be later than the last status change of Cash.',
+        )
+        place.refresh_from_db()
+        self.assertIsNone(place.retired_at)
+
     def test_retire_then_reactivate_moves_the_place_between_states(self):
-        place = create_place(self.saver, 'Cash')
+        place = make_place(self.saver, 'Cash')
 
         retired = self.client.post(reverse('place_retire', args=[place.pk]), follow=True)
 
@@ -62,6 +79,13 @@ class PlacesPageTests(TestCase):
         self.assertContains(retired, 'Retired')
         place.refresh_from_db()
         self.assertIsNotNone(place.retired_at)
+        # Reactivating in the same minute as retiring is refused by design; move the retirement back
+        # a day so this flow does not depend on how fast the two requests run.
+        earlier = timezone.now() - timedelta(days=1)
+        PlaceStatusEvent.objects.filter(place=place, kind=PlaceStatusEvent.Kind.RETIRED).update(
+            occurred_at=earlier,
+        )
+        Place.objects.filter(pk=place.pk).update(retired_at=earlier)
 
         reactivated = self.client.post(
             reverse('place_reactivate', args=[place.pk]), follow=True,
@@ -74,7 +98,7 @@ class PlacesPageTests(TestCase):
 
     def test_another_savers_places_return_404_and_are_left_unchanged(self):
         active = create_place(self.other, 'Theirs')
-        retired = create_place(self.other, 'Old theirs')
+        retired = make_place(self.other, 'Old theirs')
         retire_place(self.other, retired.pk)
 
         self.assertEqual(

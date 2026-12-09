@@ -4,9 +4,9 @@ from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
 from django.db.models import Max, Min, Sum, Value
 from django.db.models.functions import Coalesce
-from django.utils import timezone
 
-from ledger.models import Goal, Place, Transaction
+from ledger.goals import EntryTimeTooEarly, _entry_time
+from ledger.models import Goal, Place, PlaceStatusEvent, Transaction
 
 
 class PlaceNotFound(Exception):
@@ -19,8 +19,26 @@ class PlaceNotEmpty(Exception):
         self.total_minor = total_minor
 
 
-def create_place(saver: AbstractBaseUser, name: str) -> Place:
-    return Place.objects.create(saver=saver, name=name)
+def _require_after_last_event(place: Place, occurred_at: datetime) -> None:
+    latest = PlaceStatusEvent.objects.filter(place=place).aggregate(
+        latest=Max('occurred_at'),
+    )['latest']
+    if latest is not None and occurred_at <= latest:
+        raise EntryTimeTooEarly(
+            f'The time must be later than the last status change of {place.name}.',
+        )
+
+
+def create_place(
+    saver: AbstractBaseUser, name: str, occurred_at: datetime | None = None,
+) -> Place:
+    with transaction.atomic():
+        entry_time = _entry_time(saver, {}, occurred_at)
+        place = Place.objects.create(saver=saver, name=name)
+        PlaceStatusEvent.objects.create(
+            place=place, kind=PlaceStatusEvent.Kind.OPENED, occurred_at=entry_time,
+        )
+    return place
 
 
 def places_with_totals(saver: AbstractBaseUser) -> list[Place]:
@@ -75,10 +93,14 @@ def deposit_extremes(saver: AbstractBaseUser, start: datetime, end: datetime) ->
     ]
 
 
-def retire_place(saver: AbstractBaseUser, place_id: int) -> Place:
+def retire_place(
+    saver: AbstractBaseUser, place_id: int, occurred_at: datetime | None = None,
+) -> Place:
     with transaction.atomic():
-        # Same lock order as the money writers (goals in pk order, then the place), so the
-        # retire-at-zero check cannot race a concurrent deposit under REPEATABLE-READ.
+        # The saver lock comes first (see goals._entry_time), then the goals in pk order and the
+        # place, the same order the money writers take them in, so the retire-at-zero check cannot
+        # race a concurrent deposit under REPEATABLE-READ.
+        entry_time = _entry_time(saver, {place_id: None}, occurred_at)
         list(
             Goal.objects.select_for_update().filter(
                 saver=saver, closed_at__isnull=True,
@@ -94,18 +116,29 @@ def retire_place(saver: AbstractBaseUser, place_id: int) -> Place:
         )['total']
         if total != 0:
             raise PlaceNotEmpty(total)
-        place.retired_at = timezone.now()
+        _require_after_last_event(place, entry_time)
+        place.retired_at = entry_time
         place.save(update_fields=['retired_at'])
+        PlaceStatusEvent.objects.create(
+            place=place, kind=PlaceStatusEvent.Kind.RETIRED, occurred_at=entry_time,
+        )
     return place
 
 
-def reactivate_place(saver: AbstractBaseUser, place_id: int) -> Place:
+def reactivate_place(
+    saver: AbstractBaseUser, place_id: int, occurred_at: datetime | None = None,
+) -> Place:
     with transaction.atomic():
+        entry_time = _entry_time(saver, {}, occurred_at)
         place = Place.objects.select_for_update().filter(
             saver=saver, pk=place_id, retired_at__isnull=False,
         ).first()
         if place is None:
             raise PlaceNotFound
+        _require_after_last_event(place, entry_time)
         place.retired_at = None
         place.save(update_fields=['retired_at'])
+        PlaceStatusEvent.objects.create(
+            place=place, kind=PlaceStatusEvent.Kind.REACTIVATED, occurred_at=entry_time,
+        )
     return place

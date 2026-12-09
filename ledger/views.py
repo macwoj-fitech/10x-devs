@@ -385,6 +385,9 @@ class PlaceRetireView(SaverRequiredMixin, View):
         except PlaceNotEmpty:
             messages.error(request, PLACE_IN_USE_NOTICE)
             return redirect("places")
+        except EntryTimeTooEarly as error:
+            messages.error(request, str(error))
+            return redirect("places")
         messages.success(request, "Place retired.")
         return redirect("places")
 
@@ -397,5 +400,8 @@ class PlaceReactivateView(SaverRequiredMixin, View):
             reactivate_place(request.user, pk)
         except PlaceNotFound:
             raise Http404 from None
+        except EntryTimeTooEarly as error:
+            messages.error(request, str(error))
+            return redirect("places")
         messages.success(request, "Place reactivated.")
         return redirect("places")

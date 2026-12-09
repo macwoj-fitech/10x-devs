@@ -1,11 +1,14 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from ledger.accounts import delete_saver_account
 from ledger.admin_identity import sync_admin_account
-from ledger.models import Goal, Place, Transaction
-from ledger.places import create_place
+from ledger.models import Goal, Place, PlaceStatusEvent, Transaction
+from ledger.places import create_place, retire_place
 from ledger.tests.support import apply_movements, create_goal, make_entry
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
 
@@ -74,6 +77,17 @@ class DeleteSaverAccountTests(TestCase):
 
         self.assertFalse(Place.objects.filter(pk=place.pk).exists())
         self.assertTrue(Place.objects.filter(pk=kept.pk).exists())
+
+    def test_removes_the_status_events_of_the_saver_places_and_keeps_other_savers(self):
+        now = timezone.now()
+        place = create_place(self.saver, 'Bank', occurred_at=now - timedelta(days=3))
+        retire_place(self.saver, place.pk, occurred_at=now - timedelta(days=1))
+        kept = create_place(self.other_saver, 'Bank', occurred_at=now - timedelta(days=3))
+
+        delete_saver_account(self.saver)
+
+        self.assertFalse(PlaceStatusEvent.objects.filter(place_id=place.pk).exists())
+        self.assertEqual(PlaceStatusEvent.objects.filter(place=kept).count(), 1)
 
     def test_refuses_protected_admin_and_rolls_back_its_goal_deletion(self):
         admin_goal = create_goal(self.admin_user, 'Admin goal', 300)

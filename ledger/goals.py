@@ -5,11 +5,11 @@ from uuid import UUID, uuid4
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.db.models import Count, Sum, Value
+from django.db.models import Count, Max, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from ledger.models import Goal, Place, Transaction
+from ledger.models import Goal, Place, PlaceStatusEvent, Transaction
 from ledger.money import split_fee_oldest_first, split_proportionally
 
 
@@ -40,6 +40,7 @@ def _entry_time(
 
     `places` maps each place the entry touches to the goals it changes there, or to None when the
     entry changes the place as a whole (interest, fee). A time may not be earlier than:
+    - the place's latest opened or reactivated event;
     - for a goal-and-place pair: the latest entry of that goal in that place, or the latest
       interest or fee of the place (those reshaped every goal in it);
     - for a whole place: the latest entry of any kind in that place.
@@ -55,6 +56,13 @@ def _entry_time(
     if occurred_at > now:
         raise DepositTimeInFuture
     for place in Place.objects.filter(saver=saver, pk__in=places):
+        opened_or_reactivated = PlaceStatusEvent.objects.filter(
+            place=place, kind__in=(PlaceStatusEvent.Kind.OPENED, PlaceStatusEvent.Kind.REACTIVATED),
+        ).aggregate(latest=Max('occurred_at'))['latest']
+        if opened_or_reactivated is not None and occurred_at < opened_or_reactivated:
+            raise EntryTimeTooEarly(
+                f'The time cannot be earlier than {place.name} was opened or reactivated.',
+            )
         later = Transaction.objects.filter(place=place, occurred_at__gt=occurred_at)
         goal_ids = places[place.pk]
         if goal_ids is None:

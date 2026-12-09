@@ -14,7 +14,7 @@ from ledger.goals import (
     goals_with_balances,
 )
 from ledger.models import Transaction
-from ledger.places import retire_place
+from ledger.places import reactivate_place, retire_place
 from ledger.tests.support import (
     apply_movements,
     create_goal,
@@ -412,3 +412,68 @@ class PlacedMovementsTests(TestCase):
         with self.assertRaises(EntryTimeTooEarly):
             goals.apply_interest(self.saver, self.bank.pk, 5, occurred_at=now - timedelta(days=3))
         goals.apply_interest(self.saver, self.cash.pk, 5, occurred_at=now - timedelta(days=3))
+
+
+class PlaceOpeningBoundTests(TestCase):
+    """An entry into a place cannot predate that place's latest opened or reactivated time."""
+
+    def setUp(self):
+        self.saver = User.objects.create_user(username='opening-saver', password='unused')
+        self.now = timezone.now().replace(second=0, microsecond=0)
+        self.trip = goals.create_goal(self.saver, 'Trip', 0)
+
+    def test_deposit_before_the_opening_is_refused_and_the_opening_time_is_accepted(self):
+        bank = make_place(self.saver, 'Bank', opened_at=self.now - timedelta(days=5))
+
+        with self.assertRaises(EntryTimeTooEarly) as ctx:
+            goals.apply_movements(
+                self.saver,
+                {self.trip.pk: goals.Movement(bank.pk, 10)},
+                {},
+                occurred_at=self.now - timedelta(days=6),
+            )
+        self.assertEqual(
+            str(ctx.exception), 'The time cannot be earlier than Bank was opened or reactivated.',
+        )
+        self.assertFalse(Transaction.objects.exists())
+
+        goals.apply_movements(
+            self.saver,
+            {self.trip.pk: goals.Movement(bank.pk, 10)},
+            {},
+            occurred_at=self.now - timedelta(days=5),
+        )
+        self.assertEqual(Transaction.objects.count(), 1)
+
+    def test_deposit_inside_a_retired_then_reactivated_window_is_refused(self):
+        bank = make_place(self.saver, 'Bank', opened_at=self.now - timedelta(days=10))
+        retire_place(self.saver, bank.pk, occurred_at=self.now - timedelta(days=8))
+        reactivate_place(self.saver, bank.pk, occurred_at=self.now - timedelta(days=4))
+
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_movements(
+                self.saver,
+                {self.trip.pk: goals.Movement(bank.pk, 10)},
+                {},
+                occurred_at=self.now - timedelta(days=6),
+            )
+        goals.apply_movements(
+            self.saver,
+            {self.trip.pk: goals.Movement(bank.pk, 10)},
+            {},
+            occurred_at=self.now - timedelta(days=4),
+        )
+        self.assertEqual(Transaction.objects.filter(kind=Transaction.Kind.DEPOSIT).count(), 1)
+
+    def test_starting_amount_obeys_the_opening_bound(self):
+        late = make_place(self.saver, 'Late', opened_at=self.now - timedelta(days=5))
+
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.create_goal(
+                self.saver, 'Early', 500, late.pk, occurred_at=self.now - timedelta(days=6),
+            )
+        goals.create_goal(
+            self.saver, 'On time', 500, late.pk, occurred_at=self.now - timedelta(days=5),
+        )
+
+        self.assertEqual(Transaction.objects.filter(place=late).count(), 1)

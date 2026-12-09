@@ -1,12 +1,14 @@
+from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from ledger import goals
-from ledger.goals import InterestRejected
+from ledger.goals import EntryTimeTooEarly, InterestRejected
 from ledger.models import Transaction
 from ledger.tests.support import apply_interest, apply_movements, create_goal, make_place
 
@@ -189,3 +191,20 @@ class PlacedInterestTests(TestCase):
             str(rejected.exception), 'No goal has a balance in this place to receive interest.',
         )
         self.assertFalse(Transaction.objects.filter(kind=Transaction.Kind.INTEREST).exists())
+
+    def test_interest_and_fee_cannot_predate_the_opening_of_their_place(self):
+        now = timezone.now().replace(second=0, microsecond=0)
+        late = make_place(self.saver, 'Late', opened_at=now - timedelta(days=5))
+        goals.create_goal(
+            self.saver, 'Late goal', 500, place_id=late.pk, occurred_at=now - timedelta(days=5),
+        )
+
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_interest(self.saver, late.pk, 10, occurred_at=now - timedelta(days=6))
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_fee(self.saver, late.pk, 10, occurred_at=now - timedelta(days=6))
+        goals.apply_interest(self.saver, late.pk, 10, occurred_at=now - timedelta(days=5))
+
+        self.assertEqual(
+            Transaction.objects.filter(kind=Transaction.Kind.INTEREST, place=late).count(), 1,
+        )

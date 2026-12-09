@@ -4,6 +4,8 @@ Goals and movements made through these helpers use the saver's default place, so
 caps behave as before places existed. Tests about places call ledger.goals with explicit places.
 """
 
+from datetime import UTC, datetime
+
 from django.contrib.auth.models import AbstractBaseUser
 from django.utils import timezone
 
@@ -12,14 +14,20 @@ from ledger.models import Place, Transaction
 from ledger.places import create_place
 
 DEFAULT_PLACE_NAME = 'Default place'
+# Fixture places open long before any test's entries, so back-dated entries are not refused for
+# predating their place. Tests of the opening bound pass an explicit opened_at.
+FIXTURE_OPENED_AT = datetime(2000, 1, 1, tzinfo=UTC)
 
 
-def make_place(saver: AbstractBaseUser, name: str) -> Place:
-    return create_place(saver, name)
+def make_place(saver: AbstractBaseUser, name: str, opened_at: datetime | None = None) -> Place:
+    return create_place(saver, name, occurred_at=opened_at or FIXTURE_OPENED_AT)
 
 
 def default_place(saver: AbstractBaseUser) -> Place:
-    return Place.objects.get_or_create(saver=saver, name=DEFAULT_PLACE_NAME)[0]
+    return (
+        Place.objects.filter(saver=saver, name=DEFAULT_PLACE_NAME).first()
+        or make_place(saver, DEFAULT_PLACE_NAME)
+    )
 
 
 def create_goal(saver: AbstractBaseUser, name: str, starting_minor: int):

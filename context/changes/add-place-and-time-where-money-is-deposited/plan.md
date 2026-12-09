@@ -1069,21 +1069,21 @@ runs safely after 0007 and the code that sets `place` is deployed together, whic
 
 #### Manual
 
-- [x] 5.5 Desktop-width screenshot of the lookup page for a date with deposits at an active and a retired place
-- [x] 5.6 Home matrix lists every active place with zeros where a goal holds nothing and the Balance column equals the sum of its row
+- [x] 5.5 Desktop-width screenshot of the lookup page for a date with deposits at an active and a retired place — 35ef0a8
+- [x] 5.6 Home matrix lists every active place with zeros where a goal holds nothing and the Balance column equals the sum of its row — 35ef0a8
 
 ### Phase 6: Place status log and entered place times
 
 #### Automated
 
-- [ ] 6.1 Place service tests pass: `scripts/test.sh ledger.tests.test_places ledger.tests.test_accounts`
-- [ ] 6.2 Time-rule tests pass: `scripts/test.sh ledger.tests.test_movements ledger.tests.test_interest ledger.tests.test_fee`
-- [ ] 6.3 No pending model changes: `set -a; . ./.env; set +a; uv run python manage.py makemigrations --check --dry-run`
-- [ ] 6.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 6.1 Place service tests pass: `scripts/test.sh ledger.tests.test_places ledger.tests.test_accounts`
+- [x] 6.2 Time-rule tests pass: `scripts/test.sh ledger.tests.test_movements ledger.tests.test_interest ledger.tests.test_fee`
+- [x] 6.3 No pending model changes: `set -a; . ./.env; set +a; uv run python manage.py makemigrations --check --dry-run`
+- [x] 6.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 6.5 On local MariaDB with a retired place, `migrate` leaves it retired and the status log holds its `opened` and `retired` events
+- [x] 6.5 On local MariaDB with a retired place, `migrate` leaves it retired and the status log holds its `opened` and `retired` events
 
 ### Phase 7: Goal closing time
 
