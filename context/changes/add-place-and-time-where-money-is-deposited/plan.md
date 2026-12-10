@@ -9,6 +9,12 @@ holding money there (S-14, folded into this change on 2026-12-02). The saver can
 smallest and largest single deposit per place on a date, and the home page shows a goal × place
 matrix. A forward-only migration resets existing data, including saver accounts.
 
+> **Slice split 2026-12-10:** this plan now ends at Phase 7. The former Phases 8–11 (money forms reshape, Add
+> goal/place page, Places deposit lookup page, docs and verification) were replaced by the change
+> `context/changes/user-defined-refactoring/`, which also removes every default time and the starting amount. Where
+> this plan says the lookup page, the Add goal/place page or the end-to-end run "in Phase 8–11", read that change.
+> Every time rule below stays in force.
+>
 > **Amendment 2026-12-08 (user decisions, Phases 6–11):** the separate Places and Deposit lookup pages become one
 > "Places deposit lookup" page that shows each place's largest balance on a chosen date, its current balance and its
 > status as of that date (the min/max single deposit view is dropped). Place creation, retiring and reactivating, and
@@ -57,6 +63,10 @@ Back-dating is bounded by what an entry changes, and every bound is inclusive an
   interest at B on 02.01 nothing at B can be dated before 02.01, while A stays open.
 - Enforced by `_entry_time(saver, places, occurred_at)` where `places` maps each touched place to the set
   of goal ids it changes, or to `None` for a whole-place entry.
+
+**Decision (impl-review Phase 6, F1, user decision 2026-12-09).** After a reactivation, an entry earlier than the place's
+latest reactivation is refused, even when it falls in an earlier active window. Example: opened 01.01, retired 05.01,
+reactivated 10.01; a deposit dated 02.01, when the place was active, is refused. This is intended.
 
 ## Amendment 2026-12-08
 
@@ -121,7 +131,7 @@ User decisions taken when reworking the screens after Phase 5. They supersede ea
   status as of that date and, for today, its current balance with retire/reactivate actions (Amendment 2026-12-08;
   this replaces the min/max deposit view built in Phase 5).
 - Home shows each goal's total plus one column per active place.
-- Verified by `scripts/verify.sh` ending in `VERDICT: ALL GATES PASSED`, and the manual end-to-end run in Phase 11.
+- Verified by `scripts/verify.sh` ending in `VERDICT: ALL GATES PASSED`, and the manual end-to-end run in Phase 6 of `user-defined-refactoring`.
 
 ### Key Discoveries:
 
@@ -161,8 +171,8 @@ UI for places, then placed deposits/withdrawals, then placed interest/fee plus t
 then lookup and home matrix, then docs. Balances stay derived (`Sum` grouped by goal and place); no
 stored balance column. Business rules live in `ledger/goals.py` / a new `ledger/places.py`; views only
 translate exceptions into form errors, as today. All phases land on one branch and merge to `main` only
-after Phase 11 (docs and verification, the former Phase 6), because a push to `main` auto-deploys and runs the destructive reset.
-Phases 6–10 amend the delivered Phases 1–5 (2026-12-08) and keep the same one-branch rule.
+after the last phase of `user-defined-refactoring` (docs and verification), because a push to `main` auto-deploys and runs the destructive reset.
+Phases 6–7 amend the delivered Phases 1–5 (2026-12-08) and keep the same one-branch rule.
 
 ## Critical Implementation Details
 
@@ -486,9 +496,9 @@ and `occurred_at` (every kind takes a time); closing a goal at total 0 holds aft
 
 Add the per-date min/max deposit lookup and the goal × place matrix on home.
 
-> **Superseded 2026-12-08:** the min/max deposit lookup is replaced by the Places deposit lookup page in Phase 10;
-> the home matrix stays. Progress row 5.5 (screenshot of the old lookup page) is therefore obsolete: when Phase 10
-> lands, flip it `[x]` with the note "superseded by Phase 10" instead of running it.
+> **Superseded 2026-12-08:** the min/max deposit lookup is replaced by the Places deposit lookup page, now built in
+> `user-defined-refactoring` Phase 5; the home matrix stays. Progress row 5.5 (screenshot of the old lookup page) is
+> already `[x]` and stays as recorded.
 
 ### Changes Required:
 
@@ -546,12 +556,15 @@ lands on its entered date, midnight boundaries. Home: place columns, per-place a
 
 ## Phase 6: Place status log and entered place times
 
-> **Added 2026-12-08** (see "Amendment 2026-12-08"). Phases 6–10 amend delivered work; each leaves `scripts/verify.sh` green.
+> **Added 2026-12-08** (see "Amendment 2026-12-08"). Phases 6–7 amend delivered work; each leaves `scripts/verify.sh` green.
 
 ### Overview
 
 Record a status log per place, let place creation, retiring and reactivating take a saver-entered time, and extend
 the time rule with the place-status bounds. Backend only; the forms and pages follow in Phases 9 and 10.
+
+> **Adaptation (impl-review Phase 6, F2):** `PlaceRetireView` and `PlaceReactivateView` show `EntryTimeTooEarly` as a
+> message, so a retire or reactivate in the same minute as the previous status event does not return a 500.
 
 ### Changes Required:
 
@@ -680,284 +693,9 @@ of the entered time (a time just after Polish midnight whose UTC date is the pre
 - Goal closing tests pass: `scripts/test.sh ledger.tests.test_goal_closing`
 - All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
-#### Manual Verification:
-
-- Close a goal with a back-dated time at or after its last entry; an earlier time and a future time are refused with a message on the time field
-
-**Implementation Note**: After this phase passes automated verification, pause for manual confirmation before proceeding.
-
----
-
-## Phase 8: Money forms reshape
-
-### Overview
-
-One-row Interest/Fee form, no blank Place option anywhere, and Ocean Breeze styling on the table controls.
-
-### Changes Required:
-
-#### 1. Place dropdowns
-
-**File**: `ledger/forms.py`
-
-**Intent**: Remove the blank `---------` choice from `place_choices` so every Place select (Deposit or withdraw rows,
-Interest/Fee, goal creation) lists only active places, with the first active place preselected. Rename the goal form's
-label from "Place for the starting amount" to "Place".
-
-**Contract**: `place_choices(places)` returns `(pk, name)` pairs only; each place field gets `initial` = first
-active place's pk (none when there are no places). The row toggle script and `MovementsForm.clean` keep working
-(a `-` row's select is still disabled and not posted). `GoalForm`: place is still validated only when the starting amount is
-non-zero; with no active place the select is empty and a non-zero starting amount is refused with "Choose a place
-for the starting amount." (the add-place form arrives in Phase 9).
-
-#### 2. Interest/Fee row
-
-**Files**: `ledger/forms.py`, `ledger/templates/ledger/money.html`
-
-**Intent**: Render the Add interest or fee form as a table like Deposit or withdraw: one row with `Interest/Fee`,
-`Place` and `Amount` columns, then the date/time field and Apply below it.
-
-**Contract**: `EntryForm` field order `entry_type, place, amount, occurred_at`; header cells `Interest/Fee`, `Place`,
-`Amount`; the type select's options stay `Interest` and `Fee`, default Interest; per-cell errors as in the movements table.
-
-#### 3. Ocean Breeze controls in tables
-
-**Files**: `ledger/static/ledger/components.css`, `ledger/templates/ledger/kitchen_sink.html`
-
-**Intent**: The inputs and selects inside `.form-table` look like those inside `.field` (surface background, border,
-radius, font, spacing; focus and disabled states already come from the shared rules). Use the existing tokens.
-
-**Contract**: extend the `.field input, .field select` rule to `.form-table input, .form-table select`; no `style=`
-attributes, no new colours. Make the kitchen sink's table rows exercise the same controls in the seven states.
-
-#### 4. Tests
-
-**Files**: `ledger/tests/test_home_movements.py`, `ledger/tests/test_home_interest.py`, `ledger/tests/test_home_fee.py`,
-`ledger/tests/test_goal_creation.py`, `ledger/tests/test_kitchen_sink.py`
-
-**Intent**: Assert on text and order, not markup.
-
-**Contract**: no Place select offers an empty choice and the first active place is preselected; the Interest/Fee form
-renders `Interest/Fee`, `Place`, `Amount` in that order; goal form label reads "Place"; a starting amount with no
-active place is refused.
-
-### Success Criteria:
-
-#### Automated Verification:
-
-- Money form tests pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_home_fee ledger.tests.test_goal_creation`
-- Kitchen sink test passes: `scripts/test.sh ledger.tests.test_kitchen_sink`
-- All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
-
-#### Manual Verification:
-
-- Desktop-width screenshot of the Record money change page: both tables use the same styled selects and inputs, Interest/Fee is one row, no `---------` anywhere
-- `/ui/kitchen-sink/` shows the table controls in all seven states
-
-**Implementation Note**: After this phase passes automated verification, pause for manual confirmation before proceeding.
-
----
-
-## Phase 9: Add goal/place page
-
-### Overview
-
-Add place moves onto the goal creation page, which becomes the "Add goal/place" page; the place form takes an entered time.
-
-### Changes Required:
-
-#### 1. Forms, view and route
-
-**Files**: `ledger/forms.py`, `ledger/views.py`, `ledger/urls.py`
-
-**Intent**: One page and one URL carrying two separate forms, each with its own submit button. Rename the page's
-route to match. Adding a place takes an optional Polish-time opening time.
-
-**Contract**: route `goals-places/new/`, name `goal_place_create`, replacing `goals/new/` (`goal_create`), with no
-redirect; view `GoalPlaceCreateView` (renamed from `GoalCreateView`). The place form uses prefix `place` so both
-`name` fields coexist, and a submit button named `add_place` selects it; otherwise the goal form is bound. `PlaceForm`
-gains `occurred_at = occurred_at_field(label='Place opening date and time (Polish time, blank = now)')`; the view maps
-`DepositTimeInFuture` to a field error. Successful posts redirect back with "Goal created." or "Place added." The
-no-active-place redirect (`_redirect_without_places`) targets this page.
-
-#### 2. Templates and home
-
-**Files**: `ledger/templates/ledger/goal_place_create.html` (replaces `goal_create.html`), `ledger/templates/ledger/home.html`
-
-**Intent**: Two cards, one for goals, one for places, each with its own button ("Create goal", "Add place"); the home
-button label becomes "Add goal/place". `ledger/templates/ledger/places.html` loses its add form (the page itself goes
-in Phase 10).
-
-**Contract**: reuse `card`, `field`, `btn`; no `style=`. Keep the "Times are Polish local time; blank means now." hint.
-
-#### 3. Tests
-
-**Files**: `ledger/tests/test_goal_creation.py`, `ledger/tests/test_places_http.py`, `ledger/tests/test_home_goals.py`
-
-**Intent**: Re-aim goal creation tests at the new URL and add the place-form cases.
-
-**Contract**: goal creation still works and a failed place form does not clear the goal form; a place is added with
-a blank and a typed time; a duplicate name (different case) and a future time are refused on their fields; the no-places
-redirect lands on the new page; the home button reads "Add goal/place".
-
-### Success Criteria:
-
-#### Automated Verification:
-
-- Goal and place page tests pass: `scripts/test.sh ledger.tests.test_goal_creation ledger.tests.test_places_http ledger.tests.test_home_goals`
-- Full suite passes with no stale route names: `scripts/test.sh`
-- All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
-
-#### Manual Verification:
-
-- On a fresh saver, add a place and then a goal with a starting amount in it from the same page
-- Entering the goal form with a duplicate name leaves the place form usable, and vice versa
-
-**Implementation Note**: After this phase passes automated verification, pause for manual confirmation before proceeding.
-
----
-
-## Phase 10: Places deposit lookup page
-
-### Overview
-
-Replace the Places page and the Deposit lookup page with one table, and put the home buttons in their final order.
-
-### Changes Required:
-
-#### 1. Date reader
-
-**File**: `ledger/places.py`
-
-**Intent**: Replace `deposit_extremes` with a reader returning, for the chosen day, every place that existed then, with
-its largest balance on that day, its balance now and its status as of the end of the day. Remove the min/max deposit query.
-
-**Contract**: `places_on_date(saver, start, end)` over the Polish-local half-open day `[start, end)` returns per place
-(creation order): `pk`, `name`, `largest_minor | None`, `balance_minor`, `retired` (bool as of `end`). A place is included
-when its `opened` event is before `end`. `largest_minor` replays that day's entries (`occurred_at`, `id`) from the
-balance carried in before `start` and takes the maximum of the carried-in balance and each running balance, `None`
-when there is no entry that day (rule in Amendment 2026-12-08). `retired` is the kind of the last event before `end`.
-All kinds and closed goals count. `places_with_totals` can stay for the current balance.
-
-#### 2. Form, views and routes
-
-**Files**: `ledger/forms.py`, `ledger/views.py`, `ledger/urls.py`
-
-**Intent**: One `PlacesLookupView` page. Retire and reactivate keep their POST-only routes but read the entered time and
-return to the page.
-
-**Contract**: route `places/` named `places_lookup`, replacing the `places` and `deposit_lookup` routes (`deposits/lookup/`
-removed, no redirects); `place_retire` and `place_reactivate` paths unchanged. `PlacesLookupForm` is `DepositLookupForm`
-renamed, with a clean step refusing a day after today in Polish time ("The date cannot be in the future."); no GET
-parameters means today. `is_today` selects the columns. Retire/reactivate views read `occurred_at` from the POST,
-map `DepositTimeInFuture` and `EntryTimeTooEarly` to `messages.error`, keep 404 for `PlaceNotFound`, and redirect to `places_lookup`.
-
-#### 3. Template, home and cleanup
-
-**Files**: `ledger/templates/ledger/places_lookup.html` (new; replaces `places.html` and `deposit_lookup.html`),
-`ledger/templates/ledger/home.html`, removal of `PlacesView`, `DepositLookupView`, `_place_rows`
-
-**Intent**: A date form at the top with a "Set to today" button next to it; below, one table. Today: `Place`,
-`Date largest balance`, `Current balance`, `Status`, `Action`. A past date: `Place`, `Date largest balance`, `Status`.
-`—` where there was no entry; retired places labelled by the Status column; no places yields "You have no places yet." with a link
-to Add goal/place. Home buttons from the left: Add goal/place, Places deposit lookup, Record money change, Change password, Sign out.
-
-**Contract**: "Set to today" is a link to `places_lookup` without parameters. The table sits inside one POST form with a
-shared `Retire/reactivate date and time (Polish time, blank = now)` field under it; each row's Retire or Reactivate button
-posts it with `formaction` to that place's route. Retire is disabled display-only when the balance is non-zero (the service re-checks).
-`Record money change` stays a disabled `is-disabled` span when there are no goals. Reuse existing classes only.
-
-#### 4. Tests
-
-**Files**: `ledger/tests/test_places_lookup.py` (replaces `test_deposit_lookup.py`), `ledger/tests/test_places_http.py`,
-`ledger/tests/test_home_goals.py`, `ledger/tests/test_kitchen_sink.py` (only if the kitchen sink changed)
-
-**Intent**: Cover the reader and the page.
-
-**Contract**: the worked examples (carried-in 4000: +1000 then −2000 → 5000; −2000 then +1000 → 4000); same-minute deposit
-and withdrawal replay deposit first; interest and fee count; closed goal counts; a day with no entry shows `—`; a place not yet opened that day is
-absent; status as of a past date across open, retire and reactivate; Polish midnight boundaries; today shows all five
-columns and a past date hides Current balance and Action; a future date is refused; "Set to today" returns to today;
-retire and reactivate with a typed time, a time not later than the previous event and a time earlier than the last entry
-are refused with a message; other savers' places are not listed; the home buttons appear in the required order.
-
-### Success Criteria:
-
-#### Automated Verification:
-
-- Lookup reader and page tests pass: `scripts/test.sh ledger.tests.test_places_lookup ledger.tests.test_places_http`
-- Home tests pass: `scripts/test.sh ledger.tests.test_home_goals`
-- Full suite passes with no stale route names: `scripts/test.sh`
-- All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
-
-#### Manual Verification:
-
-- Desktop-width screenshot of the page for today (five columns) and for a past date (three columns) with a retired place
-- Typing a past date changes `Date largest balance` and `Status`; "Set to today" restores the five columns
-- Retire and reactivate a place with a typed time, and see a time before its last entry refused
-
-**Implementation Note**: After this phase passes automated verification, pause for manual confirmation before proceeding.
-
----
-
-## Phase 11: Docs, roadmap fold and full verification
-
-### Overview
-
-Update the rules documents and roadmap to match the behaviour, then verify the whole flow on MariaDB.
-
-### Changes Required:
-
-#### 1. PRD
-
-**File**: `context/foundation/prd.md`
-
-**Intent**: Update FR-006, FR-010 to FR-013, add functional requirements for place management (add with an
-entered time on the goal/place page; retire and reactivate with entered times, kept as a status log), the Places
-deposit lookup (largest balance per place on a date, status as of the date, current balance for today) and goal
-closing with an entered time, rewrite the Business Logic split rules per place, and narrow the "no saver-supplied or
-back-dated transaction dates" non-goal to the rule that every entry takes a saver time, never in the future and
-never before the goal-and-place / whole-place bounds of the time rule, extended by the place-status bounds and the
-goal-closing bound (Polish local time). Note that admin deletion also removes places and their status log.
-
-**Contract**: numbering continues after FR-013; preserve the existing Socrates-note format.
-
-#### 2. AGENTS.md
-
-**File**: `AGENTS.md`
-
-**Intent**: Replace the domain rules that this change supersedes: interest and fee splits per place and
-among goals holding money there, deposits and withdrawals per goal and place, saver-entered deposit and withdrawal time,
-withdrawals and fee splits never negative per goal-place, place open/retire/reactivate and goal-close times
-(strictly later than the previous place event, never before the place's latest entry for a retire, never before the
-goal's latest entry for a close, entries never before the place's latest open/reactivate), and admin deletion also
-removing places and their status log. Update the "Where to look" or UI notes only if they name removed pages.
-
-#### 3. Roadmap
-
-**File**: `context/foundation/roadmap.md`
-
-**Intent**: The S-14 fold, the S-11/S-12 prerequisite changes, the stale S-11 note and the Parked
-"Saver local time zone for deposit dates" entry were already applied to the roadmap during planning
-(2026-12-02); this phase verifies them. It also rewrites the S-07 outcome and At-a-glance wording that still says
-the saver "checks the min and max deposited per place on a date": it becomes the Places deposit lookup (largest
-balance and status per place on a date, retire/reactivate with entered times) and mentions the goal closing time.
-Status changes stay with `/10x-implement` and `/10x-archive`.
-
-### Success Criteria:
-
-#### Automated Verification:
-
-- All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
-
-#### Manual Verification:
-
-- PRD and AGENTS.md no longer contradict the code on timestamps, splits, place caps, place status times, goal closing time and the lookup
-- Roadmap has no S-14 row, S-11 and S-12 depend on S-07, Parked lists the local time zone idea, and S-07 describes the Places deposit lookup rather than min/max deposits
-- End to end on local MariaDB after the reset: add a place and a goal with a starting amount on the goal/place page, deposit and withdraw, record interest and a fee at a place, open the Places deposit lookup for today and a past date, retire and reactivate a place with a typed time, close a goal with a typed time, check the home matrix
-- Before merging to `main`: confirm the operator accepts that the auto-deploy resets live data and deletes saver accounts, and the admin will recreate them
-
-**Implementation Note**: After this phase passes automated verification, pause for manual confirmation before proceeding.
+**Implementation Note**: The manual check of closing a goal with a typed time moved to `user-defined-refactoring`
+(Phases 1 and 2), which amends this behaviour: the time becomes required and a goal creation bound is added. After this
+phase passes automated verification, proceed.
 
 ---
 
@@ -975,7 +713,7 @@ Status changes stay with `/10x-implement` and `/10x-archive`.
 
 ### Manual Testing Steps:
 
-1. Run the Phase 6 end-to-end flow on local MariaDB.
+1. Run the Phase 6 end-to-end flow of `user-defined-refactoring` on local MariaDB.
 2. Retire a place with money and see it refused; withdraw it to zero and retire it; reactivate it.
 3. Back-date a deposit and confirm the lookup shows it on the entered date.
 
@@ -1076,76 +814,18 @@ runs safely after 0007 and the code that sets `place` is deployed together, whic
 
 #### Automated
 
-- [x] 6.1 Place service tests pass: `scripts/test.sh ledger.tests.test_places ledger.tests.test_accounts`
-- [x] 6.2 Time-rule tests pass: `scripts/test.sh ledger.tests.test_movements ledger.tests.test_interest ledger.tests.test_fee`
-- [x] 6.3 No pending model changes: `set -a; . ./.env; set +a; uv run python manage.py makemigrations --check --dry-run`
-- [x] 6.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 6.1 Place service tests pass: `scripts/test.sh ledger.tests.test_places ledger.tests.test_accounts` — 5ce04d3
+- [x] 6.2 Time-rule tests pass: `scripts/test.sh ledger.tests.test_movements ledger.tests.test_interest ledger.tests.test_fee` — 5ce04d3
+- [x] 6.3 No pending model changes: `set -a; . ./.env; set +a; uv run python manage.py makemigrations --check --dry-run` — 5ce04d3
+- [x] 6.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 5ce04d3
 
 #### Manual
 
-- [x] 6.5 On local MariaDB with a retired place, `migrate` leaves it retired and the status log holds its `opened` and `retired` events
+- [x] 6.5 On local MariaDB with a retired place, `migrate` leaves it retired and the status log holds its `opened` and `retired` events — 5ce04d3
 
 ### Phase 7: Goal closing time
 
 #### Automated
 
-- [ ] 7.1 Goal closing tests pass: `scripts/test.sh ledger.tests.test_goal_closing`
-- [ ] 7.2 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
-
-#### Manual
-
-- [ ] 7.3 Close a goal with a back-dated time at or after its last entry; an earlier time and a future time are refused with a message on the time field
-
-### Phase 8: Money forms reshape
-
-#### Automated
-
-- [ ] 8.1 Money form tests pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_home_fee ledger.tests.test_goal_creation`
-- [ ] 8.2 Kitchen sink test passes: `scripts/test.sh ledger.tests.test_kitchen_sink`
-- [ ] 8.3 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
-
-#### Manual
-
-- [ ] 8.4 Desktop-width screenshot of the Record money change page: both tables use the same styled selects and inputs, Interest/Fee is one row, no `---------` anywhere
-- [ ] 8.5 `/ui/kitchen-sink/` shows the table controls in all seven states
-
-### Phase 9: Add goal/place page
-
-#### Automated
-
-- [ ] 9.1 Goal and place page tests pass: `scripts/test.sh ledger.tests.test_goal_creation ledger.tests.test_places_http ledger.tests.test_home_goals`
-- [ ] 9.2 Full suite passes with no stale route names: `scripts/test.sh`
-- [ ] 9.3 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
-
-#### Manual
-
-- [ ] 9.4 On a fresh saver, add a place and then a goal with a starting amount in it from the same page
-- [ ] 9.5 Entering the goal form with a duplicate name leaves the place form usable, and vice versa
-
-### Phase 10: Places deposit lookup page
-
-#### Automated
-
-- [ ] 10.1 Lookup reader and page tests pass: `scripts/test.sh ledger.tests.test_places_lookup ledger.tests.test_places_http`
-- [ ] 10.2 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals`
-- [ ] 10.3 Full suite passes with no stale route names: `scripts/test.sh`
-- [ ] 10.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
-
-#### Manual
-
-- [ ] 10.5 Desktop-width screenshot of the page for today (five columns) and for a past date (three columns) with a retired place
-- [ ] 10.6 Typing a past date changes `Date largest balance` and `Status`; "Set to today" restores the five columns
-- [ ] 10.7 Retire and reactivate a place with a typed time, and see a time before its last entry refused
-
-### Phase 11: Docs, roadmap fold and full verification
-
-#### Automated
-
-- [ ] 11.1 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
-
-#### Manual
-
-- [ ] 11.2 PRD and AGENTS.md no longer contradict the code on timestamps, splits, place caps, place status times, goal closing time and the lookup
-- [ ] 11.3 Roadmap has no S-14 row, S-11 and S-12 depend on S-07, Parked lists the local time zone idea, and S-07 describes the Places deposit lookup rather than min/max deposits
-- [ ] 11.4 End to end on local MariaDB after the reset: add a place and a goal with a starting amount on the goal/place page, deposit and withdraw, record interest and a fee at a place, open the Places deposit lookup for today and a past date, retire and reactivate a place with a typed time, close a goal with a typed time, check the home matrix
-- [ ] 11.5 Before merging to `main`: confirm the operator accepts that the auto-deploy resets live data and deletes saver accounts, and the admin will recreate them
+- [x] 7.1 Goal closing tests pass: `scripts/test.sh ledger.tests.test_goal_closing`
+- [x] 7.2 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`

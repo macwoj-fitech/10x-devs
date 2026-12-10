@@ -14,6 +14,7 @@ from ledger.forms import (
     ENTRY_TIME_ZONE,
     DepositLookupForm,
     EntryForm,
+    GoalCloseForm,
     GoalForm,
     MovementsForm,
     PlaceForm,
@@ -270,17 +271,23 @@ class GoalCloseView(SaverRequiredMixin, View):
         return self._render_confirmation(request, pk)
 
     def post(self, request, pk, *args, **kwargs):
+        form = GoalCloseForm(request.POST)
+        if not form.is_valid():
+            return self._render_confirmation(request, pk, form)
         try:
-            close_goal(request.user, pk)
+            close_goal(request.user, pk, occurred_at=form.cleaned_data["occurred_at"])
         except GoalNotFound:
             raise Http404 from None
         except GoalNotEmpty:
             # Re-read so the refusal reflects the balance now stored, not the one the page showed.
             return self._render_confirmation(request, pk)
+        except (DepositTimeInFuture, EntryTimeTooEarly) as error:
+            form.add_error("occurred_at", _time_error_message(error))
+            return self._render_confirmation(request, pk, form)
         messages.success(request, "Goal closed.")
         return redirect("home")
 
-    def _render_confirmation(self, request, pk):
+    def _render_confirmation(self, request, pk, form=None):
         found = goal_for_closing(request.user, pk)
         if found is None:
             raise Http404 from None
@@ -290,6 +297,7 @@ class GoalCloseView(SaverRequiredMixin, View):
             "balance": to_decimal(balance_minor),
             "transaction_count": transaction_count,
             "can_close": balance_minor == 0,
+            "form": form if form is not None else GoalCloseForm(),
         }
         return render(request, "ledger/goal_close.html", context)
 

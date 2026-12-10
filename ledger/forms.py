@@ -1,13 +1,12 @@
 from datetime import date, datetime
 from decimal import Decimal
-from zoneinfo import ZoneInfo
 
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import AbstractBaseUser
 
 from ledger.admin_identity import is_protected_admin
-from ledger.goals import Movement
+from ledger.goals import ENTRY_TIME_ZONE, Movement
 from ledger.models import Goal, Place
 from ledger.money import from_decimal
 
@@ -25,8 +24,6 @@ DEPOSIT = 'deposit'
 WITHDRAWAL = 'withdrawal'
 MIN_AMOUNT = Decimal('0.01')
 NO_PLACE_CHOICE = ('', '---------')
-# Typed entry times are Polish local time; the stored values are UTC instants.
-ENTRY_TIME_ZONE = ZoneInfo('Europe/Warsaw')
 # Disabled inputs are not submitted, so an amount or place on a `-` row never reaches the server.
 TOGGLE_AMOUNT = (
     f"const row = this.closest('tr'); const off = this.value === '{NO_MOVEMENT}';"
@@ -303,3 +300,7 @@ class EntryForm(forms.Form):
 
     def amount_minor(self) -> int:
         return from_decimal(self.cleaned_data['amount'])
+
+
+class GoalCloseForm(forms.Form):
+    occurred_at = occurred_at_field(label='Closing date and time (Polish time, blank = now)')

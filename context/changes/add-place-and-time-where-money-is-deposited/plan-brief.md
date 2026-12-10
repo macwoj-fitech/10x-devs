@@ -69,13 +69,11 @@ balances. Migrations: 0006 data reset, 0007 places and nullable columns, 0008 NO
 | 5. Lookup and home matrix (built) | Per-date min/max page, goal × place matrix | Wide table, Polish-time day boundaries |
 | 6. Place status log and times | `PlaceStatusEvent`, 0010 backfill, timed create/retire/reactivate, extended time rule | Bounds racing entries; backfill |
 | 7. Goal closing time | Entered close time with bounds on the confirmation page | Suffix date moves to Polish time |
-| 8. Money forms reshape | One-row Interest/Fee, no blank Place, styled table controls | Shared `place_choices` touches every form |
-| 9. Add goal/place page | Two forms on one page, route rename | Two `name` fields, route rename |
-| 10. Places deposit lookup | One table, largest balance replay, date-dependent columns, home button order | Replay ordering and day boundaries |
-| 11. Docs, roadmap, verification | PRD, AGENTS.md, roadmap, end-to-end run (the former Phase 6) | Docs contradicting code |
+
+Phases 8–11 of the earlier version moved to `context/changes/user-defined-refactoring/` (2026-12-10).
 
 **Prerequisites:** S-04 and S-13 done (they are); local MariaDB 10.5 via docker compose.
-**Estimated effort:** ~11 sessions, one per phase (Phases 6–10 are the 2026-12-08 amendment).
+**Estimated effort:** ~7 sessions, one per phase (Phases 6–7 are the 2026-12-08 amendment).
 
 ## Open Risks & Assumptions
 

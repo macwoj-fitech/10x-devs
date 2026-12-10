@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractBaseUser
@@ -11,6 +12,9 @@ from django.utils import timezone
 
 from ledger.models import Goal, Place, PlaceStatusEvent, Transaction
 from ledger.money import split_fee_oldest_first, split_proportionally
+
+# Typed entry times are Polish local time; the stored values are UTC instants.
+ENTRY_TIME_ZONE = ZoneInfo('Europe/Warsaw')
 
 
 @dataclass(frozen=True)
@@ -182,9 +186,10 @@ def _free_closed_name(saver: AbstractBaseUser, base: str) -> str:
     return candidate
 
 
-def close_goal(saver: AbstractBaseUser, goal_id: int) -> Goal:
+def close_goal(saver: AbstractBaseUser, goal_id: int, occurred_at: datetime | None = None) -> Goal:
     with transaction.atomic():
-        # Lock before the balance read, as apply_movements does.
+        # The saver lock comes first (see _entry_time), then the goal, as the money writers do.
+        closed_at = _entry_time(saver, {}, occurred_at)
         goal = Goal.objects.select_for_update().filter(
             saver=saver, pk=goal_id, closed_at__isnull=True,
         ).first()
@@ -193,10 +198,24 @@ def close_goal(saver: AbstractBaseUser, goal_id: int) -> Goal:
         balance_minor, _ = _balance_and_count(goal)
         if balance_minor != 0:
             raise GoalNotEmpty(balance_minor)
+        # The bound is the latest entry by time, not by recording order, so a back-dated entry
+        # recorded last does not move it.
+        latest = Transaction.objects.filter(goal=goal).aggregate(
+            latest=Max('occurred_at'),
+        )['latest']
+        if latest is not None and closed_at < latest:
+            raise EntryTimeTooEarly(
+                f'The time cannot be earlier than the latest entry of {goal.name}.',
+            )
+        # Cut to the minute, as typed times are, so a goal can close in its creation minute.
+        if closed_at < goal.created_at.replace(second=0, microsecond=0):
+            raise EntryTimeTooEarly(
+                f'The time cannot be earlier than {goal.name} was created.',
+            )
         # Renaming frees the original name for reuse; the unique constraint stays as the backstop.
-        base = f'{goal.name} (closed on {timezone.localdate():%Y-%m-%d})'
+        base = f'{goal.name} (closed on {closed_at.astimezone(ENTRY_TIME_ZONE):%Y-%m-%d})'
         goal.name = _free_closed_name(saver, base)
-        goal.closed_at = timezone.now()
+        goal.closed_at = closed_at
         goal.save(update_fields=['name', 'closed_at'])
     return goal
 
