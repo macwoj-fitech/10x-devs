@@ -13,6 +13,7 @@
   <div class="field">
     {{ form.occurred_at.label_tag }}
     {{ form.occurred_at }}
+    <span class="muted">Times are Polish local time.</span>
     {% for error in form.occurred_at.errors %}<span class="error">{{ error }}</span>{% endfor %}
   </div>
   <button type="submit" class="btn">Close</button>

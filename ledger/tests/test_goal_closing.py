@@ -24,6 +24,7 @@ from ledger.tests.support import (
     apply_interest,
     apply_movements,
     create_goal,
+    fixture_now,
     make_place,
 )
 
@@ -34,6 +35,10 @@ def _time_parts(when):
     """POST data for the entry-time widget, from a datetime already in Polish time."""
     parts = (when.day, when.month, when.year, when.hour, when.minute)
     return {f'occurred_at_{index}': value for index, value in enumerate(parts)}
+
+
+def _now_parts():
+    return _time_parts(fixture_now().astimezone(ENTRY_TIME_ZONE))
 
 
 LONG_AGO = datetime(2000, 1, 1, tzinfo=ENTRY_TIME_ZONE)
@@ -72,32 +77,25 @@ class CloseGoalTests(TestCase):
             self.saver,
             {goal.pk: goals.Movement(cash.pk, 300)},
             {goal.pk: goals.Movement(bank.pk, 500)},
+            fixture_now(),
         )
-        goals.apply_movements(self.saver, {}, {goal.pk: goals.Movement(cash.pk, 300)})
+        goals.apply_movements(
+            self.saver, {}, {goal.pk: goals.Movement(cash.pk, 300)},
+            fixture_now(),
+        )
 
-        closed = close_goal(self.saver, goal.pk)
+        closed = close_goal(self.saver, goal.pk, fixture_now())
 
         self.assertIsNotNone(closed.closed_at)
 
     def test_closes_zero_balance_goal_without_history(self):
         goal = create_goal(self.saver, 'Empty', 0)
 
-        closed = close_goal(self.saver, goal.pk)
+        closed = close_goal(self.saver, goal.pk, fixture_now())
 
         closed.refresh_from_db()
         self.assertIsNotNone(closed.closed_at)
         self.assertTrue(closed.name.startswith('Empty (closed on '))
-
-    def test_a_blank_time_closes_at_server_now_to_the_minute(self):
-        goal = create_goal(self.saver, 'Now', 0)
-        before = timezone.now().replace(second=0, microsecond=0)
-
-        close_goal(self.saver, goal.pk)
-
-        closed_at = Goal.objects.get(pk=goal.pk).closed_at
-        self.assertGreaterEqual(closed_at, before)
-        self.assertLessEqual(closed_at, timezone.now())
-        self.assertEqual(closed_at.second, 0)
 
     def test_a_typed_time_is_stored_as_closed_at_on_a_goal_without_entries(self):
         goal = create_goal(self.saver, 'Typed', 0)
@@ -202,7 +200,7 @@ class CloseGoalTests(TestCase):
         goal = create_goal(self.saver, 'Savings', 1500)
 
         with self.assertRaises(GoalNotEmpty) as ctx:
-            close_goal(self.saver, goal.pk)
+            close_goal(self.saver, goal.pk, fixture_now())
 
         self.assertEqual(ctx.exception.balance_minor, 1500)
         goal.refresh_from_db()
@@ -212,14 +210,14 @@ class CloseGoalTests(TestCase):
     def test_missing_other_savers_and_already_closed_goals_are_not_found(self):
         theirs = create_goal(self.other, 'Theirs', 0)
         mine = create_goal(self.saver, 'Mine', 0)
-        close_goal(self.saver, mine.pk)
+        close_goal(self.saver, mine.pk, fixture_now())
 
         with self.assertRaises(GoalNotFound):
-            close_goal(self.saver, 999999)
+            close_goal(self.saver, 999999, fixture_now())
         with self.assertRaises(GoalNotFound):
-            close_goal(self.saver, theirs.pk)
+            close_goal(self.saver, theirs.pk, fixture_now())
         with self.assertRaises(GoalNotFound):
-            close_goal(self.saver, mine.pk)
+            close_goal(self.saver, mine.pk, fixture_now())
 
     def test_same_day_collision_gets_a_counter(self):
         closing_time = datetime(2025, 11, 30, 12, 0, tzinfo=ENTRY_TIME_ZONE)
@@ -237,14 +235,14 @@ class CloseGoalTests(TestCase):
         goal = self._funded_then_emptied('Trip', 5000)
         self.assertEqual(Transaction.objects.filter(goal=goal).count(), 2)
 
-        close_goal(self.saver, goal.pk)
+        close_goal(self.saver, goal.pk, fixture_now())
 
         self.assertTrue(Goal.objects.filter(pk=goal.pk).exists())
         self.assertEqual(Transaction.objects.filter(goal=goal).count(), 2)
 
     def test_closing_frees_the_original_name_for_create_goal(self):
         goal = create_goal(self.saver, 'Reuse', 0)
-        close_goal(self.saver, goal.pk)
+        close_goal(self.saver, goal.pk, fixture_now())
 
         recreated = create_goal(self.saver, 'Reuse', 0)
 
@@ -254,14 +252,14 @@ class CloseGoalTests(TestCase):
         long_name = 'x' * 100
         goal = create_goal(self.saver, long_name, 0)
 
-        closed = close_goal(self.saver, goal.pk)
+        closed = close_goal(self.saver, goal.pk, fixture_now())
 
         self.assertTrue(closed.name.startswith(long_name + ' (closed on '))
 
     def test_closed_goal_is_excluded_from_balances_listing(self):
         active = create_goal(self.saver, 'Active', 100)
         closed = create_goal(self.saver, 'Closing', 0)
-        close_goal(self.saver, closed.pk)
+        close_goal(self.saver, closed.pk, fixture_now())
 
         listed = [goal.pk for goal in goals_with_balances(self.saver)]
 
@@ -269,7 +267,7 @@ class CloseGoalTests(TestCase):
 
     def test_deposit_and_withdrawal_to_closed_goal_are_unknown(self):
         goal = create_goal(self.saver, 'Gone', 0)
-        close_goal(self.saver, goal.pk)
+        close_goal(self.saver, goal.pk, fixture_now())
         before = Transaction.objects.count()
 
         with self.assertRaises(MovementRejected) as deposit:
@@ -285,7 +283,7 @@ class CloseGoalTests(TestCase):
         first = create_goal(self.saver, 'First', 1000)
         second = create_goal(self.saver, 'Second', 2000)
         closed = create_goal(self.saver, 'Closing', 0)
-        close_goal(self.saver, closed.pk)
+        close_goal(self.saver, closed.pk, fixture_now())
 
         entry_id = apply_interest(self.saver, 300)
 
@@ -298,7 +296,7 @@ class CloseGoalTests(TestCase):
         first = create_goal(self.saver, 'First', 1000)
         second = create_goal(self.saver, 'Second', 2000)
         closed = create_goal(self.saver, 'Closing', 0)
-        close_goal(self.saver, closed.pk)
+        close_goal(self.saver, closed.pk, fixture_now())
 
         entry_id = apply_fee(self.saver, 300)
 
@@ -309,7 +307,7 @@ class CloseGoalTests(TestCase):
 
     def test_closed_goal_is_removed_with_its_saver(self):
         goal = self._funded_then_emptied('Old', 700)
-        close_goal(self.saver, goal.pk)
+        close_goal(self.saver, goal.pk, fixture_now())
 
         delete_saver_account(self.saver)
 
@@ -321,7 +319,7 @@ class CloseGoalTests(TestCase):
 
         with patch.object(Goal, 'save', side_effect=RuntimeError('boom')):
             with self.assertRaises(RuntimeError):
-                close_goal(self.saver, goal.pk)
+                close_goal(self.saver, goal.pk, fixture_now())
 
         goal.refresh_from_db()
         self.assertIsNone(goal.closed_at)
@@ -353,7 +351,7 @@ class CloseGoalViewTests(TestCase):
     def test_post_closes_zero_balance_goal_and_redirects_home_with_a_notice(self):
         goal = create_goal(self.saver, 'Done', 0)
 
-        response = self.client.post(self._url(goal.pk), follow=True)
+        response = self.client.post(self._url(goal.pk), _now_parts(), follow=True)
 
         self.assertRedirects(response, reverse('home'))
         self.assertContains(response, 'Goal closed.')
@@ -362,7 +360,7 @@ class CloseGoalViewTests(TestCase):
     def test_post_on_non_zero_goal_refuses_and_closes_nothing(self):
         goal = create_goal(self.saver, 'Still funded', 4200)
 
-        response = self.client.post(self._url(goal.pk))
+        response = self.client.post(self._url(goal.pk), _now_parts())
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Only goals with a zero balance can be closed.')
@@ -387,7 +385,7 @@ class CloseGoalViewTests(TestCase):
         self.assertNotContains(self.client.get(self._url(funded.pk)), 'Closing date and time')
         self.assertContains(
             self.client.get(self._url(empty.pk)),
-            'Closing date and time (Polish time, blank = now)',
+            'Closing date and time',
         )
 
     def test_a_typed_time_closes_the_goal_at_that_time(self):
@@ -399,6 +397,24 @@ class CloseGoalViewTests(TestCase):
 
         self.assertContains(response, 'Goal closed.')
         self.assertEqual(Goal.objects.get(pk=goal.pk).closed_at, chosen)
+
+    def test_a_blank_time_is_refused_on_the_time_field_and_closes_nothing(self):
+        goal = create_goal(self.saver, 'Blank', 0)
+
+        response = self.client.post(self._url(goal.pk))
+
+        self.assertContains(response, 'Enter the date and time.')
+        self.assertIsNone(Goal.objects.get(pk=goal.pk).closed_at)
+
+    def test_a_partly_filled_time_is_refused_with_the_incomplete_message(self):
+        goal = create_goal(self.saver, 'Partial', 0)
+        parts = _now_parts()
+        parts['occurred_at_4'] = ''
+
+        response = self.client.post(self._url(goal.pk), parts)
+
+        self.assertContains(response, 'Enter the full date and time.')
+        self.assertIsNone(Goal.objects.get(pk=goal.pk).closed_at)
 
     def test_a_time_before_the_goal_was_created_is_refused_on_the_time_field(self):
         goal = create_goal(self.saver, 'Newborn', 0)
@@ -461,7 +477,7 @@ class CloseGoalViewTests(TestCase):
 
     def test_already_closed_goal_returns_404_and_keeps_its_closed_name(self):
         goal = create_goal(self.saver, 'Old', 0)
-        close_goal(self.saver, goal.pk)
+        close_goal(self.saver, goal.pk, fixture_now())
         closed_name = Goal.objects.get(pk=goal.pk).name
 
         self.assertEqual(self.client.get(self._url(goal.pk)).status_code, 404)
@@ -487,7 +503,7 @@ class CloseGoalViewTests(TestCase):
         goal = create_goal(self.saver, 'Stale', 0)
         # The money page was loaded before the close, so the POST sees the goal as still active.
         stale_goals = goals_with_balances(self.saver)
-        close_goal(self.saver, goal.pk)
+        close_goal(self.saver, goal.pk, fixture_now())
         before = Transaction.objects.count()
 
         with patch('ledger.views.goals_with_balances', return_value=stale_goals):
@@ -497,6 +513,7 @@ class CloseGoalViewTests(TestCase):
                     f'action_{goal.pk}': 'deposit',
                     f'amount_{goal.pk}': '10',
                     f'place_{goal.pk}': bank.pk,
+                    **_now_parts(),
                 },
             )
 

@@ -6,10 +6,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ledger.admin_identity import sync_admin_account
-from ledger.forms import ENTRY_TIME_ZONE, EntryForm
+from ledger.forms import EntryForm
 from ledger.goals import goals_with_balances
 from ledger.models import Transaction
-from ledger.tests.support import create_goal, default_place, make_place
+from ledger.tests.support import create_goal, default_place, make_place, time_fields
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -24,12 +24,14 @@ class InterestFormTests(TestCase):
 
     def form_for(self, amount):
         return EntryForm(
-            {'entry_type': 'interest', 'amount': amount, 'place': self.bank.pk},
+            {'entry_type': 'interest', 'amount': amount, 'place': self.bank.pk, **time_fields()},
             places=[self.bank],
         )
 
     def test_an_entry_without_a_place_is_rejected(self):
-        form = EntryForm({'entry_type': 'interest', 'amount': '5'}, places=[self.bank])
+        form = EntryForm(
+            {'entry_type': 'interest', 'amount': '5', **time_fields()}, places=[self.bank],
+        )
 
         self.assertFalse(form.is_valid())
         self.assertEqual(form.errors['place'], ['Choose a place.'])
@@ -38,6 +40,26 @@ class InterestFormTests(TestCase):
         for amount in ('0', '0.00', '-1.00', '1.001'):
             with self.subTest(amount=amount):
                 self.assertFalse(self.form_for(amount).is_valid())
+
+    def test_a_blank_time_is_rejected(self):
+        form = EntryForm(
+            {'entry_type': 'interest', 'amount': '5', 'place': self.bank.pk}, places=[self.bank],
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors['occurred_at'], ['Enter the date and time.'])
+
+    def test_a_partly_filled_time_is_rejected_as_incomplete(self):
+        form = EntryForm(
+            {
+                'entry_type': 'interest', 'amount': '5', 'place': self.bank.pk,
+                'occurred_at_0': 1,
+            },
+            places=[self.bank],
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors['occurred_at'], ['Enter the full date and time.'])
 
     def test_a_valid_amount_converts_to_minor_units(self):
         form = self.form_for('12.34')
@@ -67,6 +89,7 @@ class HomeInterestTests(TestCase):
     def _post(self, amount):
         return self.client.post(reverse('entries'), {
             'entry_type': 'interest', 'amount': amount, 'place': default_place(self.saver).pk,
+            **time_fields(),
         })
 
     def interest_rows(self):
@@ -121,20 +144,28 @@ class HomeInterestTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(self.interest_rows().exists())
 
+    def test_a_blank_time_is_refused_on_the_time_field_and_writes_nothing(self):
+        create_goal(self.saver, 'Holiday', 1000)
+
+        response = self.client.post(reverse('entries'), {
+            'entry_type': 'interest', 'amount': '0.50', 'place': default_place(self.saver).pk,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['entry_form'].errors['occurred_at'], ['Enter the date and time.'],
+        )
+        self.assertFalse(self.interest_rows().exists())
+
     def test_an_interest_time_before_the_latest_transaction_is_refused_on_the_time_field(self):
         create_goal(self.saver, 'Holiday', 1000)
         earlier = timezone.now() - timedelta(days=2)
-        local = earlier.astimezone(ENTRY_TIME_ZONE)
 
         response = self.client.post(reverse('entries'), {
             'entry_type': 'interest',
             'amount': '0.50',
             'place': default_place(self.saver).pk,
-            'occurred_at_0': local.day,
-            'occurred_at_1': local.month,
-            'occurred_at_2': local.year,
-            'occurred_at_3': local.hour,
-            'occurred_at_4': local.minute,
+            **time_fields(earlier),
         })
 
         self.assertEqual(response.status_code, 200)

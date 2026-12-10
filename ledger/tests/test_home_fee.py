@@ -4,7 +4,7 @@ from django.urls import reverse
 
 from ledger.admin_identity import sync_admin_account
 from ledger.models import Transaction
-from ledger.tests.support import create_goal, default_place
+from ledger.tests.support import create_goal, default_place, time_fields
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -27,7 +27,10 @@ class HomeFeeTests(TestCase):
     def _post(self, entry_type, amount):
         return self.client.post(
             reverse('entries'),
-            {'entry_type': entry_type, 'amount': amount, 'place': default_place(self.saver).pk},
+            {
+                'entry_type': entry_type, 'amount': amount, 'place': default_place(self.saver).pk,
+                **time_fields(),
+            },
         )
 
     def fee_rows(self):
@@ -63,6 +66,32 @@ class HomeFeeTests(TestCase):
         self.assertContains(response, 'The fee is more than the money in this place.')
         self.assertFalse(self.fee_rows().exists())
         self.assertContains(self.client.get(reverse('home')), 'Total: 5.00')
+
+    def test_a_blank_time_is_refused_on_the_time_field_and_takes_no_fee(self):
+        create_goal(self.saver, 'Holiday', 1000)
+
+        response = self.client.post(
+            reverse('entries'),
+            {'entry_type': 'fee', 'amount': '1.00', 'place': default_place(self.saver).pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Enter the date and time.')
+        self.assertFalse(self.fee_rows().exists())
+
+    def test_a_partly_filled_time_is_refused_with_the_incomplete_message(self):
+        create_goal(self.saver, 'Holiday', 1000)
+
+        response = self.client.post(
+            reverse('entries'),
+            {
+                'entry_type': 'fee', 'amount': '1.00', 'place': default_place(self.saver).pk,
+                'occurred_at_0': 1,
+            },
+        )
+
+        self.assertContains(response, 'Enter the full date and time.')
+        self.assertFalse(self.fee_rows().exists())
 
     def test_an_unknown_entry_type_rerenders_and_writes_nothing(self):
         create_goal(self.saver, 'Holiday', 1000)

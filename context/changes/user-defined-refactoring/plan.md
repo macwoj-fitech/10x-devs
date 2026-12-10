@@ -634,15 +634,15 @@ already archived, so `main` never sees the old plan's Phases 8–11.
 
 #### Automated
 
-- [ ] 1.1 Service tests pass: `scripts/test.sh ledger.tests.test_movements ledger.tests.test_interest ledger.tests.test_fee ledger.tests.test_goal_closing`
-- [ ] 1.2 Money form HTTP tests pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_home_fee`
-- [ ] 1.3 Full suite passes: `scripts/test.sh`
-- [ ] 1.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 1.1 Service tests pass: `scripts/test.sh ledger.tests.test_movements ledger.tests.test_interest ledger.tests.test_fee ledger.tests.test_goal_closing`
+- [x] 1.2 Money form HTTP tests pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_home_fee`
+- [x] 1.3 Full suite passes: `scripts/test.sh`
+- [x] 1.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 1.5 On the Record money change page, submitting Deposit or withdraw and Add interest or fee with the time left blank is refused with a message on the time field
-- [ ] 1.6 Close a goal with a zero balance: a blank time and a future time are refused with a message on the time field, a time before its latest entry is refused, and a time at its latest entry (or later, not in the future) closes it
+- [x] 1.5 On the Record money change page, submitting Deposit or withdraw and Add interest or fee with the time left blank is refused with a message on the time field
+- [x] 1.6 Close a goal with a zero balance: a blank time and a future time are refused with a message on the time field, a time before its latest entry is refused, and a time at its latest entry (or later, not in the future) closes it
 
 ### Phase 2: Goal creation time, no starting amount
 

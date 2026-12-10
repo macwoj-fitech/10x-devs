@@ -10,6 +10,7 @@ from django.contrib.auth.models import AbstractBaseUser
 from django.utils import timezone
 
 from ledger import goals
+from ledger.forms import ENTRY_TIME_ZONE
 from ledger.models import Place, Transaction
 from ledger.places import create_place
 
@@ -17,6 +18,18 @@ DEFAULT_PLACE_NAME = 'Default place'
 # Fixture places open long before any test's entries, so back-dated entries are not refused for
 # predating their place. Tests of the opening bound pass an explicit opened_at.
 FIXTURE_OPENED_AT = datetime(2000, 1, 1, tzinfo=UTC)
+
+
+def fixture_now() -> datetime:
+    """The current time cut to the minute; services refuse a time after the current minute."""
+    return timezone.now().replace(second=0, microsecond=0)
+
+
+def time_fields(when: datetime | None = None) -> dict[str, int]:
+    """POST data for the entry-time widget; the current minute unless a time is given."""
+    local = (when or fixture_now()).astimezone(ENTRY_TIME_ZONE)
+    parts = (local.day, local.month, local.year, local.hour, local.minute)
+    return {f'occurred_at_{index}': value for index, value in enumerate(parts)}
 
 
 def make_place(saver: AbstractBaseUser, name: str, opened_at: datetime | None = None) -> Place:
@@ -39,27 +52,31 @@ def apply_movements(
     saver: AbstractBaseUser,
     deposits: dict[int, int],
     withdrawals: dict[int, int],
+    occurred_at: datetime | None = None,
 ) -> None:
     place_id = default_place(saver).pk
     goals.apply_movements(
         saver,
         {goal_id: goals.Movement(place_id, amount) for goal_id, amount in deposits.items()},
         {goal_id: goals.Movement(place_id, amount) for goal_id, amount in withdrawals.items()},
+        occurred_at or fixture_now(),
     )
 
 
 def apply_interest(saver: AbstractBaseUser, amount_minor: int, occurred_at=None):
     return goals.apply_interest(
-        saver, default_place(saver).pk, amount_minor, occurred_at=occurred_at,
+        saver, default_place(saver).pk, amount_minor, occurred_at or fixture_now(),
     )
 
 
 def apply_fee(saver: AbstractBaseUser, amount_minor: int, occurred_at=None):
-    return goals.apply_fee(saver, default_place(saver).pk, amount_minor, occurred_at=occurred_at)
+    return goals.apply_fee(
+        saver, default_place(saver).pk, amount_minor, occurred_at or fixture_now(),
+    )
 
 
 def make_entry(**fields) -> Transaction:
-    """Insert a transaction stamped now, in the goal saver's default place unless given."""
+    """Insert a transaction stamped at the current minute, in the default place unless given."""
     if 'place' not in fields:
         fields['place'] = default_place(fields['goal'].saver)
-    return Transaction.objects.create(occurred_at=timezone.now(), **fields)
+    return Transaction.objects.create(occurred_at=fixture_now(), **fields)

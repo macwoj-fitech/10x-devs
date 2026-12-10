@@ -11,7 +11,7 @@ from ledger.admin_identity import sync_admin_account
 from ledger.forms import ENTRY_TIME_ZONE, DepositTimeField
 from ledger.goals import goals_with_balances
 from ledger.models import Transaction
-from ledger.tests.support import create_goal, make_place
+from ledger.tests.support import create_goal, fixture_now, make_place
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -48,6 +48,8 @@ class HomeMovementsTests(TestCase):
         }
 
     def _apply(self, **fields):
+        if 'occurred_at_0' not in fields:
+            fields.update(self._time(fixture_now()))
         return self.client.post(reverse('movements'), fields)
 
     def _time(self, moment):
@@ -319,8 +321,9 @@ class HomeMovementsTests(TestCase):
         response = self.client.get(reverse('money_change'))
 
         self.assertContains(response, '>Bank</option>')
-        self.assertContains(response, 'Deposit/withdraw date and time (Polish time, blank = now)')
-        self.assertContains(response, 'Times are Polish local time; blank means now.')
+        self.assertContains(response, 'Deposit/withdraw date and time')
+        self.assertContains(response, 'Times are Polish local time.')
+        self.assertNotContains(response, 'blank')
 
     def test_with_no_active_place_the_money_page_redirects_to_places_with_a_notice(self):
         newcomer = User.objects.create_user(username='no-place-saver', password='unused')
@@ -334,6 +337,32 @@ class HomeMovementsTests(TestCase):
             self.client.get(reverse('places')),
             'Add an active place before recording money changes.',
         )
+
+    def test_a_blank_time_is_refused_on_the_time_field_and_writes_nothing(self):
+        response = self.client.post(
+            reverse('movements'),
+            {**self._row(self.holiday, 'deposit', '1.00'), **self._row(self.car, 'none')},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['movements_form'].errors['occurred_at'],
+            ['Enter the date and time.'],
+        )
+        self.assertEqual(Transaction.objects.count(), 2)
+
+    def test_a_partly_filled_time_is_refused_with_the_incomplete_message(self):
+        response = self._apply(
+            **self._row(self.holiday, 'deposit', '1.00'),
+            **self._row(self.car, 'none'),
+            occurred_at_0=1,
+        )
+
+        self.assertEqual(
+            response.context['movements_form'].errors['occurred_at'],
+            ['Enter the full date and time.'],
+        )
+        self.assertEqual(Transaction.objects.count(), 2)
 
     def test_a_deposit_time_is_read_as_polish_time_and_stored_as_utc(self):
         Transaction.objects.update(occurred_at=datetime(2019, 1, 1, tzinfo=UTC))

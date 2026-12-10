@@ -8,7 +8,7 @@ from ledger import goals
 from ledger.goals import FeeRejected, goals_with_balances
 from ledger.models import Goal, Transaction
 from ledger.places import retire_place
-from ledger.tests.support import apply_fee, apply_interest, create_goal, make_place
+from ledger.tests.support import apply_fee, apply_interest, create_goal, fixture_now, make_place
 
 User = get_user_model()
 
@@ -132,7 +132,7 @@ class PlacedFeeTests(TestCase):
         goals.create_goal(self.saver, 'In cash', 1000, place_id=self.cash.pk)
 
         with self.assertRaises(FeeRejected) as rejected:
-            goals.apply_fee(self.saver, self.bank.pk, 500)
+            goals.apply_fee(self.saver, self.bank.pk, 500, fixture_now())
 
         self.assertEqual(str(rejected.exception), 'The fee is more than the money in this place.')
         self.assertFalse(self.fee_rows().exists())
@@ -142,7 +142,7 @@ class PlacedFeeTests(TestCase):
         retire_place(self.saver, self.bank.pk)
 
         with self.assertRaises(FeeRejected) as rejected:
-            goals.apply_fee(self.saver, self.bank.pk, 10)
+            goals.apply_fee(self.saver, self.bank.pk, 10, fixture_now())
 
         self.assertEqual(str(rejected.exception), 'Bank is retired.')
         self.assertFalse(self.fee_rows().exists())

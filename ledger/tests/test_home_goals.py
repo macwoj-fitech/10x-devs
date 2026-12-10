@@ -12,7 +12,7 @@ from ledger.forms import GoalForm
 from ledger.goals import goals_with_balances
 from ledger.models import Goal
 from ledger.places import retire_place
-from ledger.tests.support import create_goal, make_place
+from ledger.tests.support import create_goal, fixture_now, make_place, time_fields
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -36,7 +36,10 @@ class HomeGoalsTests(TestCase):
     def _post(self, name, starting_amount=''):
         return self.client.post(
             reverse('goal_create'),
-            {'name': name, 'starting_amount': starting_amount, 'place': self.bank.pk},
+            {
+                'name': name, 'starting_amount': starting_amount, 'place': self.bank.pk,
+                **time_fields(),
+            },
         )
 
     def test_the_home_page_lists_goals_without_money_or_creation_forms(self):
@@ -132,7 +135,7 @@ class HomeGoalsTests(TestCase):
 
         self.client.post(
             reverse('goal_create'),
-            {'name': 'Holiday', 'starting_amount': '', 'saver': other.pk},
+            {'name': 'Holiday', 'starting_amount': '', 'saver': other.pk, **time_fields()},
         )
 
         self.assertEqual(Goal.objects.get(name='Holiday').saver, self.saver)
@@ -181,7 +184,7 @@ class HomeGoalsTests(TestCase):
     def test_closing_the_last_goal_returns_the_saver_to_the_empty_state(self):
         goal = create_goal(self.saver, 'Empty', 0)
 
-        self.client.post(reverse('goal_close', args=[goal.pk]))
+        self.client.post(reverse('goal_close', args=[goal.pk]), time_fields())
 
         response = self.client.get(reverse('home'))
         self.assertContains(response, 'You have no goals yet.')
@@ -192,7 +195,7 @@ class HomeGoalsTests(TestCase):
         create_goal(self.saver, 'Savings', 1250)
         closing = create_goal(self.saver, 'Trip', 0)
 
-        self.client.post(reverse('goal_close', args=[closing.pk]))
+        self.client.post(reverse('goal_close', args=[closing.pk]), time_fields())
 
         response = self.client.get(reverse('home'))
         self.assertNotContains(response, 'Trip (closed on')
@@ -205,6 +208,7 @@ class HomeGoalsTests(TestCase):
         goals.create_goal(self.saver, 'Holiday', 1250, place_id=bank.pk)
         goals.apply_movements(
             self.saver, {Goal.objects.get(name='Holiday').pk: goals.Movement(cash.pk, 300)}, {},
+            fixture_now(),
         )
         create_goal(self.saver, 'Car', 0)
 

@@ -9,7 +9,7 @@ from ledger import goals
 from ledger.admin_identity import sync_admin_account
 from ledger.forms import ENTRY_TIME_ZONE
 from ledger.places import retire_place
-from ledger.tests.support import make_place
+from ledger.tests.support import fixture_now, make_place
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -100,7 +100,7 @@ class DepositLookupTests(TestCase):
         )
         self._deposit(self.holiday, self.bank, 2000, polish(2, 9))
         self._withdraw(self.holiday, self.bank, 2000, polish(2, 10))
-        goals.close_goal(self.saver, self.holiday.pk)
+        goals.close_goal(self.saver, self.holiday.pk, fixture_now())
         self._deposit(self.car, self.cash, 1000, polish(2, 11))
         self._withdraw(self.car, self.cash, 1000, polish(2, 12))
         self._withdraw(gift, self.cash, 4200, polish(2, 13))

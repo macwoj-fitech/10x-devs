@@ -182,7 +182,7 @@ def _free_closed_name(saver: AbstractBaseUser, base: str) -> str:
     return candidate
 
 
-def close_goal(saver: AbstractBaseUser, goal_id: int, occurred_at: datetime | None = None) -> Goal:
+def close_goal(saver: AbstractBaseUser, goal_id: int, occurred_at: datetime) -> Goal:
     with transaction.atomic():
         # Saver lock first (see checked_entry_time), then the goal, as the money writers do.
         closed_at = checked_entry_time(saver, {}, occurred_at)
@@ -220,7 +220,7 @@ def apply_movements(
     saver: AbstractBaseUser,
     deposits: dict[int, Movement],
     withdrawals: dict[int, Movement],
-    occurred_at: datetime | None = None,
+    occurred_at: datetime,
 ) -> None:
     requested = set(deposits) | set(withdrawals)
     place_ids = {movement.place_id for movement in (*deposits.values(), *withdrawals.values())}
@@ -302,7 +302,7 @@ class InterestRejected(Exception):
 
 
 def apply_interest(
-    saver: AbstractBaseUser, place_id: int, amount_minor: int, occurred_at: datetime | None = None,
+    saver: AbstractBaseUser, place_id: int, amount_minor: int, occurred_at: datetime,
 ) -> UUID:
     if amount_minor <= 0:
         raise InterestRejected('Interest must be positive.')
@@ -344,7 +344,7 @@ class FeeRejected(Exception):
 
 
 def apply_fee(
-    saver: AbstractBaseUser, place_id: int, amount_minor: int, occurred_at: datetime | None = None,
+    saver: AbstractBaseUser, place_id: int, amount_minor: int, occurred_at: datetime,
 ) -> UUID:
     if amount_minor <= 0:
         raise FeeRejected('Fee must be positive.')

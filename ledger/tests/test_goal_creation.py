@@ -11,7 +11,7 @@ from ledger.forms import GoalForm
 from ledger.goals import DepositTimeInFuture, GoalRejected, goals_with_balances
 from ledger.models import Goal, Transaction
 from ledger.places import retire_place
-from ledger.tests.support import create_goal, make_place
+from ledger.tests.support import create_goal, make_place, time_fields
 
 User = get_user_model()
 
@@ -23,7 +23,9 @@ class GoalFormTests(TestCase):
         self.bank = make_place(self.saver, 'Bank')
 
     def _form(self, name='Holiday', starting_amount='', place=''):
-        data = {'name': name, 'starting_amount': starting_amount, 'place': place}
+        data = {
+            'name': name, 'starting_amount': starting_amount, 'place': place, **time_fields(),
+        }
         return GoalForm(data, saver=self.saver, places=[self.bank])
 
     def test_blank_and_whitespace_only_names_are_rejected(self):

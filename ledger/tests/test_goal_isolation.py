@@ -7,7 +7,7 @@ from django.urls import reverse
 from ledger.admin_identity import sync_admin_account
 from ledger.goals import goals_with_balances
 from ledger.models import Goal, Transaction
-from ledger.tests.support import create_goal
+from ledger.tests.support import create_goal, time_fields
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -70,6 +70,7 @@ class GoalIsolationTests(TestCase):
             f'amount_{own_goal.pk}': '',
             f'action_{their_goal.pk}': action,
             f'amount_{their_goal.pk}': amount,
+            **time_fields(),
         })
 
         self.assertEqual(response.status_code, 200)

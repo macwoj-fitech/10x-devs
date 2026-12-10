@@ -76,7 +76,7 @@ class DepositTimeField(forms.MultiValueField):
             return None
         if any(part is None for part in data_list):
             raise forms.ValidationError(
-                'Enter the full date and time, or leave it blank.', code='incomplete',
+                'Enter the full date and time.', code='incomplete',
             )
         day, month, year, hour, minute = data_list
         try:
@@ -129,11 +129,13 @@ class DepositLookupForm(forms.Form):
     date = DateOnlyField(label='Date (Polish time)', required=True)
 
 
-DEPOSIT_TIME_LABEL = 'Deposit/withdraw date and time (Polish time, blank = now)'
+DEPOSIT_TIME_LABEL = 'Deposit/withdraw date and time'
 
 
 def occurred_at_field(label: str = DEPOSIT_TIME_LABEL) -> DepositTimeField:
-    return DepositTimeField(label=label, required=False)
+    return DepositTimeField(
+        label=label, required=True, error_messages={'required': 'Enter the date and time.'},
+    )
 
 
 def place_choices(places: list[Place]) -> list[tuple[str, str]]:
@@ -203,7 +205,7 @@ class MovementsForm(forms.Form):
                 self.add_error(amount_name, 'Amount must be at least 0.01.')
         return cleaned
 
-    def movements(self) -> tuple[dict[int, Movement], dict[int, Movement], datetime | None]:
+    def movements(self) -> tuple[dict[int, Movement], dict[int, Movement], datetime]:
         deposits: dict[int, Movement] = {}
         withdrawals: dict[int, Movement] = {}
         for goal_id in self.goal_ids:
@@ -216,7 +218,7 @@ class MovementsForm(forms.Form):
             )
             target = deposits if action == DEPOSIT else withdrawals
             target[goal_id] = movement
-        return deposits, withdrawals, self.cleaned_data.get('occurred_at')
+        return deposits, withdrawals, self.cleaned_data['occurred_at']
 
 
 class GoalForm(forms.Form):
@@ -284,7 +286,7 @@ class EntryForm(forms.Form):
         error_messages={'min_value': 'Amount must be at least 0.01.'},
     )
     occurred_at = occurred_at_field(
-        label='Interest or fee date and time (Polish time, blank = now)',
+        label='Interest or fee date and time',
     )
 
     def __init__(self, *args, places: list[Place] | None = None, **kwargs):
@@ -303,4 +305,4 @@ class EntryForm(forms.Form):
 
 
 class GoalCloseForm(forms.Form):
-    occurred_at = occurred_at_field(label='Closing date and time (Polish time, blank = now)')
+    occurred_at = occurred_at_field(label='Closing date and time')
