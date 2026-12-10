@@ -35,7 +35,7 @@ class GoalRejected(Exception):
     pass
 
 
-def _entry_time(
+def checked_entry_time(
     saver: AbstractBaseUser,
     places: dict[int, set[int] | None],
     occurred_at: datetime | None,
@@ -116,18 +116,14 @@ def create_goal(
     occurred_at: datetime | None = None,
 ) -> Goal:
     with transaction.atomic():
-        entry_time = _entry_time(
+        entry_time = checked_entry_time(
             saver, {place_id: set()} if place_id is not None else {}, occurred_at,
         )
         goal = Goal.objects.create(saver=saver, name=name)
         if starting_minor > 0:
             if place_id is None:
                 raise GoalRejected('Choose a place for the starting amount.')
-            place = Place.objects.select_for_update().filter(saver=saver, pk=place_id).first()
-            if place is None:
-                raise GoalRejected('Unknown place.')
-            if place.retired_at is not None:
-                raise GoalRejected(f'{place.name} is retired.')
+            place = _entry_place(saver, place_id, GoalRejected)
             Transaction.objects.create(
                 goal=goal,
                 kind=Transaction.Kind.DEPOSIT,
@@ -188,8 +184,8 @@ def _free_closed_name(saver: AbstractBaseUser, base: str) -> str:
 
 def close_goal(saver: AbstractBaseUser, goal_id: int, occurred_at: datetime | None = None) -> Goal:
     with transaction.atomic():
-        # The saver lock comes first (see _entry_time), then the goal, as the money writers do.
-        closed_at = _entry_time(saver, {}, occurred_at)
+        # Saver lock first (see checked_entry_time), then the goal, as the money writers do.
+        closed_at = checked_entry_time(saver, {}, occurred_at)
         goal = Goal.objects.select_for_update().filter(
             saver=saver, pk=goal_id, closed_at__isnull=True,
         ).first()
@@ -235,7 +231,7 @@ def apply_movements(
         goal_ids.add(goal_id)
     errors: dict[int, str] = {}
     with transaction.atomic():
-        entry_time = _entry_time(saver, goals_by_place, occurred_at)
+        entry_time = checked_entry_time(saver, goals_by_place, occurred_at)
         # Goals then places, the same order retire_place takes them in.
         locked = Goal.objects.select_for_update().filter(
             saver=saver, pk__in=requested, closed_at__isnull=True,
@@ -311,7 +307,7 @@ def apply_interest(
     if amount_minor <= 0:
         raise InterestRejected('Interest must be positive.')
     with transaction.atomic():
-        entry_time = _entry_time(saver, {place_id: None}, occurred_at)
+        entry_time = checked_entry_time(saver, {place_id: None}, occurred_at)
         # Locks come first, so the balances read below cannot be stale against a concurrent write.
         # Goals then the place, the order retire_place takes them in.
         goals = list(
@@ -353,7 +349,7 @@ def apply_fee(
     if amount_minor <= 0:
         raise FeeRejected('Fee must be positive.')
     with transaction.atomic():
-        entry_time = _entry_time(saver, {place_id: None}, occurred_at)
+        entry_time = checked_entry_time(saver, {place_id: None}, occurred_at)
         # Lock in pk order, like the other paths, so lock acquisition cannot deadlock against them.
         # The split then runs oldest first, which is the fee rule's meaning of "oldest".
         locked = Goal.objects.select_for_update().filter(

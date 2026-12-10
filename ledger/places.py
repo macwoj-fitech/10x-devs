@@ -1,11 +1,12 @@
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
 from django.db.models import Max, Min, Sum, Value
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 
-from ledger.goals import EntryTimeTooEarly, _entry_time
+from ledger.goals import ENTRY_TIME_ZONE, EntryTimeTooEarly, checked_entry_time
 from ledger.models import Goal, Place, PlaceStatusEvent, Transaction
 
 
@@ -33,7 +34,7 @@ def create_place(
     saver: AbstractBaseUser, name: str, occurred_at: datetime | None = None,
 ) -> Place:
     with transaction.atomic():
-        entry_time = _entry_time(saver, {}, occurred_at)
+        entry_time = checked_entry_time(saver, {}, occurred_at)
         place = Place.objects.create(saver=saver, name=name)
         PlaceStatusEvent.objects.create(
             place=place, kind=PlaceStatusEvent.Kind.OPENED, occurred_at=entry_time,
@@ -62,6 +63,17 @@ def goal_place_balances(saver: AbstractBaseUser) -> dict[tuple[int, int], int]:
         .annotate(total=Sum('amount_minor'))
     )
     return {(row['goal_id'], row['place_id']): row['total'] for row in rows}
+
+
+def polish_today() -> date:
+    return timezone.now().astimezone(ENTRY_TIME_ZONE).date()
+
+
+def polish_day_bounds(day: date) -> tuple[datetime, datetime]:
+    """The half-open instant range of a Polish-local calendar day."""
+    start = datetime.combine(day, time.min, tzinfo=ENTRY_TIME_ZONE)
+    end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=ENTRY_TIME_ZONE)
+    return start, end
 
 
 def deposit_extremes(saver: AbstractBaseUser, start: datetime, end: datetime) -> list[dict]:
@@ -97,10 +109,10 @@ def retire_place(
     saver: AbstractBaseUser, place_id: int, occurred_at: datetime | None = None,
 ) -> Place:
     with transaction.atomic():
-        # The saver lock comes first (see goals._entry_time), then the goals in pk order and the
+        # The saver lock comes first (see checked_entry_time), then the goals in pk order and the
         # place, the same order the money writers take them in, so the retire-at-zero check cannot
         # race a concurrent deposit under REPEATABLE-READ.
-        entry_time = _entry_time(saver, {place_id: None}, occurred_at)
+        entry_time = checked_entry_time(saver, {place_id: None}, occurred_at)
         list(
             Goal.objects.select_for_update().filter(
                 saver=saver, closed_at__isnull=True,
@@ -129,7 +141,7 @@ def reactivate_place(
     saver: AbstractBaseUser, place_id: int, occurred_at: datetime | None = None,
 ) -> Place:
     with transaction.atomic():
-        entry_time = _entry_time(saver, {}, occurred_at)
+        entry_time = checked_entry_time(saver, {}, occurred_at)
         place = Place.objects.select_for_update().filter(
             saver=saver, pk=place_id, retired_at__isnull=False,
         ).first()

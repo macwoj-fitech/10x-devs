@@ -43,7 +43,7 @@ before touching money-splitting or account logic:
 - Transactions are **append-only** — no editing/deleting past entries. Every entry (deposit,
   withdrawal, interest, fee) takes a saver-entered time, read as Polish local time (Europe/Warsaw);
   blank means server now. An entry's time cannot be in the future, and back-dating is bounded by what
-  the entry changes (`ledger.goals._entry_time`): a deposit/withdrawal for a goal in a place cannot be
+  the entry changes (`ledger.goals.checked_entry_time`): a deposit/withdrawal for a goal in a place cannot be
   earlier than that goal's latest entry in that place, nor than the latest interest or fee in that place;
   an interest/fee changes a whole place, so it cannot be earlier than the latest entry of any goal in it.
   Other goals and other places stay free (a back-dated entry for goal 2 in place A is fine after goal 1's

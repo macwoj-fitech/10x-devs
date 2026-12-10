@@ -61,12 +61,18 @@ Back-dating is bounded by what an entry changes, and every bound is inclusive an
 - Other goals and other places are unconstrained. Example: after a deposit to goal 1 in place A on 02.01,
   a deposit to goal 2 in A or to goal 1 in B on 01.01 is allowed, goal 1 in A on 01.01 is refused; after an
   interest at B on 02.01 nothing at B can be dated before 02.01, while A stays open.
-- Enforced by `_entry_time(saver, places, occurred_at)` where `places` maps each touched place to the set
+- Enforced by `checked_entry_time(saver, places, occurred_at)` where `places` maps each touched place to the set
   of goal ids it changes, or to `None` for a whole-place entry.
 
 **Decision (impl-review Phase 6, F1, user decision 2026-12-09).** After a reactivation, an entry earlier than the place's
 latest reactivation is refused, even when it falls in an earlier active window. Example: opened 01.01, retired 05.01,
 reactivated 10.01; a deposit dated 02.01, when the place was active, is refused. This is intended.
+
+**Daylight saving time.** A typed time is read as Polish local time with `fold=0`, so two local times a year are
+ambiguous or missing. A time in the skipped hour (e.g. 02:30 on the spring change day) is stored as 01:30 UTC and displays as 03:30 CEST,
+one hour later than typed. A time in the repeated hour (e.g. 02:30 on the autumn change
+day) is stored as its first occurrence. The stored instant is still checked against every bound, and the form does
+not warn the saver. This is accepted; a typed time can differ from its displayed value by an hour on those two days.
 
 ## Amendment 2026-12-08
 
@@ -90,6 +96,9 @@ User decisions taken when reworking the screens after Phase 5. They supersede ea
   moment its balance last reached zero: a time at which the balance was zero earlier but rose again afterwards is
   refused (the same 01.01 / 05.01 / 06.01 example applies per goal). A goal with no entries is bounded only by its creation time. The "closed on <date>" name suffix uses the
   Polish-local date of that time.
+
+Time zone data: `ZoneInfo('Europe/Warsaw')` needs IANA zone data. The `tzdata` runtime dependency in `pyproject.toml`
+ships it with the app, so entry times do not depend on the host having system zoneinfo (the Alpine VPS included).
 
 **Places deposit lookup page** (replaces the Places and Deposit lookup pages)
 
@@ -177,7 +186,7 @@ Phases 6–7 amend the delivered Phases 1–5 (2026-12-08) and keep the same one
 ## Critical Implementation Details
 
 - **State sequencing / locking**: every writer (deposits, withdrawals, interest, fee, goal creation with
-  a starting amount) first locks the saver row (`_entry_time`), then goals in pk order, then the involved
+  a starting amount) first locks the saver row (`checked_entry_time`), then goals in pk order, then the involved
   `Place` rows in pk order, using `select_for_update`, before any balance or active-state read. One consistent
   order prevents deadlock and makes "retire at zero" safe against a concurrent deposit under REPEATABLE-READ.
   `retire_place` locks all the saver's active goals plus the place. **Amendment 2026-12-08:** `create_place`,
@@ -357,7 +366,7 @@ write them. The withdrawal cap becomes the goal's balance in the chosen place.
 - Place must belong to the saver and be active (else a per-goal `MovementRejected` message, naming the
   place when known); `DepositTimeInFuture` is raised when `occurred_at` is after now.
 - Deposits, withdrawals, interest and fees all write `occurred_at` (the entered time, or server now) through
-  `_entry_time`, which locks the saver row, refuses a future time and a time before the goal-and-place or
+  `checked_entry_time`, which locks the saver row, refuses a future time and a time before the goal-and-place or
   whole-place bound (see Time rule); server now is cut to the minute.
   transaction. The cap uses the pre-batch balance in that place; the pre-batch balance in that place;
   message: "Withdrawal exceeds the goal's balance in <place>."
@@ -598,7 +607,7 @@ sets `retired_at` to the entered time; `reactivate_place` clears it. Reuse the e
 
 **File**: `ledger/goals.py`
 
-**Intent**: Extend `_entry_time` so an entry into a place is refused earlier than that place's latest `opened` or
+**Intent**: Extend `checked_entry_time` so an entry into a place is refused earlier than that place's latest `opened` or
 `reactivated` event (inclusive), for goal-and-place entries and for whole-place interest and fee alike.
 
 **Contract**: same signature and exceptions as today; one more `EntryTimeTooEarly` message ("cannot be earlier than
@@ -825,7 +834,9 @@ runs safely after 0007 and the code that sets `place` is deployed together, whic
 
 ### Phase 7: Goal closing time
 
+> Phase 7 code landed in `9a66824` together with the `user-defined-refactoring` plan, not in a separate phase commit.
+
 #### Automated
 
-- [x] 7.1 Goal closing tests pass: `scripts/test.sh ledger.tests.test_goal_closing`
-- [x] 7.2 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 7.1 Goal closing tests pass: `scripts/test.sh ledger.tests.test_goal_closing` — 9a66824
+- [x] 7.2 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 9a66824

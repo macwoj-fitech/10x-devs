@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
 
@@ -6,7 +7,8 @@ from ledger.models import Goal, Place, PlaceStatusEvent, Transaction
 
 def delete_saver_account(user: AbstractBaseUser) -> tuple[int, int]:
     with transaction.atomic():
-        # Lock the goals before deleting their history, as apply_movements and friends do.
+        # Lock the saver row before the goals, as every entry writer does (see checked_entry_time).
+        get_user_model().objects.select_for_update().get(pk=user.pk)
         goals = list(Goal.objects.select_for_update().filter(saver=user).order_by('pk'))
         goal_pks = [goal.pk for goal in goals]
         # Transaction.goal, Transaction.place, PlaceStatusEvent.place, Goal.saver and Place.saver

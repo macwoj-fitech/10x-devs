@@ -1,17 +1,13 @@
-from datetime import datetime, time, timedelta
-
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, PasswordChangeDoneView, PasswordChangeView
 from django.db import IntegrityError
 from django.http import Http404
 from django.shortcuts import redirect, render
-from django.utils import timezone
 from django.views.generic import TemplateView, View
 
 from ledger.access import SaverRequiredMixin
 from ledger.forms import (
-    ENTRY_TIME_ZONE,
     DepositLookupForm,
     EntryForm,
     GoalCloseForm,
@@ -46,6 +42,8 @@ from ledger.places import (
     deposit_extremes,
     goal_place_balances,
     places_with_totals,
+    polish_day_bounds,
+    polish_today,
     reactivate_place,
     retire_place,
 )
@@ -305,18 +303,11 @@ class GoalCloseView(SaverRequiredMixin, View):
 PLACE_IN_USE_NOTICE = "This place still holds money, so it cannot be retired."
 
 
-def polish_day_bounds(day) -> tuple[datetime, datetime]:
-    """The half-open instant range of a Polish-local calendar day."""
-    start = datetime.combine(day, time.min, tzinfo=ENTRY_TIME_ZONE)
-    end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=ENTRY_TIME_ZONE)
-    return start, end
-
-
 class DepositLookupView(SaverRequiredMixin, View):
     http_method_names = ["get"]
 
     def get(self, request, *args, **kwargs):
-        today = timezone.now().astimezone(ENTRY_TIME_ZONE).date()
+        today = polish_today()
         if request.GET:
             form = DepositLookupForm(request.GET)
             day = form.cleaned_data["date"] if form.is_valid() else None

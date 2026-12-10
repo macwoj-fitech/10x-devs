@@ -71,7 +71,7 @@
 - **Location**: ledger/accounts.py:10 and ledger/accounts.py:19, against ledger/goals.py:56
 - **Detail**: Every entry writer locks the saver's `auth_user` row first, then goals. `delete_saver_account` locks goals first (line 10) and deletes the user row last (line 19). A concurrent entry and an admin deletion can wait on each other, and InnoDB then aborts one with error 1213, which surfaces as a 500. Analysed from the code, not reproduced.
 - **Fix**: Lock the user row first in `delete_saver_account`, before the goals lock, to match the writers.
-- **Decision**: PENDING
+- **Decision**: FIXED — `delete_saver_account` now locks the saver row before the goals, the order every entry writer uses via `_entry_time`. `scripts/verify.sh` passes. No test added: the deadlock needs two concurrent connections.
 
 ### F6 — Day-window rule sits in the view, and two cross-module shortcuts
 
@@ -81,7 +81,7 @@
 - **Location**: ledger/views.py:308-312 and ledger/views.py:319; ledger/places.py:8; ledger/goals.py:126-130
 - **Detail**: AGENTS.md says business rules live in `goals.py` / `places.py`, and views only translate exceptions. `polish_day_bounds` and the "today" computation are in the view, while `deposit_extremes` is already in `places.py`. `places.py` imports the private `_entry_time` from `goals.py`. `create_goal` (goals.py:126-130) repeats the place check that `_entry_place` (goals.py:91-97) already does, and the two can drift.
 - **Fix**: Move the day-bounds helper and "today" into `places.py`, make `_entry_time` public, and reuse `_entry_place` in `create_goal`.
-- **Decision**: PENDING
+- **Decision**: FIXED — `polish_day_bounds` and `polish_today` moved to `places.py`, and the view imports them. `_entry_time` is now `checked_entry_time`, public, because a plain `entry_time` name would shadow the local variables in every writer. `create_goal` reuses `_entry_place`. The rename is applied to `AGENTS.md`, `models.py`, `accounts.py` and this change's `plan.md`. `scripts/verify.sh` passes. The `user-defined-refactoring` plan still names `_entry_time`; update it when that change lands.
 
 ### F7 — Unplanned runtime dependency `tzdata`
 
@@ -91,7 +91,7 @@
 - **Location**: pyproject.toml:14 (also uv.lock), used at ledger/goals.py:17
 - **Detail**: No plan item adds `tzdata>=2026.4`, which `ZoneInfo('Europe/Warsaw')` uses. The likely reason is that the Alpine VPS may lack system zoneinfo, but the plan does not say so.
 - **Fix**: Record the rationale in the plan, or drop the dependency if system tzdata is sufficient on the VPS.
-- **Decision**: PENDING
+- **Decision**: FIXED via plan — the rationale is recorded in `plan.md` (Overview, time zone data). The dependency stays: I did not check whether the Alpine VPS has system zoneinfo, and dropping `tzdata` without that check could break entry times in production.
 
 ### F8 — Phase 7 was committed under the plan commit and its checkboxes carry no SHA
 
@@ -101,7 +101,7 @@
 - **Location**: commit 9a66824; plan.md `## Progress` → `### Phase 7`
 - **Detail**: Phase 7 code (ledger/goals.py, views.py, forms.py, test_goal_closing.py) landed in `9a66824` "plan user defined changes", not in a `(p7)` phase commit. Progress rows 7.1 and 7.2 are `[x]` with no ` — <sha>` suffix, which the Progress convention reserves for a closed phase. Its automated checks do pass (scripts/test.sh and verify.sh were green during this review).
 - **Fix**: Record the closing commit SHA on rows 7.1–7.2 and note in the plan that this commit mixes planning and Phase 7 code.
-- **Decision**: PENDING
+- **Decision**: FIXED — rows 7.1 and 7.2 carry `9a66824`, and a note under the Phase 7 heading says the code landed with the `user-defined-refactoring` plan.
 
 ### F9 — Time typed on a DST gap or overlap is stored silently shifted
 
@@ -120,9 +120,7 @@
   - Tradeoff: The saver's typed time and the displayed time can differ by an hour on two days a year.
   - Confidence: MEDIUM — depends on whether the user cares about the hour shift.
   - Blind spot: Not checked with the saver's expectations.
-- **Decision**: PENDING
-
-### F10 — Coverage gaps and latent items with no action in this slice
+- **Decision**: FIXED via plan (Fix B) — the DST behaviour is documented in the Time rule in `plan.md`: a skipped-hour time is stored one hour earlier, a repeated-hour time takes its first occurrence, and the saver is not warned. No code change. — Coverage gaps and latent items with no action in this slice
 
 - **Severity**: 👁️ OBSERVATION
 - **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
