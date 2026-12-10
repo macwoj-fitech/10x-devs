@@ -2,8 +2,10 @@
 
 ## Overview
 
-A second slice, split off `add-place-and-time-where-money-is-deposited` on 2026-12-10 (that plan keeps Phases 1–7).
-It is not on the roadmap. It replaces that plan's former Phases 8–11 and adds one rule: **no entry time is ever
+A second slice, split off `add-place-and-time-where-money-is-deposited` on 2026-12-10 (that plan kept Phases 1–7 and is
+now archived in `context/archive/2026-11-30-add-place-and-time-where-money-is-deposited/`). It is roadmap item **S-15**
+(`context/foundation/roadmap.md`), the only item open to start; S-11 and S-12 wait on it. It replaces that plan's former
+Phases 8–11 and adds one rule: **no entry time is ever
 defaulted.** Every action that needs a date and time takes one typed by the saver (Polish local time); a blank time
 is refused with a message on the field.
 
@@ -29,15 +31,15 @@ creation time, then id; the Active/Inactive switch uses the place's status as of
 
 - `ledger/forms.py:135` `occurred_at_field` is `required=False`; its label says "blank = now". `DepositTimeField`
   returns `None` for an all-blank value, and its partial-input message says "or leave it blank".
-- `ledger/goals.py:57` `_entry_time` turns `occurred_at=None` into the current minute. Every writer defaults
+- `ledger/goals.py:38` `checked_entry_time` turns `occurred_at=None` into the current minute. Every writer defaults
   `occurred_at=None`: `create_goal`, `apply_movements`, `apply_interest`, `apply_fee`, `close_goal`
   (`ledger/goals.py`), `create_place`, `retire_place`, `reactivate_place` (`ledger/places.py`).
 - `GoalForm` has `name`, `starting_amount`, `place`, `occurred_at`; `create_goal(saver, name, starting_minor, place_id,
   occurred_at)` writes a first deposit when the amount is positive.
-- `Goal.created_at` is `auto_now_add` (`ledger/models.py:15`). The fee remainder already sorts goals by
+- `Goal.created_at` is `auto_now_add` (`ledger/models.py:14`). The fee remainder already sorts goals by
   `(created_at, pk)` (`ledger/goals.py` `apply_fee`) and `Goal.Meta.ordering` is `['created_at', 'id']`, so an entered
   creation time changes both orders with no further code.
-- `close_goal` (Phase 7 of the old plan, uncommitted at planning time) already refuses a time before the goal's latest
+- `close_goal` (Phase 7 of the old plan, delivered in `9a66824`) already refuses a time before the goal's latest
   entry and before `created_at` floored to the minute.
 - Places: `PlaceForm` has only `name`; `create_place`/`retire_place`/`reactivate_place` already take an entered time but
   the views never pass one. Retire and reactivate are POST-only routes (`places/<pk>/retire|reactivate/`) with no
@@ -62,12 +64,12 @@ creation time, then id; the Active/Inactive switch uses the place's status as of
 
 ### Key Discoveries:
 
-- `_entry_time` is the single place where time is defaulted and bounded (`ledger/goals.py:57`); its `None` branch can
+- `checked_entry_time` is the single place where time is defaulted and bounded (`ledger/goals.py:38`); its `None` branch can
   only be removed once every caller passes a time, which is why Phases 2 and 4 finish it.
 - The fee remainder sort and `Goal.Meta.ordering` already key on `created_at`; changing the column's meaning changes
   both orders at once. Fixtures that create several goals in a row must therefore give them distinct creation times
   when a test depends on order, and rely on the id tiebreak otherwise.
-- Goals are not locked when `_entry_time` runs, but `created_at` never changes after creation, so reading it there
+- Goals are not locked when `checked_entry_time` runs, but `created_at` never changes after creation, so reading it there
   cannot race.
 - `DateOnlyWidget` is a `MultiWidget`, so the lookup date arrives as `date_0`, `date_1`, `date_2`.
 - Saver-owned models must never be registered in the Django admin (F-02 rule); unchanged.
@@ -82,24 +84,26 @@ creation time, then id; the Active/Inactive switch uses the place's status as of
 - No place or goal rename, no editing or deleting past entries, no edit of a place's status history.
 - No remembered "last used" place; no redirects from the removed `goals/new/` and `deposits/lookup/` routes.
 - No min/max deposit view, no per-saver time zone, no history view (S-11), no messages (S-12), no mobile layout.
-- No roadmap item for this slice and no roadmap status sync; Phase 6 only rewrites the S-07 wording.
+- No roadmap work beyond S-15's own row: status changes stay with `/10x-implement` and `/10x-archive`, and S-07 keeps
+  its delivered record (it only carries a pointer to S-15).
 
 ## Implementation Approach
 
 Make the time required where it is cheapest and safest first, then change goal and place creation, then the
 screens. Each phase leaves `scripts/verify.sh` green: Phase 1 covers the writers whose views already pass a time
 (movements, interest, fee, goal closing); Phase 2 reshapes goals and finishes `create_goal`; Phase 4 reshapes places
-and finishes `_entry_time`. Place services keep accepting `None` until Phase 4 so the current Places page keeps
+and finishes `checked_entry_time`. Place services keep accepting `None` until Phase 4 so the current Places page keeps
 working in between. Labels become plain ("Deposit/withdraw date and time", "Interest or fee date and time",
 "Closing date and time", "Creation date and time", "Retiring date and time", "Reactivating date and time") and every
 page that has such a field says "Times are Polish local time." once.
 
-All phases land on the same branch as the old plan's Phases 1–7 and merge to `main` only after Phase 6, because a push
+All phases land on the same branch as the old plan's Phases 1–7 (`add-place-and-time-where-money-is-deposited-2`, 31
+commits ahead of `main`) and merge to `main` only after Phase 6, because a push
 to `main` auto-deploys and runs the destructive reset migration.
 
 ## Critical Implementation Details
 
-- **State sequencing**: remove the `occurred_at is None` branch of `_entry_time` and the `| None` defaults only in
+- **State sequencing**: remove the `occurred_at is None` branch of `checked_entry_time` and the `| None` defaults only in
   Phase 4, after Phase 1 (movements, interest, fee, closing) and Phase 2 (`create_goal`) have made their callers pass a
   time. Earlier removal breaks the place services and the current Places page.
 - **Fixture time**: services refuse a time later than the server's current minute, cut to the minute. Test helpers that
@@ -133,7 +137,7 @@ becomes required through the same function (its label changes in Phase 2).
 
 **Intent**: `apply_movements`, `apply_interest`, `apply_fee` and `close_goal` take the time as a required argument.
 
-**Contract**: `occurred_at: datetime` with no default, as the last positional parameter of each. `_entry_time` still
+**Contract**: `occurred_at: datetime` with no default, as the last positional parameter of each. `checked_entry_time` still
 accepts `None` for the callers that remain until Phases 2 and 4.
 
 #### 3. Templates
@@ -204,7 +208,7 @@ step. Every place that creates a `Goal` directly passes `created_at`.
 are refused before that goal's creation time. The fee "oldest first" order and the home order follow the entered time.
 
 **Contract**: `create_goal(saver, name, created_at: datetime) -> Goal`, locking the saver row and refusing a future
-time through `_entry_time(saver, {}, created_at)`. `_entry_time` additionally loads the goals named in `places`
+time through `checked_entry_time(saver, {}, created_at)`. `checked_entry_time` additionally loads the goals named in `places`
 (goal-and-place entries) and raises `EntryTimeTooEarly("The time cannot be earlier than <goal> was created.")` when
 `occurred_at` is earlier than `goal.created_at` cut to the minute (inclusive; the cut protects rows made before this
 change). Whole-place entries (interest, fee) need no extra check: every goal they touch already has an entry that
@@ -336,15 +340,15 @@ with a required time. The last optional time disappears.
 
 ### Changes Required:
 
-#### 1. Place services and `_entry_time`
+#### 1. Place services and `checked_entry_time`
 
 **Files**: `ledger/places.py`, `ledger/goals.py`
 
-**Intent**: `create_place`, `retire_place` and `reactivate_place` require their time; `_entry_time` and `create_goal`
+**Intent**: `create_place`, `retire_place` and `reactivate_place` require their time; `checked_entry_time` and `create_goal`
 no longer accept `None`.
 
 **Contract**: `occurred_at: datetime` with no default in the three place services and `create_goal`;
-`_entry_time(saver, places, occurred_at: datetime)` loses its `None` branch and still raises `DepositTimeInFuture` for a
+`checked_entry_time(saver, places, occurred_at: datetime)` loses its `None` branch and still raises `DepositTimeInFuture` for a
 time after the current minute.
 
 #### 2. Add goal/place page
@@ -391,7 +395,7 @@ place is added with a typed time, blank refused, future refused, duplicate name 
 the no-places redirect lands on the new page; the home button reads "Add goal/place". Confirmation pages: GET shows the
 balance and the right label; blank, future, equal to the previous event, and earlier than the place's latest entry (for a
 retire) are refused on the field with the page re-rendered; a retire with a non-zero balance is refused and shows no
-form; 404 cases above. Service tests: the three place services and `create_goal` have no default time; `_entry_time`
+form; 404 cases above. Service tests: the three place services and `create_goal` have no default time; `checked_entry_time`
 refuses a future time.
 
 ### Success Criteria:
@@ -540,11 +544,10 @@ only if they name removed pages.
 
 **File**: `context/foundation/roadmap.md`
 
-**Intent**: Rewrite the S-07 outcome and At-a-glance wording that still says the saver "checks the min and max deposited per
-place on a date": it becomes the Places deposit lookup (largest balance and status per place on a date, with an
-All / Active / Inactive switch), saver-typed times everywhere, place retire/reactivate with typed times and goal creation and
-closing times. Verify the S-14 fold, the S-11/S-12 prerequisites and the Parked local time zone entry from the old plan are
-intact. Status changes stay with `/10x-implement` and `/10x-archive`; this slice has no roadmap row.
+**Intent**: S-15 (this slice) is already on the roadmap, S-11 waits on it and S-07 carries a pointer to it, so the
+roadmap needs no restructuring. Re-read the S-15 row and body against what was built and correct any wording that
+drifted (outcome, PRD refs, risk). Verify the S-14 fold, the S-11 → S-15 and S-12 → S-11 prerequisites and the Parked
+local time zone entry are intact. Status changes stay with `/10x-implement` and `/10x-archive`.
 
 #### 4. Migration reset
 
@@ -572,7 +575,7 @@ exists this reset must never be repeated (section 3 of that file).
 #### Manual Verification:
 
 - PRD and AGENTS.md no longer contradict the code on typed times, goal creation, splits, place caps, place status times, goal closing time and the lookup
-- Roadmap has no S-14 row, S-11 and S-12 depend on S-07, Parked lists the local time zone idea, and S-07 describes the Places deposit lookup rather than min/max deposits
+- Roadmap S-15 matches what was built, S-11 depends on S-15 and S-12 on S-11, there is no S-14 row, Parked lists the local time zone idea, and S-07 only points to S-15 for the reshaped lookup
 - End to end on local MariaDB after the reset: add a place and a goal on the goal/place page with typed times, deposit and withdraw, record interest and a fee at a place, open the Places deposit lookup for today and a past date with each switch value, retire and reactivate a place from its confirmation pages, close a goal with a typed time, check the home matrix; no form offers a prefilled or blank-allowed time
 - Before merging to `main`: confirm the operator accepts that the auto-deploy resets live data and deletes saver accounts, and the admin will recreate them (amended: the reset is now the manual VPS table drop in item 4, not migration 0006)
 - Locally, after `docker compose down -v`, `migrate` builds the schema from `0001_ledger_schema` on an empty database and the admin can sign in
@@ -604,7 +607,7 @@ exists this reset must never be repeated (section 3 of that file).
 
 ## Performance Considerations
 
-None beyond the old plan: balances are aggregated on read at a dozen to a few dozen savers, and `_entry_time` adds one
+None beyond the old plan: balances are aggregated on read at a dozen to a few dozen savers, and `checked_entry_time` adds one
 indexed goal lookup per goal-and-place entry.
 
 ## Migration Notes
@@ -612,16 +615,16 @@ indexed goal lookup per goal-and-place entry.
 0011 only alters `Goal.created_at` (drops `auto_now_add`); existing rows keep their values, which have seconds, hence the
 cut to the minute in the bound. Phase 6 item 4 later replaces `0001`–`0011` with one regenerated migration, so the
 destructive reset 0006 of the old plan never reaches `main`; the data is wiped by hand on the VPS instead, and the admin
-recreates itself on the first `migrate`. See `context/foundation/migrations-and-data.md`. Both change folders land
-together, so `main` never sees the old plan's Phases 8–11.
+recreates itself on the first `migrate`. See `context/foundation/migrations-and-data.md`. The old change folder is
+already archived, so `main` never sees the old plan's Phases 8–11.
 
 ## References
 
-- Source of this slice: `prompt.md` and the planning rounds of 2026-12-10; old plan `context/changes/add-place-and-time-where-money-is-deposited/plan.md` (Phases 1–7, "Time rule" and "Amendment 2026-12-08")
+- Source of this slice: `prompt.md` and the planning rounds of 2026-12-10; old plan `context/archive/2026-11-30-add-place-and-time-where-money-is-deposited/plan.md` (Phases 1–7, "Time rule" and "Amendment 2026-12-08")
 - Replaces the old plan's former Phases 8–11
-- Time defaulting and bounds: `ledger/goals.py:57` (`_entry_time`); fee order: `ledger/goals.py` `apply_fee`; model: `ledger/models.py:6`
+- Time defaulting and bounds: `ledger/goals.py:38` (`checked_entry_time`); fee order: `ledger/goals.py` `apply_fee`; model: `ledger/models.py:6`
 - Closing page pattern: `ledger/templates/ledger/goal_close.html`
-- Roadmap: none (this slice is not a roadmap item)
+- Roadmap: S-15 (`context/foundation/roadmap.md`)
 
 ## Progress
 
@@ -712,7 +715,7 @@ together, so `main` never sees the old plan's Phases 8–11.
 #### Manual
 
 - [ ] 6.2 PRD and AGENTS.md no longer contradict the code on typed times, goal creation, splits, place caps, place status times, goal closing time and the lookup
-- [ ] 6.3 Roadmap has no S-14 row, S-11 and S-12 depend on S-07, Parked lists the local time zone idea, and S-07 describes the Places deposit lookup rather than min/max deposits
+- [ ] 6.3 Roadmap S-15 matches what was built, S-11 depends on S-15 and S-12 on S-11, there is no S-14 row, Parked lists the local time zone idea, and S-07 only points to S-15 for the reshaped lookup
 - [ ] 6.4 End to end on local MariaDB after the reset: add a place and a goal on the goal/place page with typed times, deposit and withdraw, record interest and a fee at a place, open the Places deposit lookup for today and a past date with each switch value, retire and reactivate a place from its confirmation pages, close a goal with a typed time, check the home matrix; no form offers a prefilled or blank-allowed time
 - [ ] 6.5 Before merging to `main`: confirm the operator accepts that the auto-deploy resets live data and deletes saver accounts, and the admin will recreate them
 - [ ] 6.7 Locally, after `docker compose down -v`, `migrate` builds the schema from `0001_ledger_schema` on an empty database and the admin can sign in
