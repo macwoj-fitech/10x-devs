@@ -9,7 +9,7 @@ from ledger import goals
 from ledger.admin_identity import sync_admin_account
 from ledger.forms import ENTRY_TIME_ZONE
 from ledger.places import retire_place
-from ledger.tests.support import fixture_now, make_place
+from ledger.tests.support import create_goal, fixture_now, make_place
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -44,8 +44,8 @@ class DepositLookupTests(TestCase):
         self.client.force_login(self.saver)
         self.bank = make_place(self.saver, 'Bank')
         self.cash = make_place(self.saver, 'Cash')
-        self.holiday = goals.create_goal(self.saver, 'Holiday', 0)
-        self.car = goals.create_goal(self.saver, 'Car', 0)
+        self.holiday = create_goal(self.saver, 'Holiday')
+        self.car = create_goal(self.saver, 'Car')
 
     def _deposit(self, goal, place, amount_minor, when):
         goals.apply_movements(
@@ -81,7 +81,7 @@ class DepositLookupTests(TestCase):
         self._withdraw(self.holiday, self.bank, 500, polish(2, 13))
         goals.apply_interest(self.saver, self.bank.pk, 900, occurred_at=polish(2, 14))
         other = User.objects.create_user(username='lookup-other', password='unused')
-        other_goal = goals.create_goal(other, 'Theirs', 0)
+        other_goal = create_goal(other, 'Theirs')
         elsewhere = make_place(other, 'Elsewhere')
         goals.apply_movements(
             other,
@@ -94,10 +94,9 @@ class DepositLookupTests(TestCase):
 
         self.assertEqual(response.context['rows'], [row('Bank', '30.00', '30.00')])
 
-    def test_starting_amount_closed_goal_and_retired_place_are_included(self):
-        gift = goals.create_goal(
-            self.saver, 'Gift', 4200, place_id=self.cash.pk, occurred_at=polish(2, 8),
-        )
+    def test_a_closed_goal_and_a_retired_place_are_included(self):
+        gift = create_goal(self.saver, 'Gift')
+        self._deposit(gift, self.cash, 4200, polish(2, 8))
         self._deposit(self.holiday, self.bank, 2000, polish(2, 9))
         self._withdraw(self.holiday, self.bank, 2000, polish(2, 10))
         goals.close_goal(self.saver, self.holiday.pk, fixture_now())

@@ -11,7 +11,8 @@ class Goal(models.Model):
     )
     # Wider than the form's 100 so a closed goal's "(closed on <date>)" suffix always fits.
     name = models.CharField(max_length=150)
-    created_at = models.DateTimeField(auto_now_add=True)
+    # The saver-entered creation time; it bounds the goal's entries and its closing.
+    created_at = models.DateTimeField()
     # Server-set by close_goal; NULL means the goal is active.
     closed_at = models.DateTimeField(null=True, blank=True, editable=False)
 

@@ -31,10 +31,6 @@ class EntryTimeTooEarly(Exception):
     pass
 
 
-class GoalRejected(Exception):
-    pass
-
-
 def checked_entry_time(
     saver: AbstractBaseUser,
     places: dict[int, set[int] | None],
@@ -44,6 +40,7 @@ def checked_entry_time(
 
     `places` maps each place the entry touches to the goals it changes there, or to None when the
     entry changes the place as a whole (interest, fee). A time may not be earlier than:
+    - the creation time of a goal the entry names (cut to the minute);
     - the place's latest opened or reactivated event;
     - for a goal-and-place pair: the latest entry of that goal in that place, or the latest
       interest or fee of the place (those reshaped every goal in it);
@@ -59,6 +56,11 @@ def checked_entry_time(
         return now
     if occurred_at > now:
         raise DepositTimeInFuture
+    goal_ids_named = {goal_id for ids in places.values() if ids for goal_id in ids}
+    for goal in Goal.objects.filter(saver=saver, pk__in=goal_ids_named).order_by('pk'):
+        # Cut to the minute, as typed times are, so a goal accepts an entry in its creation minute.
+        if occurred_at < goal.created_at.replace(second=0, microsecond=0):
+            raise EntryTimeTooEarly(f'The time cannot be earlier than {goal.name} was created.')
     for place in Place.objects.filter(saver=saver, pk__in=places):
         opened_or_reactivated = PlaceStatusEvent.objects.filter(
             place=place, kind__in=(PlaceStatusEvent.Kind.OPENED, PlaceStatusEvent.Kind.REACTIVATED),
@@ -108,35 +110,18 @@ def _place_balances(place: Place, goals: list[Goal]) -> list[int]:
     return [totals.get(goal.pk, 0) for goal in goals]
 
 
-def create_goal(
-    saver: AbstractBaseUser,
-    name: str,
-    starting_minor: int,
-    place_id: int | None = None,
-    occurred_at: datetime | None = None,
-) -> Goal:
+def create_goal(saver: AbstractBaseUser, name: str, created_at: datetime) -> Goal:
     with transaction.atomic():
-        entry_time = checked_entry_time(
-            saver, {place_id: set()} if place_id is not None else {}, occurred_at,
-        )
-        goal = Goal.objects.create(saver=saver, name=name)
-        if starting_minor > 0:
-            if place_id is None:
-                raise GoalRejected('Choose a place for the starting amount.')
-            place = _entry_place(saver, place_id, GoalRejected)
-            Transaction.objects.create(
-                goal=goal,
-                kind=Transaction.Kind.DEPOSIT,
-                amount_minor=starting_minor,
-                place=place,
-                occurred_at=entry_time,
-            )
-    return goal
+        created = checked_entry_time(saver, {}, created_at)
+        return Goal.objects.create(saver=saver, name=name, created_at=created)
 
 
 def goals_with_balances(saver: AbstractBaseUser) -> list[Goal]:
-    goals = Goal.objects.filter(saver=saver, closed_at__isnull=True).annotate(
-        balance_minor=Coalesce(Sum('transactions__amount_minor'), Value(0)),
+    # Explicit: Django drops Meta.ordering from a grouped (aggregate) query.
+    goals = (
+        Goal.objects.filter(saver=saver, closed_at__isnull=True)
+        .annotate(balance_minor=Coalesce(Sum('transactions__amount_minor'), Value(0)))
+        .order_by('created_at', 'id')
     )
     return list(goals)
 

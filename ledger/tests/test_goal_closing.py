@@ -72,7 +72,7 @@ class CloseGoalTests(TestCase):
     def test_closes_a_goal_whose_money_moved_through_several_places_back_to_zero(self):
         bank = make_place(self.saver, 'Bank')
         cash = make_place(self.saver, 'Cash')
-        goal = goals.create_goal(self.saver, 'Trip', 500, place_id=bank.pk)
+        goal = create_goal(self.saver, 'Trip', 500, place=bank)
         goals.apply_movements(
             self.saver,
             {goal.pk: goals.Movement(cash.pk, 300)},

@@ -223,40 +223,17 @@ class MovementsForm(forms.Form):
 
 class GoalForm(forms.Form):
     name = forms.CharField(max_length=100)
-    starting_amount = forms.DecimalField(
-        required=False, min_value=Decimal('0'), max_digits=14, decimal_places=2,
-    )
+    created_at = occurred_at_field(label='Creation date and time')
 
-    def __init__(self, *args, saver: AbstractBaseUser, places: list[Place], **kwargs):
+    def __init__(self, *args, saver: AbstractBaseUser, **kwargs):
         super().__init__(*args, **kwargs)
         self.saver = saver
-        self.fields['place'] = forms.TypedChoiceField(
-            label='Place for the starting amount',
-            choices=place_choices(places),
-            coerce=int,
-            empty_value=None,
-            required=False,
-        )
-        self.fields['occurred_at'] = occurred_at_field()
-
-    def clean(self):
-        cleaned = super().clean()
-        if cleaned.get('starting_amount', 0) > 0 and 'place' not in self.errors:
-            if cleaned.get('place') is None:
-                self.add_error('place', 'Choose a place for the starting amount.')
-        return cleaned
 
     def clean_name(self) -> str:
         name = self.cleaned_data['name']
         if Goal.objects.filter(saver=self.saver, name__iexact=name).exists():
             raise forms.ValidationError('You already have a goal with this name.')
         return name
-
-    def clean_starting_amount(self) -> int:
-        amount = self.cleaned_data['starting_amount']
-        if amount is None:
-            return 0
-        return from_decimal(amount)
 
 
 class PlaceForm(forms.Form):

@@ -6,10 +6,9 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from ledger.goals import create_goal
 from ledger.models import Place, PlaceStatusEvent, Transaction
 from ledger.places import create_place, retire_place
-from ledger.tests.support import make_entry, make_place
+from ledger.tests.support import create_goal, make_entry, make_place
 
 User = get_user_model()
 

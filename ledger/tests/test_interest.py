@@ -165,8 +165,8 @@ class PlacedInterestTests(TestCase):
         self.bank = make_place(self.saver, 'Bank')
         self.cash = make_place(self.saver, 'Cash')
         self.spare = make_place(self.saver, 'Spare')
-        self.in_bank = goals.create_goal(self.saver, 'In bank', 1000, place_id=self.bank.pk)
-        self.in_cash = goals.create_goal(self.saver, 'In cash', 3000, place_id=self.cash.pk)
+        self.in_bank = create_goal(self.saver, 'In bank', 1000, place=self.bank)
+        self.in_cash = create_goal(self.saver, 'In cash', 3000, place=self.cash)
 
     def test_interest_at_a_place_reaches_only_the_goals_holding_money_there(self):
         goals.apply_interest(self.saver, self.bank.pk, 100, fixture_now())
@@ -181,7 +181,7 @@ class PlacedInterestTests(TestCase):
         )
 
     def test_a_goal_in_two_places_is_weighted_by_its_balance_in_the_chosen_place(self):
-        both = goals.create_goal(self.saver, 'Both', 300, place_id=self.bank.pk)
+        both = create_goal(self.saver, 'Both', 300, place=self.bank)
         goals.apply_movements(
             self.saver, {both.pk: goals.Movement(self.cash.pk, 2000)}, {},
             fixture_now(),
@@ -204,8 +204,12 @@ class PlacedInterestTests(TestCase):
     def test_interest_and_fee_cannot_predate_the_opening_of_their_place(self):
         now = timezone.now().replace(second=0, microsecond=0)
         late = make_place(self.saver, 'Late', opened_at=now - timedelta(days=5))
-        goals.create_goal(
-            self.saver, 'Late goal', 500, place_id=late.pk, occurred_at=now - timedelta(days=5),
+        late_goal = create_goal(
+            self.saver, 'Late goal', 0, created_at=now - timedelta(days=5),
+        )
+        goals.apply_movements(
+            self.saver, {late_goal.pk: goals.Movement(late.pk, 500)}, {},
+            now - timedelta(days=5),
         )
 
         with self.assertRaises(EntryTimeTooEarly):

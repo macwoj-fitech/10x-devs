@@ -22,7 +22,6 @@ from ledger.goals import (
     FeeRejected,
     GoalNotEmpty,
     GoalNotFound,
-    GoalRejected,
     InterestRejected,
     MovementRejected,
     apply_fee,
@@ -152,26 +151,17 @@ class GoalCreateView(SaverRequiredMixin, View):
     http_method_names = ["get", "post"]
 
     def get(self, request, *args, **kwargs):
-        form = GoalForm(saver=request.user, places=active_places(request.user))
+        form = GoalForm(saver=request.user)
         return self._render(request, form)
 
     def post(self, request, *args, **kwargs):
-        form = GoalForm(request.POST, saver=request.user, places=active_places(request.user))
+        form = GoalForm(request.POST, saver=request.user)
         if not form.is_valid():
             return self._render(request, form)
         try:
-            create_goal(
-                request.user,
-                form.cleaned_data["name"],
-                form.cleaned_data["starting_amount"],
-                place_id=form.cleaned_data["place"],
-                occurred_at=form.cleaned_data["occurred_at"],
-            )
-        except (DepositTimeInFuture, EntryTimeTooEarly) as error:
-            form.add_error("occurred_at", _time_error_message(error))
-            return self._render(request, form)
-        except GoalRejected as rejected:
-            form.add_error("place", str(rejected))
+            create_goal(request.user, form.cleaned_data["name"], form.cleaned_data["created_at"])
+        except DepositTimeInFuture as error:
+            form.add_error("created_at", _time_error_message(error))
             return self._render(request, form)
         except IntegrityError as error:
             if "unique_goal_name_per_saver" not in str(error):

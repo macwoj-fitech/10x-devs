@@ -32,9 +32,9 @@ class GoalIsolationTests(TestCase):
             username=OTHER_SAVER_USERNAME, password=SAVER_PASSWORD,
         )
 
-    def _post(self, name, starting_amount=''):
+    def _post(self, name):
         return self.client.post(
-            reverse('goal_create'), {'name': name, 'starting_amount': starting_amount},
+            reverse('goal_create'), {'name': name, **time_fields(field='created_at')},
         )
 
     def test_another_saver_home_does_not_show_a_goal_name_balance_or_total(self):
@@ -96,7 +96,7 @@ class GoalIsolationTests(TestCase):
 
         self.assertEqual(self.client.get(reverse('home')).status_code, 403)
         self.assertEqual(self.client.get(reverse('goal_create')).status_code, 403)
-        response = self._post('Admin Goal', '5')
+        response = self._post('Admin Goal')
 
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Goal.objects.exists())
@@ -111,7 +111,7 @@ class GoalIsolationTests(TestCase):
                 )
 
         self.assertRedirects(
-            self._post('Anonymous Goal', '5'),
+            self._post('Anonymous Goal'),
             f'{reverse("login")}?next={reverse("goal_create")}',
             fetch_redirect_response=False,
         )

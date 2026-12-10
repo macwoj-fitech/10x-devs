@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -12,7 +13,13 @@ from ledger.forms import GoalForm
 from ledger.goals import goals_with_balances
 from ledger.models import Goal
 from ledger.places import retire_place
-from ledger.tests.support import create_goal, fixture_now, make_place, time_fields
+from ledger.tests.support import (
+    FIXTURE_OPENED_AT,
+    create_goal,
+    fixture_now,
+    make_place,
+    time_fields,
+)
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -33,13 +40,9 @@ class HomeGoalsTests(TestCase):
         self.client.force_login(self.saver)
         self.bank = make_place(self.saver, 'Bank')
 
-    def _post(self, name, starting_amount=''):
+    def _post(self, name, when=None):
         return self.client.post(
-            reverse('goal_create'),
-            {
-                'name': name, 'starting_amount': starting_amount, 'place': self.bank.pk,
-                **time_fields(),
-            },
+            reverse('goal_create'), {'name': name, **time_fields(when, field='created_at')},
         )
 
     def test_the_home_page_lists_goals_without_money_or_creation_forms(self):
@@ -50,7 +53,7 @@ class HomeGoalsTests(TestCase):
         self.assertContains(response, '<td>Holiday</td>')
         self.assertNotContains(response, f'action="{reverse("movements")}"')
         self.assertNotContains(response, f'action="{reverse("entries")}"')
-        self.assertNotContains(response, 'name="starting_amount"')
+        self.assertNotContains(response, 'name="name"')
 
     def test_a_new_saver_sees_the_empty_state_and_a_zero_total(self):
         response = self.client.get(reverse('home'))
@@ -71,21 +74,31 @@ class HomeGoalsTests(TestCase):
         self.assertContains(response, 'Total: 15.50')
         self.assertNotContains(response, 'You have no goals yet.')
 
+    def test_goals_are_listed_by_creation_time_then_id_not_by_recording_order(self):
+        create_goal(self.saver, 'Second by time', created_at=datetime(2001, 1, 2, tzinfo=UTC))
+        create_goal(self.saver, 'First by time', created_at=datetime(2001, 1, 1, tzinfo=UTC))
+        create_goal(self.saver, 'Tie one', created_at=datetime(2001, 1, 3, tzinfo=UTC))
+        create_goal(self.saver, 'Tie two', created_at=datetime(2001, 1, 3, tzinfo=UTC))
+
+        names = [row['name'] for row in self.client.get(reverse('home')).context['goal_rows']]
+
+        self.assertEqual(names, ['First by time', 'Second by time', 'Tie one', 'Tie two'])
+
     def test_a_valid_post_creates_the_goal_and_redirects_back_with_a_notice(self):
-        response = self._post('Holiday', '12.50')
+        response = self._post('Holiday')
 
         self.assertRedirects(response, reverse('goal_create'), fetch_redirect_response=False)
         [holiday] = goals_with_balances(self.saver)
-        self.assertEqual(holiday.balance_minor, 1250)
+        self.assertEqual(holiday.balance_minor, 0)
         self.assertContains(self.client.get(reverse('goal_create')), 'Goal created.')
         home = self.client.get(reverse('home'))
         self.assertContains(home, '<td>Holiday</td>')
-        self.assertContains(home, '<td>12.50</td>')
+        self.assertContains(home, '<td>0.00</td>')
 
     def test_an_invalid_post_shows_the_error_creates_nothing_and_keeps_existing_goals(self):
         create_goal(self.saver, 'Holiday', 1250)
 
-        response = self._post('', '5')
+        response = self._post('')
 
         self.assertEqual(response.status_code, 200)
         self.assertIn('name', response.context['form'].errors)
@@ -99,18 +112,43 @@ class HomeGoalsTests(TestCase):
         self.assertIsInstance(response.context['form'], GoalForm)
         self.assertContains(response, 'Back to goals')
 
+    def test_the_creation_page_asks_for_a_name_and_a_creation_time_only(self):
+        response = self.client.get(reverse('goal_create'))
+
+        self.assertContains(response, 'Creation date and time')
+        self.assertContains(response, 'Times are Polish local time.')
+        self.assertNotContains(response, 'starting amount')
+        self.assertNotContains(response, 'Place for')
+
+    def test_a_typed_creation_time_is_stored_on_the_goal(self):
+        typed = fixture_now() - timedelta(days=2)
+
+        self._post('Holiday', typed)
+
+        self.assertEqual(Goal.objects.get(name='Holiday').created_at, typed)
+
+    def test_a_blank_or_future_creation_time_is_refused_on_the_time_field(self):
+        blank = self.client.post(reverse('goal_create'), {'name': 'Holiday'})
+        future = self._post('Holiday', fixture_now() + timedelta(days=1))
+
+        self.assertEqual(blank.context['form'].errors['created_at'], ['Enter the date and time.'])
+        self.assertEqual(
+            future.context['form'].errors['created_at'], ['The time cannot be in the future.'],
+        )
+        self.assertFalse(Goal.objects.filter(saver=self.saver).exists())
+
     def test_the_home_page_no_longer_accepts_goal_creation_posts(self):
         response = self.client.post(
-            reverse('home'), {'name': 'Holiday', 'starting_amount': ''},
+            reverse('home'), {'name': 'Holiday', **time_fields(field='created_at')},
         )
 
         self.assertEqual(response.status_code, 405)
         self.assertFalse(Goal.objects.filter(saver=self.saver).exists())
 
     def test_a_name_that_races_past_the_pre_check_shows_the_duplicate_error(self):
-        def concurrent_winner(saver, name, starting_minor, **kwargs):
-            Goal.objects.create(saver=saver, name=name)
-            return create_goal(saver, name, starting_minor)
+        def concurrent_winner(saver, name, created_at):
+            Goal.objects.create(saver=saver, name=name, created_at=FIXTURE_OPENED_AT)
+            return create_goal(saver, name)
 
         with mock.patch('ledger.views.create_goal', side_effect=concurrent_winner):
             response = self._post('Holiday')
@@ -135,7 +173,7 @@ class HomeGoalsTests(TestCase):
 
         self.client.post(
             reverse('goal_create'),
-            {'name': 'Holiday', 'starting_amount': '', 'saver': other.pk, **time_fields()},
+            {'name': 'Holiday', 'saver': other.pk, **time_fields(field='created_at')},
         )
 
         self.assertEqual(Goal.objects.get(name='Holiday').saver, self.saver)
@@ -205,10 +243,9 @@ class HomeGoalsTests(TestCase):
     def test_each_active_place_gets_a_column_with_per_goal_balances(self):
         bank = self.bank
         cash = make_place(self.saver, 'Cash')
-        goals.create_goal(self.saver, 'Holiday', 1250, place_id=bank.pk)
+        holiday = create_goal(self.saver, 'Holiday', 1250, place=bank)
         goals.apply_movements(
-            self.saver, {Goal.objects.get(name='Holiday').pk: goals.Movement(cash.pk, 300)}, {},
-            fixture_now(),
+            self.saver, {holiday.pk: goals.Movement(cash.pk, 300)}, {}, fixture_now(),
         )
         create_goal(self.saver, 'Car', 0)
 
@@ -225,7 +262,7 @@ class HomeGoalsTests(TestCase):
     def test_a_retired_place_has_no_column(self):
         bank = self.bank
         old = make_place(self.saver, 'Old card')
-        goals.create_goal(self.saver, 'Holiday', 1250, place_id=bank.pk)
+        create_goal(self.saver, 'Holiday', 1250, place=bank)
         retire_place(self.saver, old.pk)
 
         response = self.client.get(reverse('home'))

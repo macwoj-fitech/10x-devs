@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from ledger import goals
 from ledger.forms import ENTRY_TIME_ZONE
-from ledger.models import Place, Transaction
+from ledger.models import Goal, Place, Transaction
 from ledger.places import create_place
 
 DEFAULT_PLACE_NAME = 'Default place'
@@ -25,11 +25,11 @@ def fixture_now() -> datetime:
     return timezone.now().replace(second=0, microsecond=0)
 
 
-def time_fields(when: datetime | None = None) -> dict[str, int]:
+def time_fields(when: datetime | None = None, field: str = 'occurred_at') -> dict[str, int]:
     """POST data for the entry-time widget; the current minute unless a time is given."""
     local = (when or fixture_now()).astimezone(ENTRY_TIME_ZONE)
     parts = (local.day, local.month, local.year, local.hour, local.minute)
-    return {f'occurred_at_{index}': value for index, value in enumerate(parts)}
+    return {f'{field}_{index}': value for index, value in enumerate(parts)}
 
 
 def make_place(saver: AbstractBaseUser, name: str, opened_at: datetime | None = None) -> Place:
@@ -43,9 +43,26 @@ def default_place(saver: AbstractBaseUser) -> Place:
     )
 
 
-def create_goal(saver: AbstractBaseUser, name: str, starting_minor: int):
-    place_id = default_place(saver).pk if starting_minor > 0 else None
-    return goals.create_goal(saver, name, starting_minor, place_id=place_id)
+def create_goal(
+    saver: AbstractBaseUser,
+    name: str,
+    starting_minor: int = 0,
+    created_at: datetime | None = None,
+    place: Place | None = None,
+) -> Goal:
+    """Create a goal at the fixture creation time and deposit `starting_minor` at fixture_now().
+
+    The deposit goes to `place`, or to the saver's default place.
+    """
+    goal = goals.create_goal(saver, name, created_at or FIXTURE_OPENED_AT)
+    if starting_minor > 0:
+        goals.apply_movements(
+            saver,
+            {goal.pk: goals.Movement((place or default_place(saver)).pk, starting_minor)},
+            {},
+            fixture_now(),
+        )
+    return goal
 
 
 def apply_movements(

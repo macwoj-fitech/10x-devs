@@ -634,25 +634,25 @@ already archived, so `main` never sees the old plan's Phases 8–11.
 
 #### Automated
 
-- [x] 1.1 Service tests pass: `scripts/test.sh ledger.tests.test_movements ledger.tests.test_interest ledger.tests.test_fee ledger.tests.test_goal_closing`
-- [x] 1.2 Money form HTTP tests pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_home_fee`
-- [x] 1.3 Full suite passes: `scripts/test.sh`
-- [x] 1.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 1.1 Service tests pass: `scripts/test.sh ledger.tests.test_movements ledger.tests.test_interest ledger.tests.test_fee ledger.tests.test_goal_closing` — b1d4f57
+- [x] 1.2 Money form HTTP tests pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_home_fee` — b1d4f57
+- [x] 1.3 Full suite passes: `scripts/test.sh` — b1d4f57
+- [x] 1.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — b1d4f57
 
 #### Manual
 
-- [x] 1.5 On the Record money change page, submitting Deposit or withdraw and Add interest or fee with the time left blank is refused with a message on the time field
-- [x] 1.6 Close a goal with a zero balance: a blank time and a future time are refused with a message on the time field, a time before its latest entry is refused, and a time at its latest entry (or later, not in the future) closes it
+- [x] 1.5 On the Record money change page, submitting Deposit or withdraw and Add interest or fee with the time left blank is refused with a message on the time field — b1d4f57
+- [x] 1.6 Close a goal with a zero balance: a blank time and a future time are refused with a message on the time field, a time before its latest entry is refused, and a time at its latest entry (or later, not in the future) closes it — b1d4f57
 
 ### Phase 2: Goal creation time, no starting amount
 
 #### Automated
 
-- [ ] 2.1 Goal creation tests pass: `scripts/test.sh ledger.tests.test_goal_creation ledger.tests.test_home_goals`
-- [ ] 2.2 Time-rule and closing tests pass: `scripts/test.sh ledger.tests.test_movements ledger.tests.test_goal_closing ledger.tests.test_fee`
-- [ ] 2.3 No pending model changes: `set -a; . ./.env; set +a; uv run python manage.py makemigrations --check --dry-run`
-- [ ] 2.4 Full suite passes with re-aimed fixtures: `scripts/test.sh`
-- [ ] 2.5 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 2.1 Goal creation tests pass: `scripts/test.sh ledger.tests.test_goal_creation ledger.tests.test_home_goals`
+- [x] 2.2 Time-rule and closing tests pass: `scripts/test.sh ledger.tests.test_movements ledger.tests.test_goal_closing ledger.tests.test_fee`
+- [x] 2.3 No pending model changes: `set -a; . ./.env; set +a; uv run python manage.py makemigrations --check --dry-run`
+- [x] 2.4 Full suite passes with re-aimed fixtures: `scripts/test.sh`
+- [x] 2.5 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 

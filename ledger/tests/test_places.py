@@ -8,7 +8,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from ledger import goals
-from ledger.goals import DepositTimeInFuture, EntryTimeTooEarly, create_goal
+from ledger.goals import DepositTimeInFuture, EntryTimeTooEarly
 from ledger.models import Place, PlaceStatusEvent, Transaction
 from ledger.places import (
     PlaceNotEmpty,
@@ -19,7 +19,7 @@ from ledger.places import (
     reactivate_place,
     retire_place,
 )
-from ledger.tests.support import make_entry, make_place
+from ledger.tests.support import create_goal, make_entry, make_place
 
 User = get_user_model()
 RUN_MINUTE = timezone.now().replace(second=0, microsecond=0)

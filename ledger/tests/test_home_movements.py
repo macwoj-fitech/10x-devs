@@ -6,7 +6,6 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from ledger import goals
 from ledger.admin_identity import sync_admin_account
 from ledger.forms import ENTRY_TIME_ZONE, DepositTimeField
 from ledger.goals import goals_with_balances
@@ -31,8 +30,8 @@ class HomeMovementsTests(TestCase):
         self.saver = User.objects.create_user(username=SAVER_USERNAME, password=SAVER_PASSWORD)
         self.client.force_login(self.saver)
         self.bank = make_place(self.saver, 'Bank')
-        self.holiday = goals.create_goal(self.saver, 'Holiday', 1250, place_id=self.bank.pk)
-        self.car = goals.create_goal(self.saver, 'Car', 300, place_id=self.bank.pk)
+        self.holiday = create_goal(self.saver, 'Holiday', 1250, place=self.bank)
+        self.car = create_goal(self.saver, 'Car', 300, place=self.bank)
 
     def _balances(self, saver=None):
         return {

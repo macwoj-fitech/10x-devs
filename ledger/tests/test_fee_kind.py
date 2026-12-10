@@ -3,7 +3,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 
 from ledger.models import Goal, Transaction
-from ledger.tests.support import make_entry
+from ledger.tests.support import FIXTURE_OPENED_AT, make_entry
 
 User = get_user_model()
 
@@ -11,7 +11,9 @@ User = get_user_model()
 class FeeKindTests(TestCase):
     def setUp(self):
         self.saver = User.objects.create_user(username='fee-saver', password='unused')
-        self.goal = Goal.objects.create(saver=self.saver, name='Fee goal')
+        self.goal = Goal.objects.create(
+            saver=self.saver, name='Fee goal', created_at=FIXTURE_OPENED_AT,
+        )
 
     def test_fee_is_a_transaction_kind_with_the_fee_value(self):
         self.assertEqual(Transaction.Kind.FEE, 'fee')
