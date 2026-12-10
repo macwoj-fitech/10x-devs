@@ -546,18 +546,38 @@ All / Active / Inactive switch), saver-typed times everywhere, place retire/reac
 closing times. Verify the S-14 fold, the S-11/S-12 prerequisites and the Parked local time zone entry from the old plan are
 intact. Status changes stay with `/10x-implement` and `/10x-archive`; this slice has no roadmap row.
 
+#### 4. Migration reset
+
+**Files**: `ledger/migrations/`, `context/foundation/migrations-and-data.md`
+
+**Intent**: Local and VPS data are disposable (impl-review F4 of the old plan, decided 2026-12-10), so instead of shipping
+the data-handling migrations 0006–0010 and 0011 as they are, replace the whole history with one regenerated migration that
+has no data steps. Do this before the manual end-to-end run, so that run exercises the final schema.
+
+**Contract**: delete `0001`–`0011` and run `makemigrations` to produce one migration named `0001_ledger_schema` (not
+`0001_initial`, so an unwiped VPS fails loudly with "table already exists" instead of silently skipping it). No `RunPython`,
+no `.delete()`. Then `docker compose down -v` and migrate locally on the empty database. Follow section 2 of
+`context/foundation/migrations-and-data.md` for the local wipe and for dropping this app's tables on the VPS (including
+`django_migrations`) before merging; the deploy's `migrate` then builds the schema and the post_migrate sync recreates the
+admin. Verify the "table already exists" failure once on a database that was not wiped before relying on it. Once real data
+exists this reset must never be repeated (section 3 of that file).
+
 ### Success Criteria:
 
 #### Automated Verification:
 
 - All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- No destructive operation is left in migrations: `grep -rn "\.delete()\|DeleteModel\|RemoveField\|RunSQL" ledger/migrations` prints nothing
 
 #### Manual Verification:
 
 - PRD and AGENTS.md no longer contradict the code on typed times, goal creation, splits, place caps, place status times, goal closing time and the lookup
 - Roadmap has no S-14 row, S-11 and S-12 depend on S-07, Parked lists the local time zone idea, and S-07 describes the Places deposit lookup rather than min/max deposits
 - End to end on local MariaDB after the reset: add a place and a goal on the goal/place page with typed times, deposit and withdraw, record interest and a fee at a place, open the Places deposit lookup for today and a past date with each switch value, retire and reactivate a place from its confirmation pages, close a goal with a typed time, check the home matrix; no form offers a prefilled or blank-allowed time
-- Before merging to `main`: confirm the operator accepts that the auto-deploy resets live data and deletes saver accounts, and the admin will recreate them
+- Before merging to `main`: confirm the operator accepts that the auto-deploy resets live data and deletes saver accounts, and the admin will recreate them (amended: the reset is now the manual VPS table drop in item 4, not migration 0006)
+- Locally, after `docker compose down -v`, `migrate` builds the schema from `0001_ledger_schema` on an empty database and the admin can sign in
+- On a copy of the old schema that was not wiped, `migrate` fails with "table already exists" (the safety net)
+- On the VPS, before merging: the app's tables, including `django_migrations`, are dropped; after the deploy `/healthz` returns 200 and the admin signs in
 
 **Implementation Note**: After this phase passes automated verification, pause for manual confirmation before merging.
 
@@ -590,9 +610,10 @@ indexed goal lookup per goal-and-place entry.
 ## Migration Notes
 
 0011 only alters `Goal.created_at` (drops `auto_now_add`); existing rows keep their values, which have seconds, hence the
-cut to the minute in the bound. The destructive reset 0006 from the old plan still runs on the first deploy of this branch;
-the admin recreates every saver account afterwards. Both change folders land together, so `main` never sees the old
-plan's Phases 8–11.
+cut to the minute in the bound. Phase 6 item 4 later replaces `0001`–`0011` with one regenerated migration, so the
+destructive reset 0006 of the old plan never reaches `main`; the data is wiped by hand on the VPS instead, and the admin
+recreates itself on the first `migrate`. See `context/foundation/migrations-and-data.md`. Both change folders land
+together, so `main` never sees the old plan's Phases 8–11.
 
 ## References
 
@@ -686,6 +707,7 @@ plan's Phases 8–11.
 #### Automated
 
 - [ ] 6.1 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [ ] 6.6 No destructive operation is left in migrations: `grep -rn "\.delete()\|DeleteModel\|RemoveField\|RunSQL" ledger/migrations` prints nothing
 
 #### Manual
 
@@ -693,3 +715,6 @@ plan's Phases 8–11.
 - [ ] 6.3 Roadmap has no S-14 row, S-11 and S-12 depend on S-07, Parked lists the local time zone idea, and S-07 describes the Places deposit lookup rather than min/max deposits
 - [ ] 6.4 End to end on local MariaDB after the reset: add a place and a goal on the goal/place page with typed times, deposit and withdraw, record interest and a fee at a place, open the Places deposit lookup for today and a past date with each switch value, retire and reactivate a place from its confirmation pages, close a goal with a typed time, check the home matrix; no form offers a prefilled or blank-allowed time
 - [ ] 6.5 Before merging to `main`: confirm the operator accepts that the auto-deploy resets live data and deletes saver accounts, and the admin will recreate them
+- [ ] 6.7 Locally, after `docker compose down -v`, `migrate` builds the schema from `0001_ledger_schema` on an empty database and the admin can sign in
+- [ ] 6.8 On a copy of the old schema that was not wiped, `migrate` fails with "table already exists" (the safety net)
+- [ ] 6.9 On the VPS, before merging: the app's tables, including `django_migrations`, are dropped; after the deploy `/healthz` returns 200 and the admin signs in

@@ -9,6 +9,13 @@ only the default `settings.py` / `urls.py` / `asgi.py` / `wsgi.py`. Before addin
 features, create a Django app (e.g. `uv run python manage.py startapp ledger`) rather
 than putting domain code directly in the project package.
 
+## Data status
+
+**DATA STATUS: DISPOSABLE.** Local and VPS data are mock, so a migration may reset them. Read
+[context/foundation/migrations-and-data.md](context/foundation/migrations-and-data.md) before writing or deploying any
+migration: it describes the planned one-time reset, and the day this line flips to **REAL** migrations only append
+(never delete, squash or rewrite an applied migration) and a VPS backup comes first.
+
 Full product spec: [context/foundation/prd.md](context/foundation/prd.md). Stack
 rationale: [context/foundation/tech-stack.md](context/foundation/tech-stack.md).
 

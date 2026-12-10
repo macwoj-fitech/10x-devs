@@ -88,7 +88,7 @@ User decisions taken when reworking the screens after Phase 5. They supersede ea
 - Goal closing takes a saver-entered time (Polish local time, blank = now, never in the future) set on the
   confirmation page. It cannot be earlier than the goal's latest entry in any place by `occurred_at` (inclusive), which is the
   moment its balance last reached zero: a time at which the balance was zero earlier but rose again afterwards is
-  refused (the same 01.01 / 05.01 / 06.01 example applies per goal). A goal with no entries has no lower bound. The "closed on <date>" name suffix uses the
+  refused (the same 01.01 / 05.01 / 06.01 example applies per goal). A goal with no entries is bounded only by its creation time. The "closed on <date>" name suffix uses the
   Polish-local date of that time.
 
 **Places deposit lookup page** (replaces the Places and Deposit lookup pages)
@@ -658,7 +658,7 @@ Closing a goal takes a saver-entered time, set on the confirmation page.
 
 **Intent**: `close_goal` stamps `closed_at` with the entered time instead of server now, refusing a future time and a
 time earlier than the goal's latest entry in any place (the moment its balance last reached zero; inclusive, closed
-places included). A goal with no entries has no lower bound. It takes the saver-row lock first, then the goal.
+places included). A goal with no entries is bounded only by its creation time. It takes the saver-row lock first, then the goal.
 
 **Contract**: `close_goal(saver, goal_id, occurred_at=None)`; blank = now to the minute; raises `DepositTimeInFuture`
 or `EntryTimeTooEarly`. The `(closed on <date>)` name suffix uses the Polish-local date of `closed_at`, replacing
@@ -683,7 +683,7 @@ and `GoalNotEmpty` → the existing re-render.
 
 **Contract**: blank closes at now; a typed time is stored; future refused; earlier than the goal's latest entry (in any
 of its places) refused, equal accepted, including a time inside an earlier zero-balance window (zero, deposit,
-withdrawal back to zero: a time before the deposit or between deposit and withdrawal is refused, one at the withdrawal accepted), and the bound uses `occurred_at`, not recording order (a back-dated entry recorded last does not become the bound); a goal with no entries accepts any past time; suffix uses the Polish-local date
+withdrawal back to zero: a time before the deposit or between deposit and withdrawal is refused, one at the withdrawal accepted), and the bound uses `occurred_at`, not recording order (a back-dated entry recorded last does not become the bound); a goal with no entries accepts any past time not earlier than its creation minute; suffix uses the Polish-local date
 of the entered time (a time just after Polish midnight whose UTC date is the previous day); the page shows the time field only for a zero balance.
 
 ### Success Criteria:

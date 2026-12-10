@@ -3,7 +3,7 @@ change_id: add-place-and-time-where-money-is-deposited
 title: Add place and time where money is deposited
 status: impl_reviewed
 created: 2026-11-30
-updated: 2026-12-09
+updated: 2026-12-10
 archived_at: null
 ---
 
