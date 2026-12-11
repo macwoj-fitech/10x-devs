@@ -1,7 +1,7 @@
 ---
 change_id: user-defined-refactoring
 title: User defined refactoring
-status: implementing
+status: implemented
 created: 2026-12-10
 updated: 2026-12-11
 archived_at: null
