@@ -38,20 +38,27 @@ before touching money-splitting or account logic:
 - Reject an interest/fee entry if the place's total is zero, or if a fee exceeds the place's total —
   never clamp or approximate. A retired place takes no entries.
 - Deposits/withdrawals name a goal and a place (no proportional split); a withdrawal is capped by the
-  goal's balance in that place. A goal's starting amount is recorded as its first deposit into a chosen
-  place, not a bare opening balance.
-- Transactions are **append-only** — no editing/deleting past entries. Every entry (deposit,
-  withdrawal, interest, fee) takes a saver-entered time, read as Polish local time (Europe/Warsaw);
-  blank means server now. An entry's time cannot be in the future, and back-dating is bounded by what
-  the entry changes (`ledger.goals.checked_entry_time`): a deposit/withdrawal for a goal in a place cannot be
-  earlier than that goal's latest entry in that place, nor than the latest interest or fee in that place;
-  an interest/fee changes a whole place, so it cannot be earlier than the latest entry of any goal in it.
-  Other goals and other places stay free (a back-dated entry for goal 2 in place A is fine after goal 1's
-  later entry there, until an interest or fee lands in A). A saver closes a zero-balance goal with
-  `ledger.goals.close_goal`: its transactions are kept, it is renamed with a "closed on <date>"
-  suffix, and closed goals are excluded from all active reads and splits. The one exception is
-  admin account deletion, which removes a saver together with all their goals and transactions,
-  regardless of balance (see `ledger/accounts.py:delete_saver_account`).
+  goal's balance in that place. A goal is created with a name and a creation time and starts at zero:
+  there is no starting amount, money enters through a deposit.
+- Transactions are **append-only** — no editing/deleting past entries. **Every time is typed by the saver,
+  read as Polish local time (Europe/Warsaw), and none is defaulted** (no "blank means now"): every entry
+  (deposit, withdrawal, interest, fee), goal creation, goal closing, place creation, retiring and
+  reactivating refuses a blank time with a message on the field. A time cannot be in the future, and
+  back-dating is bounded by what the entry changes (`ledger.goals.checked_entry_time`): an entry for a
+  goal can never be earlier than that goal's creation time (cut to the minute, inclusive); a
+  deposit/withdrawal for a goal in a place cannot be earlier than that goal's latest entry in that place,
+  nor than the latest interest or fee in that place; an interest/fee changes a whole place, so it cannot be
+  earlier than the latest entry of any goal in it; no entry in a place can be earlier than the place's
+  latest opened or reactivated time. Other goals and other places stay free (a back-dated entry for goal 2
+  in place A is fine after goal 1's later entry there, until an interest or fee lands in A). Retiring a
+  place needs a typed time later than its last status event and not earlier than its latest entry, and the
+  place must hold no money (the Places page shows Retire disabled); reactivating needs a time later than
+  its last status event. Both happen on confirmation pages. A saver closes a zero-balance goal with
+  `ledger.goals.close_goal` at a typed time not earlier than the goal's creation or latest entry: its
+  transactions are kept, it is renamed with a "closed on <date>" suffix, and closed goals are excluded from
+  all active reads and splits. The one exception is admin account deletion, which removes a saver together
+  with all their goals, transactions, places and place status log, regardless of balance (see
+  `ledger/accounts.py:delete_saver_account`).
 - Withdrawals and fee splits must never drive a goal balance negative.
 
 ## Access control model

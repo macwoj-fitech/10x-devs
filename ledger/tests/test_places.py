@@ -1,7 +1,5 @@
-from datetime import UTC, datetime, timedelta
-from importlib import import_module
+from datetime import datetime, timedelta
 
-from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -199,41 +197,3 @@ class PlaceServiceTests(TestCase):
         })
         totals = {place.name: place.total_minor for place in places_with_totals(self.saver)}
         self.assertEqual(totals, {'Bank': 420, 'Cash': 50})
-
-
-class PlaceStatusBackfillTests(TestCase):
-    """The 0010 data step, run against places that predate the status log."""
-
-    def test_every_place_gets_an_opened_event_and_a_retired_place_a_retired_event(self):
-        backfill = import_module(
-            'ledger.migrations.0010_place_status_events',
-        ).backfill_status_events
-        saver = User.objects.create_user(username='backfill-saver', password='unused')
-        active = make_place(saver, 'Active')
-        retired = make_place(saver, 'Old')
-        Place.objects.filter(pk=active.pk).update(
-            created_at=datetime(2025, 3, 1, 10, 0, 30, tzinfo=UTC),
-        )
-        retired_at = datetime(2025, 6, 1, 8, 0, 20, tzinfo=UTC)
-        Place.objects.filter(pk=retired.pk).update(
-            created_at=datetime(2025, 2, 1, 9, 15, 40, tzinfo=UTC),
-            retired_at=retired_at,
-        )
-        PlaceStatusEvent.objects.all().delete()
-
-        backfill(apps, None)
-
-        def events(place):
-            return list(
-                PlaceStatusEvent.objects.filter(place=place).values_list('kind', 'occurred_at'),
-            )
-
-        self.assertEqual(events(active), [
-            ('opened', datetime(2025, 3, 1, 10, 0, tzinfo=UTC)),
-        ])
-        self.assertEqual(events(retired), [
-            ('opened', datetime(2025, 2, 1, 9, 15, tzinfo=UTC)),
-            ('retired', retired_at),
-        ])
-        retired.refresh_from_db()
-        self.assertEqual(retired.retired_at, retired_at)

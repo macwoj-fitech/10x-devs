@@ -3,7 +3,7 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-12-10
+updated: 2026-12-11
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -36,7 +36,7 @@ milestone_status: open
   MS-05 below.
 - **Done when:** every `F-NN` and `S-NN` below is `done`, and the PRD's primary Success Criterion
   runs end-to-end against `https://frog03-20541.wykr.es` in one session.
-- **Scope anchors:** FR-001 through FR-013 (all must-have) and US-01, plus anchors distilled
+- **Scope anchors:** FR-001 through FR-017 (all must-have) and US-01, plus anchors distilled
   from the deployment sources and the 2026-11-26 description:
   - MS-01: Promote the validated manual SSH deploy to an automated deploy on merge to `main`,
     gated on the CI test and type/lint run — `deployment-plan.md` "Phase 2",
@@ -46,7 +46,8 @@ milestone_status: open
     place it comes from and takes the same date and time; the saver can look up the minimum and maximum amount deposited on a given
     date at any current or past place. Goal deletion becomes closing, so a closed goal's deposits
     and places stay on record. Money recorded before places exist is discarded — a full data reset,
-    accepted because the hosted deployment holds only mocked data.
+    accepted because the hosted deployment holds only mocked data. (The minimum/maximum lookup and the
+    starting amount were reshaped by MS-06 / S-15 on 2026-12-10.)
   - MS-03: The saver can read the history of one goal, or of all goals account-wide, in order —
     including closed goals.
   - MS-04: The saver can attach a message (like a bank transfer title) to every starting amount,
@@ -99,7 +100,7 @@ milestone matters if it does not work.
 | S-10 | `auto-deploy-on-merge`             | Operator merges to `main` and the live server updates without an SSH session    | F-01              | MS-01                           | done |
 | S-13 | `close-goal-instead-of-delete`     | Saver closes a goal whose balance is zero, and its transactions stay on record  | S-08              | FR-007, MS-02                   | done |
 | S-07 | `add-place-and-time-where-money-is-deposited` | Saver manages places, deposits and withdraws per place with a saver-entered deposit and withdrawal time, records interest or a fee against one place, and checks the min and max deposited per place on a date | S-06, S-13 | FR-010 to FR-013, MS-02, MS-05 | done |
-| S-15 | `user-defined-refactoring`         | Saver types every entry time (none is defaulted), creates goals and places with a typed creation time, retires and reactivates places on confirmation pages, and checks each place's largest balance and status on a date with an All / Active / Inactive switch | S-07 | FR-006, FR-010 to FR-013, MS-02 | in-progress |
+| S-15 | `user-defined-refactoring`         | Saver types every entry time (none is defaulted), creates goals and places with a typed creation time, retires and reactivates places on confirmation pages, and checks each place's largest balance and status on a date with an All / Active / Inactive switch | S-07 | FR-006, FR-007, FR-010 to FR-017, MS-02, MS-06 | in-progress |
 | S-11 | `goal-transaction-history`         | Saver can check a single or all (account global) goal history in order - present and past | S-15 | FR-009, MS-03          | proposed |
 | S-12 | `transaction-message`              | Saver attaches a message to every starting amount, deposit, withdrawal, fee and interest entry | S-11       | MS-04       | proposed |
 
@@ -447,7 +448,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   place on a date, its largest balance, its status as of that date and, for today, its current balance, with an
   All / Active / Inactive switch.
 - **Change ID:** `user-defined-refactoring`
-- **PRD refs:** FR-006, FR-010, FR-011, FR-012, FR-013, MS-02
+- **PRD refs:** FR-006, FR-007, FR-010, FR-011, FR-012, FR-013, FR-014, FR-015, FR-016, FR-017, MS-02, MS-06
 - **Prerequisites:** S-07
 - **Parallel with:** —
 - **Blockers:** —
@@ -456,8 +457,8 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   it. Removing every time default touches every writer and about 32 test modules, and a typed goal creation time
   changes the "oldest goal first" order of the fee remainder and the home list. Local and VPS data are disposable,
   so the migration history is replaced by one regenerated migration and the VPS tables are dropped by hand
-  before the merge (`context/foundation/migrations-and-data.md`). The PRD (timestamp, goal creation and lookup
-  requirements) and the AGENTS.md domain rules change with it.
+  before the merge (`context/foundation/migrations-and-data.md`). The PRD (FR-006, FR-007, FR-010 to FR-017 and the
+  Business Logic time rule) and the AGENTS.md domain rules change with it.
 - **Status:** in-progress
 
 ### S-11: Saver can check one goal's or all goals' history, present and past
@@ -522,7 +523,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 | S-10       | `auto-deploy-on-merge`              | Auto-deploy to FROG on merge to main, gated on CI                   | no                    | Waits on F-01; operator-facing, traces to MS-01       |
 | S-13       | `close-goal-instead-of-delete`      | Close a zero-balance goal instead of deleting it; keep its transactions | yes               | Run `/10x-plan close-goal-instead-of-delete`; replaces S-08's delete |
 | S-07       | `add-place-and-time-where-money-is-deposited` | Places, placed deposits/withdrawals, saver-supplied deposit and withdrawal time, place-scoped interest and fee, per-date min/max lookup (absorbs former S-14) | no | Waits on S-06 and S-13; planned (6 phases); resets existing data incl. saver accounts |
-| S-15       | `user-defined-refactoring`          | Typed times everywhere, goal creation time, place status pages, Places deposit lookup | yes   | Planned (6 phases); the only open item; run `/10x-implement user-defined-refactoring phase 1` |
+| S-15       | `user-defined-refactoring`          | Typed times everywhere, goal creation time, place status pages, Places deposit lookup | yes   | Planned (6 phases); in progress, the only open item; Phases 1–5 built, Phase 6 is docs, the migration reset and verification |
 | S-11       | `goal-transaction-history`          | History of one goal or all goals, including closed goals            | no                    | Waits on S-15                                         |
 | S-12       | `transaction-message`               | Message on every starting amount, deposit, withdrawal, fee and interest | no                | Waits on S-11; needs a PRD FR first                   |
 

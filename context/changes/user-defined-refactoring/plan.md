@@ -693,31 +693,31 @@ already archived, so `main` never sees the old plan's Phases 8–11.
 
 #### Automated
 
-- [x] 5.1 Lookup reader and page tests pass: `scripts/test.sh ledger.tests.test_places_lookup ledger.tests.test_places_http`
-- [x] 5.2 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals`
-- [x] 5.3 Full suite passes with no stale route names: `scripts/test.sh`
-- [x] 5.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 5.1 Lookup reader and page tests pass: `scripts/test.sh ledger.tests.test_places_lookup ledger.tests.test_places_http` — 340c21d
+- [x] 5.2 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals` — 340c21d
+- [x] 5.3 Full suite passes with no stale route names: `scripts/test.sh` — 340c21d
+- [x] 5.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 340c21d
 
 #### Manual
 
-- [x] 5.5 Desktop-width screenshot of the page for today (five columns) and for a past date (three columns) with a retired place
-- [x] 5.6 Typing a past date changes `Date largest balance` and `Status`; "Set to today" restores the five columns
-- [x] 5.7 The All / Active / Inactive switch narrows the rows on today and on a past date and keeps the typed date
-- [x] 5.8 Retire and reactivate a place from the Action column, ending back on the lookup page
+- [x] 5.5 Desktop-width screenshot of the page for today (five columns) and for a past date (three columns) with a retired place — 340c21d
+- [x] 5.6 Typing a past date changes `Date largest balance` and `Status`; "Set to today" restores the five columns — 340c21d
+- [x] 5.7 The All / Active / Inactive switch narrows the rows on today and on a past date and keeps the typed date — 340c21d
+- [x] 5.8 Retire and reactivate a place from the Action column, ending back on the lookup page — 340c21d
 
 ### Phase 6: Docs, roadmap wording and full verification
 
 #### Automated
 
-- [ ] 6.1 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
-- [ ] 6.6 No destructive operation is left in migrations: `grep -rn "\.delete()\|DeleteModel\|RemoveField\|RunSQL" ledger/migrations` prints nothing
+- [x] 6.1 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 6.6 No destructive operation is left in migrations: `grep -rn "\.delete()\|DeleteModel\|RemoveField\|RunSQL" ledger/migrations` prints nothing
 
 #### Manual
 
-- [ ] 6.2 PRD and AGENTS.md no longer contradict the code on typed times, goal creation, splits, place caps, place status times, goal closing time and the lookup
-- [ ] 6.3 Roadmap S-15 matches what was built, S-11 depends on S-15 and S-12 on S-11, there is no S-14 row, Parked lists the local time zone idea, and S-07 only points to S-15 for the reshaped lookup
-- [ ] 6.4 End to end on local MariaDB after the reset: add a place and a goal on the goal/place page with typed times, deposit and withdraw, record interest and a fee at a place, open the Places deposit lookup for today and a past date with each switch value, retire and reactivate a place from its confirmation pages, close a goal with a typed time, check the home matrix; no form offers a prefilled or blank-allowed time
+- [x] 6.2 PRD and AGENTS.md no longer contradict the code on typed times, goal creation, splits, place caps, place status times, goal closing time and the lookup
+- [x] 6.3 Roadmap S-15 matches what was built, S-11 depends on S-15 and S-12 on S-11, there is no S-14 row, Parked lists the local time zone idea, and S-07 only points to S-15 for the reshaped lookup
+- [x] 6.4 End to end on local MariaDB after the reset: add a place and a goal on the goal/place page with typed times, deposit and withdraw, record interest and a fee at a place, open the Places deposit lookup for today and a past date with each switch value, retire and reactivate a place from its confirmation pages, close a goal with a typed time, check the home matrix; no form offers a prefilled or blank-allowed time
 - [ ] 6.5 Before merging to `main`: confirm the operator accepts that the auto-deploy resets live data and deletes saver accounts, and the admin will recreate them
-- [ ] 6.7 Locally, after `docker compose down -v`, `migrate` builds the schema from `0001_ledger_schema` on an empty database and the admin can sign in
-- [ ] 6.8 On a copy of the old schema that was not wiped, `migrate` fails with "table already exists" (the safety net)
+- [x] 6.7 Locally, after `docker compose down -v`, `migrate` builds the schema from `0001_ledger_schema` on an empty database and the admin can sign in
+- [x] 6.8 On a copy of the old schema that was not wiped, `migrate` fails with "table already exists" (the safety net)
 - [ ] 6.9 On the VPS, before merging: the app's tables, including `django_migrations`, are dropped; after the deploy `/healthz` returns 200 and the admin signs in
