@@ -45,6 +45,7 @@ from ledger.places import (
     active_places,
     create_place,
     goal_place_balances,
+    has_places,
     place_for_status_change,
     places_on_date,
     polish_day_bounds,
@@ -86,16 +87,6 @@ def money_context(goals, places, *, movements_form=None, entry_form=None) -> dic
     if movements_form is None:
         movements_form = MovementsForm(goals=goals, places=places)
     return {
-        "movement_rows": [
-            {
-                "name": goal.name,
-                "balance": to_decimal(goal.balance_minor),
-                "action": movements_form[f"action_{goal.pk}"],
-                "place": movements_form[f"place_{goal.pk}"],
-                "amount": movements_form[f"amount_{goal.pk}"],
-            }
-            for goal in goals
-        ],
         "movements_form": movements_form,
         "entry_form": entry_form if entry_form is not None else EntryForm(places=places),
     }
@@ -239,19 +230,14 @@ class MovementsView(SaverRequiredMixin, View):
         if not form.is_valid():
             return _render_money(request, goals, places, movements_form=form)
         deposits, withdrawals, occurred_at = form.movements()
-        if not deposits and not withdrawals:
-            form.add_error(None, "First pick Deposit/Withdraw option and enter a positive amount.")
-            return _render_money(request, goals, places, movements_form=form)
         try:
             apply_movements(request.user, deposits, withdrawals, occurred_at=occurred_at)
         except (DepositTimeInFuture, EntryTimeTooEarly) as error:
             form.add_error("occurred_at", _time_error_message(error))
             return _render_money(request, goals, places, movements_form=form)
         except MovementRejected as rejected:
-            for goal_id, message in rejected.errors.items():
-                field = f"amount_{goal_id}"
-                # No row to attach to if the goal was deleted after the page loaded.
-                form.add_error(field if field in form.fields else None, message)
+            for message in rejected.errors.values():
+                form.add_error("amount", message)
             return _render_money(request, goals, places, movements_form=form)
         messages.success(request, "Money change recorded.")
         return redirect("money_change")
@@ -342,11 +328,11 @@ class PlacesLookupView(SaverRequiredMixin, View):
         day = form.cleaned_data.get("date")
         status = form.cleaned_data.get("status", LOOKUP_ALL)
         rows = []
-        has_places = True
+        saver_has_places = True
         if valid:
             start, end = polish_day_bounds(day)
             on_date = places_on_date(request.user, start, end)
-            has_places = bool(on_date)
+            saver_has_places = has_places(request.user)
             rows = [
                 {
                     "pk": row["pk"],
@@ -366,7 +352,7 @@ class PlacesLookupView(SaverRequiredMixin, View):
             "is_today": day == today,
             "status": status,
             "rows": rows,
-            "has_places": has_places,
+            "has_places": saver_has_places,
             "switch": [
                 {
                     "label": label,

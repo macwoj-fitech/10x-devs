@@ -43,8 +43,12 @@ def create_place(saver: AbstractBaseUser, name: str, occurred_at: datetime) -> P
 def places_with_totals(saver: AbstractBaseUser) -> list[Place]:
     places = Place.objects.filter(saver=saver).annotate(
         total_minor=Coalesce(Sum('transactions__amount_minor'), Value(0)),
-    )
+    ).order_by('created_at', 'id')
     return list(places)
+
+
+def has_places(saver: AbstractBaseUser) -> bool:
+    return Place.objects.filter(saver=saver).exists()
 
 
 def active_places(saver: AbstractBaseUser) -> list[Place]:

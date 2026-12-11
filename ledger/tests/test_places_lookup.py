@@ -293,6 +293,22 @@ class PlacesLookupPageTests(PlacesLookupTestCase):
         self.assertContains(response, 'You have no places yet.')
         self.assertContains(response, f'href="{reverse("goal_place_create")}"')
 
+    def test_a_date_before_the_first_opening_is_not_told_there_are_no_places(self):
+        make_place(self.saver, 'Bank')
+
+        response = self._lookup(**date_params(1, 1, 1999))
+
+        self.assertContains(response, 'No places match this filter.')
+        self.assertNotContains(response, 'You have no places yet.')
+
+    def test_places_are_listed_in_creation_order(self):
+        make_place(self.saver, 'Zebra')
+        make_place(self.saver, 'Apple')
+
+        response = self._lookup()
+
+        self.assertEqual(self._names(response), ['Zebra', 'Apple'])
+
     def test_filtered_out_places_give_the_no_match_message(self):
         make_place(self.saver, 'Bank')
 

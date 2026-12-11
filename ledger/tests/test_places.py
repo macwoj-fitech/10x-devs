@@ -142,9 +142,9 @@ class PlaceServiceTests(TestCase):
         self.assertFalse(Place.objects.filter(name='Later').exists())
         self.assertEqual(len(self._events(place)), 2)
 
-    def test_retire_earlier_than_the_latest_entry_is_refused_and_equal_is_accepted(self):
+    def test_retire_not_later_than_the_latest_entry_is_refused_and_a_later_time_is_accepted(self):
         # Zero, then a deposit and a withdrawal back to zero: retiring between the first zero and
-        # the deposit is refused, retiring at the withdrawal is accepted.
+        # the deposit, or at the withdrawal's own time, is refused.
         place = create_place(self.saver, 'Wallet', occurred_at=minutes_ago(10))
         goal = create_goal(self.saver, 'Trip', 0)
         goals.apply_movements(
@@ -156,15 +156,16 @@ class PlaceServiceTests(TestCase):
             occurred_at=minutes_ago(7),
         )
 
-        with self.assertRaises(EntryTimeTooEarly) as ctx:
-            retire_place(self.saver, place.pk, occurred_at=minutes_ago(9))
-        self.assertIn('Wallet', str(ctx.exception))
+        for too_early in (minutes_ago(9), minutes_ago(7)):
+            with self.assertRaises(EntryTimeTooEarly) as ctx:
+                retire_place(self.saver, place.pk, occurred_at=too_early)
+            self.assertIn('Wallet', str(ctx.exception))
         place.refresh_from_db()
         self.assertIsNone(place.retired_at)
 
-        retire_place(self.saver, place.pk, occurred_at=minutes_ago(7))
+        retire_place(self.saver, place.pk, occurred_at=minutes_ago(6))
         place.refresh_from_db()
-        self.assertEqual(place.retired_at, minutes_ago(7))
+        self.assertEqual(place.retired_at, minutes_ago(6))
 
     def test_another_savers_place_is_not_found_for_retire_or_reactivate(self):
         theirs = make_place(self.other, 'Theirs')

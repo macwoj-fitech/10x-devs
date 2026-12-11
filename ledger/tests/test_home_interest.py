@@ -169,7 +169,7 @@ class HomeInterestTests(TestCase):
 
     def test_an_interest_time_before_the_latest_transaction_is_refused_on_the_time_field(self):
         create_goal(self.saver, 'Holiday', 1000)
-        earlier = timezone.now() - timedelta(days=2)
+        earlier = timezone.now() - timedelta(days=40)
 
         response = self.client.post(reverse('entries'), {
             'entry_type': 'interest',
@@ -181,7 +181,7 @@ class HomeInterestTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.context['entry_form'].errors['occurred_at'],
-            ['The time cannot be earlier than the latest entry in Default place.'],
+            ['The time must be later than the latest entry in Default place.'],
         )
         self.assertFalse(self.interest_rows().exists())
 

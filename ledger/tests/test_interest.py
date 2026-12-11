@@ -209,14 +209,16 @@ class PlacedInterestTests(TestCase):
         )
         goals.apply_movements(
             self.saver, {late_goal.pk: goals.Movement(late.pk, 500)}, {},
-            now - timedelta(days=5),
+            now - timedelta(days=5) + timedelta(minutes=1),
         )
 
         with self.assertRaises(EntryTimeTooEarly):
             goals.apply_interest(self.saver, late.pk, 10, occurred_at=now - timedelta(days=6))
         with self.assertRaises(EntryTimeTooEarly):
             goals.apply_fee(self.saver, late.pk, 10, occurred_at=now - timedelta(days=6))
-        goals.apply_interest(self.saver, late.pk, 10, occurred_at=now - timedelta(days=5))
+        goals.apply_interest(
+            self.saver, late.pk, 10, occurred_at=now - timedelta(days=5) + timedelta(minutes=2),
+        )
 
         self.assertEqual(
             Transaction.objects.filter(kind=Transaction.Kind.INTEREST, place=late).count(), 1,

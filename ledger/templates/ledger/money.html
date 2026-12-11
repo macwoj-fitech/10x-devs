@@ -12,27 +12,27 @@
   {% for error in movements_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
   <table class="data-table form-table">
     <thead>
-      <tr><th>Goal</th><th>Balance</th><th>Deposit/Withdraw</th><th>Place</th><th>Amount</th></tr>
+      <tr><th>Goal</th><th>Deposit/Withdraw</th><th>Place</th><th>Amount</th></tr>
     </thead>
     <tbody>
-      {% for row in movement_rows %}
       <tr>
-        <td>{{ row.name }}</td>
-        <td>{{ row.balance }}</td>
         <td>
-          {{ row.action }}
-          {% for error in row.action.errors %}<span class="error">{{ error }}</span>{% endfor %}
+          {{ movements_form.goal }}
+          {% for error in movements_form.goal.errors %}<span class="error">{{ error }}</span>{% endfor %}
         </td>
         <td>
-          {{ row.place }}
-          {% for error in row.place.errors %}<span class="error">{{ error }}</span>{% endfor %}
+          {{ movements_form.action }}
+          {% for error in movements_form.action.errors %}<span class="error">{{ error }}</span>{% endfor %}
         </td>
         <td>
-          {{ row.amount }}
-          {% for error in row.amount.errors %}<span class="error">{{ error }}</span>{% endfor %}
+          {{ movements_form.place }}
+          {% for error in movements_form.place.errors %}<span class="error">{{ error }}</span>{% endfor %}
+        </td>
+        <td>
+          {{ movements_form.amount }}
+          {% for error in movements_form.amount.errors %}<span class="error">{{ error }}</span>{% endfor %}
         </td>
       </tr>
-      {% endfor %}
     </tbody>
   </table>
   <div class="field">

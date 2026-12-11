@@ -45,7 +45,7 @@ LONG_AGO = datetime(2000, 1, 1, tzinfo=ENTRY_TIME_ZONE)
 
 
 def _set_created_at(goal, when):
-    """Pin the server-set creation time, so a test can close a goal before or after it."""
+    """Pin the goal's creation time, so a test can close a goal before or after it."""
     Goal.objects.filter(pk=goal.pk).update(created_at=when)
 
 
@@ -73,18 +73,19 @@ class CloseGoalTests(TestCase):
         bank = make_place(self.saver, 'Bank')
         cash = make_place(self.saver, 'Cash')
         goal = create_goal(self.saver, 'Trip', 500, place=bank)
+        now = fixture_now()
         goals.apply_movements(
             self.saver,
             {goal.pk: goals.Movement(cash.pk, 300)},
             {goal.pk: goals.Movement(bank.pk, 500)},
-            fixture_now(),
+            now - timedelta(minutes=2),
         )
         goals.apply_movements(
             self.saver, {}, {goal.pk: goals.Movement(cash.pk, 300)},
-            fixture_now(),
+            now - timedelta(minutes=1),
         )
 
-        closed = close_goal(self.saver, goal.pk, fixture_now())
+        closed = close_goal(self.saver, goal.pk, now)
 
         self.assertIsNotNone(closed.closed_at)
 
@@ -111,7 +112,7 @@ class CloseGoalTests(TestCase):
         _set_created_at(goal, datetime(2025, 5, 10, 12, 0, tzinfo=ENTRY_TIME_ZONE))
 
         with self.assertRaisesMessage(
-            EntryTimeTooEarly, 'The time cannot be earlier than Newborn was created.',
+            EntryTimeTooEarly, 'The time must be later than Newborn was created.',
         ):
             close_goal(
                 self.saver,
@@ -123,14 +124,17 @@ class CloseGoalTests(TestCase):
         self.assertIsNone(goal.closed_at)
         self.assertEqual(goal.name, 'Newborn')
 
-    def test_a_closing_time_within_the_creation_minute_is_accepted(self):
+    def test_a_closing_time_needs_the_minute_after_the_creation_minute(self):
         goal = create_goal(self.saver, 'Minute', 0)
         _set_created_at(goal, datetime(2025, 5, 10, 12, 0, 45, tzinfo=ENTRY_TIME_ZONE))
         same_minute = datetime(2025, 5, 10, 12, 0, tzinfo=ENTRY_TIME_ZONE)
+        next_minute = datetime(2025, 5, 10, 12, 1, tzinfo=ENTRY_TIME_ZONE)
 
-        close_goal(self.saver, goal.pk, occurred_at=same_minute)
+        with self.assertRaises(EntryTimeTooEarly):
+            close_goal(self.saver, goal.pk, occurred_at=same_minute)
+        close_goal(self.saver, goal.pk, occurred_at=next_minute)
 
-        self.assertEqual(Goal.objects.get(pk=goal.pk).closed_at, same_minute)
+        self.assertEqual(Goal.objects.get(pk=goal.pk).closed_at, next_minute)
 
     def test_a_closing_time_in_the_future_is_refused_and_leaves_the_goal_open(self):
         goal = create_goal(self.saver, 'Later', 0)
@@ -142,7 +146,7 @@ class CloseGoalTests(TestCase):
         self.assertIsNone(goal.closed_at)
         self.assertEqual(goal.name, 'Later')
 
-    def test_zero_window_closing_time_is_refused_until_the_last_entry(self):
+    def test_zero_window_closing_time_is_refused_until_a_minute_after_the_last_entry(self):
         bank = make_place(self.saver, 'Bank')
         goal = create_goal(self.saver, 'Window', 0)
         _set_created_at(goal, LONG_AGO)
@@ -152,15 +156,16 @@ class CloseGoalTests(TestCase):
         for too_early in (
             datetime(2025, 1, 4, 10, 0, tzinfo=ENTRY_TIME_ZONE),
             datetime(2025, 1, 5, 12, 0, tzinfo=ENTRY_TIME_ZONE),
+            datetime(2025, 1, 6, 10, 0, tzinfo=ENTRY_TIME_ZONE),
         ):
             with self.assertRaises(EntryTimeTooEarly):
                 close_goal(self.saver, goal.pk, occurred_at=too_early)
         goal.refresh_from_db()
         self.assertIsNone(goal.closed_at)
 
-        at_last_entry = datetime(2025, 1, 6, 10, 0, tzinfo=ENTRY_TIME_ZONE)
-        close_goal(self.saver, goal.pk, occurred_at=at_last_entry)
-        self.assertEqual(Goal.objects.get(pk=goal.pk).closed_at, at_last_entry)
+        after_last_entry = datetime(2025, 1, 6, 10, 1, tzinfo=ENTRY_TIME_ZONE)
+        close_goal(self.saver, goal.pk, occurred_at=after_last_entry)
+        self.assertEqual(Goal.objects.get(pk=goal.pk).closed_at, after_last_entry)
 
     def test_the_bound_is_the_latest_entry_by_time_across_places_not_by_recording_order(self):
         bank = make_place(self.saver, 'Bank')
@@ -171,7 +176,7 @@ class CloseGoalTests(TestCase):
         self._withdraw(goal, bank, datetime(2025, 1, 6, 10, 0, tzinfo=ENTRY_TIME_ZONE), 100)
         # Recorded last but dated before the bank entries, so it must not set the bound.
         self._deposit(goal, cash, datetime(2025, 1, 3, 10, 0, tzinfo=ENTRY_TIME_ZONE), 50)
-        self._withdraw(goal, cash, datetime(2025, 1, 3, 10, 0, tzinfo=ENTRY_TIME_ZONE), 50)
+        self._withdraw(goal, cash, datetime(2025, 1, 3, 10, 1, tzinfo=ENTRY_TIME_ZONE), 50)
 
         with self.assertRaises(EntryTimeTooEarly):
             close_goal(
@@ -180,7 +185,7 @@ class CloseGoalTests(TestCase):
                 occurred_at=datetime(2025, 1, 4, 10, 0, tzinfo=ENTRY_TIME_ZONE),
             )
         close_goal(
-            self.saver, goal.pk, occurred_at=datetime(2025, 1, 6, 10, 0, tzinfo=ENTRY_TIME_ZONE),
+            self.saver, goal.pk, occurred_at=datetime(2025, 1, 6, 10, 1, tzinfo=ENTRY_TIME_ZONE),
         )
 
         self.assertIsNotNone(Goal.objects.get(pk=goal.pk).closed_at)
@@ -424,7 +429,7 @@ class CloseGoalViewTests(TestCase):
             self._url(goal.pk), _time_parts(datetime(2025, 5, 10, 11, 59, tzinfo=ENTRY_TIME_ZONE)),
         )
 
-        self.assertContains(response, 'The time cannot be earlier than Newborn was created.')
+        self.assertContains(response, 'The time must be later than Newborn was created.')
         self.assertIsNone(Goal.objects.get(pk=goal.pk).closed_at)
 
     def test_a_future_closing_time_is_refused_on_the_time_field_and_closes_nothing(self):
@@ -459,7 +464,7 @@ class CloseGoalViewTests(TestCase):
         )
 
         self.assertContains(
-            response, 'The time cannot be earlier than the latest entry of Holiday.',
+            response, 'The time must be later than the latest entry of Holiday.',
         )
         self.assertIsNone(Goal.objects.get(pk=goal.pk).closed_at)
 
@@ -510,9 +515,10 @@ class CloseGoalViewTests(TestCase):
             response = self.client.post(
                 reverse('movements'),
                 {
-                    f'action_{goal.pk}': 'deposit',
-                    f'amount_{goal.pk}': '10',
-                    f'place_{goal.pk}': bank.pk,
+                    'goal': goal.pk,
+                    'action': 'deposit',
+                    'amount': '10',
+                    'place': bank.pk,
                     **_now_parts(),
                 },
             )

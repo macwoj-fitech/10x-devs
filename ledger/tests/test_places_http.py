@@ -168,7 +168,7 @@ class PlaceStatusPagesTests(TestCase):
 
         self.assertEqual(
             retire.context['form'].errors['occurred_at'],
-            ['The time must be later than the last status change of Cash.'],
+            ['The time must be later than Cash was opened or reactivated.'],
         )
         self.assertEqual(
             reactivate.context['form'].errors['occurred_at'],
@@ -192,12 +192,12 @@ class PlaceStatusPagesTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.context['form'].errors['occurred_at'],
-            ['The time cannot be earlier than the latest entry in Wallet.'],
+            ['The time must be later than the latest entry in Wallet.'],
         )
         place.refresh_from_db()
         self.assertIsNone(place.retired_at)
         self.assertRedirects(
-            self._retire(place, days_ago(7)), reverse('places_lookup'),
+            self._retire(place, days_ago(6)), reverse('places_lookup'),
             fetch_redirect_response=False,
         )
 
@@ -227,9 +227,9 @@ class PlaceStatusPagesTests(TestCase):
 
         self.assertContains(response, f'href="{reverse("place_retire", args=[empty.pk])}"')
         self.assertNotContains(response, f'href="{reverse("place_retire", args=[funded.pk])}"')
-        self.assertContains(
-            response, '<button type="button" class="btn" disabled>Retire</button>', count=1,
-        )
+        rows = {row['name']: row for row in response.context['rows']}
+        self.assertTrue(rows['Wallet']['retirable'])
+        self.assertFalse(rows['Bank']['retirable'])
 
     def test_another_savers_place_returns_404_on_get_and_post_and_is_left_unchanged(self):
         active = make_place(self.other, 'Theirs')

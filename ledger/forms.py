@@ -8,7 +8,7 @@ from django.contrib.auth.models import AbstractBaseUser
 from ledger.admin_identity import is_protected_admin
 from ledger.goals import ENTRY_TIME_ZONE, Movement
 from ledger.models import Goal, Place
-from ledger.money import from_decimal
+from ledger.money import from_decimal, to_decimal
 from ledger.places import polish_today
 
 
@@ -20,16 +20,9 @@ class SaverAuthenticationForm(AuthenticationForm):
         super().confirm_login_allowed(user)
 
 
-NO_MOVEMENT = 'none'
 DEPOSIT = 'deposit'
 WITHDRAWAL = 'withdrawal'
 MIN_AMOUNT = Decimal('0.01')
-# Disabled inputs are not submitted, so an amount or place on a `-` row never reaches the server.
-TOGGLE_AMOUNT = (
-    f"const row = this.closest('tr'); const off = this.value === '{NO_MOVEMENT}';"
-    " row.querySelector('input[type=number]').disabled = off;"
-    " row.querySelector('select[name^=place_]').disabled = off;"
-)
 
 
 def _time_part(placeholder: str, label: str, low: int, high: int) -> forms.NumberInput:
@@ -57,7 +50,7 @@ class DepositTimeWidget(forms.MultiWidget):
 
 
 class DepositTimeField(forms.MultiValueField):
-    """An entry time typed as dd-mm-yyyy, hh:mm (Polish local time). Blank parts mean no time."""
+    """An entry time typed as dd-mm-yyyy, hh:mm (Polish local time). A blank time is refused."""
 
     def __init__(self, **kwargs):
         fields = (
@@ -166,84 +159,59 @@ def first_place_id(places: list[Place]) -> int | None:
 
 
 class MovementsForm(forms.Form):
-    """Per goal: an action, a place and an amount. Ids not in `goals` get no fields."""
+    """One deposit or withdrawal for one goal and one place, at one typed time."""
 
+    action = forms.ChoiceField(
+        label='Deposit/Withdraw',
+        choices=[(DEPOSIT, 'Deposit'), (WITHDRAWAL, 'Withdraw')],
+        initial=DEPOSIT,
+        widget=forms.Select(attrs={'aria-label': 'Deposit/Withdraw'}),
+    )
+    amount = forms.DecimalField(
+        label='Amount', max_digits=14, decimal_places=2, min_value=MIN_AMOUNT,
+        error_messages={
+            'required': 'Enter an amount.',
+            'min_value': 'Amount must be at least 0.01.',
+        },
+        widget=forms.NumberInput(attrs={'aria-label': 'Amount'}),
+    )
     occurred_at = occurred_at_field()
 
-    def __init__(self, *args, goals, places, **kwargs):
+    def __init__(self, *args, goals: list[Goal], places: list[Place], **kwargs):
         super().__init__(*args, **kwargs)
-        self.goal_ids = [goal.pk for goal in goals]
-        choices = place_choices(places)
-        default_place_id = first_place_id(places)
-        for goal in goals:
-            action_name = f'action_{goal.pk}'
-            amount_name = f'amount_{goal.pk}'
-            place_name = f'place_{goal.pk}'
-            selected = self.data.get(action_name, NO_MOVEMENT)
-            self.fields[action_name] = forms.ChoiceField(
-                label=f'Deposit/Withdraw for {goal.name}',
-                choices=[(NO_MOVEMENT, '-'), (DEPOSIT, 'Deposit'), (WITHDRAWAL, 'Withdraw')],
-                initial=NO_MOVEMENT,
-                widget=forms.Select(attrs={
-                    'aria-label': f'Deposit/Withdraw for {goal.name}',
-                    'onchange': TOGGLE_AMOUNT,
-                }),
-            )
-            self.fields[amount_name] = forms.DecimalField(
-                label=f'Amount for {goal.name}',
-                required=False,
-                max_digits=14,
-                decimal_places=2,
-                widget=forms.NumberInput(attrs={
-                    'aria-label': f'Amount for {goal.name}',
-                    'disabled': selected == NO_MOVEMENT,
-                }),
-            )
-            self.fields[place_name] = forms.TypedChoiceField(
-                label=f'Place for {goal.name}',
-                choices=choices,
-                coerce=int,
-                empty_value=None,
-                required=False,
-                initial=default_place_id,
-                widget=forms.Select(attrs={
-                    'aria-label': f'Place for {goal.name}',
-                    'disabled': selected == NO_MOVEMENT,
-                }),
-            )
-
-    def clean(self):
-        cleaned = super().clean()
-        for goal_id in self.goal_ids:
-            amount_name = f'amount_{goal_id}'
-            place_name = f'place_{goal_id}'
-            if cleaned.get(f'action_{goal_id}', NO_MOVEMENT) == NO_MOVEMENT:
-                continue
-            if place_name not in self.errors and cleaned.get(place_name) is None:
-                self.add_error(place_name, 'Choose a place.')
-            if amount_name in self.errors:
-                continue
-            amount = cleaned.get(amount_name)
-            if amount is None:
-                self.add_error(amount_name, 'Enter an amount.')
-            elif amount < MIN_AMOUNT:
-                self.add_error(amount_name, 'Amount must be at least 0.01.')
-        return cleaned
+        # Only the saver's own active goals are choices, so another saver's id is refused.
+        self.fields['goal'] = forms.TypedChoiceField(
+            label='Goal',
+            choices=[
+                (goal.pk, f'{goal.name} (balance {to_decimal(goal.balance_minor)})')
+                for goal in goals
+            ],
+            coerce=int,
+            empty_value=None,
+            initial=goals[0].pk if goals else None,
+            error_messages={'required': 'Choose a goal.'},
+            widget=forms.Select(attrs={'aria-label': 'Goal'}),
+        )
+        self.fields['place'] = forms.TypedChoiceField(
+            label='Place',
+            choices=place_choices(places),
+            coerce=int,
+            empty_value=None,
+            initial=first_place_id(places),
+            error_messages={'required': 'Choose a place.'},
+            widget=forms.Select(attrs={'aria-label': 'Place'}),
+        )
+        self.order_fields(['goal', 'action', 'place', 'amount', 'occurred_at'])
 
     def movements(self) -> tuple[dict[int, Movement], dict[int, Movement], datetime]:
-        deposits: dict[int, Movement] = {}
-        withdrawals: dict[int, Movement] = {}
-        for goal_id in self.goal_ids:
-            action = self.cleaned_data[f'action_{goal_id}']
-            if action == NO_MOVEMENT:
-                continue
-            movement = Movement(
-                place_id=self.cleaned_data[f'place_{goal_id}'],
-                amount_minor=from_decimal(self.cleaned_data[f'amount_{goal_id}']),
-            )
-            target = deposits if action == DEPOSIT else withdrawals
-            target[goal_id] = movement
-        return deposits, withdrawals, self.cleaned_data['occurred_at']
+        movement = Movement(
+            place_id=self.cleaned_data['place'],
+            amount_minor=from_decimal(self.cleaned_data['amount']),
+        )
+        goal_id = self.cleaned_data['goal']
+        if self.cleaned_data['action'] == DEPOSIT:
+            return {goal_id: movement}, {}, self.cleaned_data['occurred_at']
+        return {}, {goal_id: movement}, self.cleaned_data['occurred_at']
 
 
 class GoalForm(forms.Form):

@@ -626,6 +626,27 @@ already archived, so `main` never sees the old plan's Phases 8–11.
 - Closing page pattern: `ledger/templates/ledger/goal_close.html`
 - Roadmap: S-15 (`context/foundation/roadmap.md`)
 
+## Addendum 2026-12-11: deviations found in the implementation review
+
+Four small deviations from the phases above were reviewed and accepted as built; the code stays as is (finding F3 of
+`reviews/impl-review.md`):
+
+1. **Interest/fee time label** (Phase 3): the field label reads `Interest/fee date and time`, not `Interest or fee date and
+   time` (`ledger/forms.py`). It matches the `Interest/Fee` column heading of the same table.
+2. **Lookup action column header** (Phase 5): the column is headed `Retire`, not `Action`
+   (`ledger/templates/ledger/places_lookup.html`), although the same cell holds `Reactivate` for a retired place.
+3. **Disabled Retire control** (Phase 5): a place with money shows a `<button type="button" class="btn" disabled>`
+   rather than an `is-disabled` span.
+4. **New CSS rule** (Phase 5): `.actions.is-spaced` (a bottom margin) was added to
+   `ledger/static/ledger/components.css`, although the phase said to reuse existing classes only. It is a component
+   class, not an inline style, so the UI rules still hold.
+
+Later change (finding F10, 2026-12-11): the time bounds of Phases 1 and 2 ("inclusive", "equal accepted", "a time at its
+latest entry closes it") are now **strict**. Every bound in `checked_entry_time`, `close_goal` and the place status
+changes needs a time at least one minute later, so two actions in one scope never share a minute; entries of unrelated
+scopes may still share one and read back in `Transaction.id` order. Error messages now read "The time must be later
+than ...". The test fixtures use `support.next_minute()` for default times.
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.

@@ -63,7 +63,7 @@ class KitchenSinkTests(TestCase):
             content.index("Add interest or fee"),
         ]
         self.assertEqual(positions, sorted(positions))
-        self.assertContains(response, "Starting amount")
+        self.assertContains(response, "Creation date and time")
         self.assertContains(response, "Goal created.")
         self.assertContains(response, "Create a goal before recording money changes.")
 

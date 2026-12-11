@@ -38,8 +38,8 @@
   <input type="text" value="Holiday">
 </div>
 <div class="field">
-  <label>Starting amount:</label>
-  <input type="text" value="0.00">
+  <label>Creation date and time:</label>
+  <input type="text" value="11-12-2026 09:00">
 </div>
 <button type="button">Create goal</button>
 </div>
@@ -48,13 +48,12 @@
 <h2>Deposit or withdraw</h2>
 <table class="data-table form-table">
   <thead>
-    <tr><th>Goal</th><th>Balance</th><th>Deposit/Withdraw</th><th>Place</th><th>Amount</th></tr>
+    <tr><th>Goal</th><th>Deposit/Withdraw</th><th>Place</th><th>Amount</th></tr>
   </thead>
   <tbody>
     <tr>
-      <td>Car</td>
-      <td>300.00</td>
-      <td><select><option>-</option><option>Deposit</option><option>Withdraw</option></select></td>
+      <td><select><option>Car (balance 300.00)</option><option>Holiday (balance 1450.00)</option></select></td>
+      <td><select><option>Deposit</option><option>Withdraw</option></select></td>
       <td><select><option>Bank</option><option>Cash</option></select></td>
       <td><input type="text" value="10.00"></td>
     </tr>
@@ -121,8 +120,8 @@
 <table class="data-table form-table">
   <tbody>
     <tr>
-      <td>Car</td>
-      <td><select class="is-disabled" disabled><option>-</option></select></td>
+      <td><select class="is-disabled" disabled><option>Car (balance 300.00)</option></select></td>
+      <td><select class="is-disabled" disabled><option>Deposit</option></select></td>
       <td><select class="is-disabled" disabled><option>Bank</option></select></td>
       <td><input type="text" class="is-disabled" disabled></td>
     </tr>
@@ -136,12 +135,12 @@
 
 <div class="card">
 <h2>Error</h2>
-<div class="error">First pick Deposit/Withdraw option and enter a positive amount.</div>
+<div class="error">The fee is more than the money in this place.</div>
 <table class="data-table form-table">
   <tbody>
     <tr>
-      <td>Car</td>
-      <td><select><option>-</option><option>Deposit</option><option>Withdraw</option></select></td>
+      <td><select><option>Car (balance 300.00)</option><option>Holiday (balance 1450.00)</option></select></td>
+      <td><select><option>Deposit</option><option>Withdraw</option></select></td>
       <td><select><option>Bank</option><option>Cash</option></select></td>
       <td>
         <input type="text" value="0">

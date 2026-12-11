@@ -7,7 +7,7 @@ from django.urls import reverse
 from ledger.admin_identity import sync_admin_account
 from ledger.goals import goals_with_balances
 from ledger.models import Goal, Transaction
-from ledger.tests.support import create_goal, time_fields
+from ledger.tests.support import create_goal, make_place, time_fields
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -60,24 +60,21 @@ class GoalIsolationTests(TestCase):
         self.assertNotContains(response, '987.65')
 
     def _post_movement_for_another_savers_goal(self, action, amount):
-        own_goal = create_goal(self.saver, 'Mine', 500)
+        create_goal(self.saver, 'Mine', 500)
         their_goal = create_goal(self.other_saver, 'Their Fund', 1000)
         transactions_before = Transaction.objects.count()
         self.client.force_login(self.saver)
 
         response = self.client.post(reverse('movements'), {
-            f'action_{own_goal.pk}': 'none',
-            f'amount_{own_goal.pk}': '',
-            f'action_{their_goal.pk}': action,
-            f'amount_{their_goal.pk}': amount,
+            'goal': their_goal.pk,
+            'action': action,
+            'amount': amount,
+            'place': make_place(self.saver, 'Bank').pk,
             **time_fields(),
         })
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn(
-            'First pick Deposit/Withdraw option and enter a positive amount.',
-            response.context['movements_form'].non_field_errors(),
-        )
+        self.assertIn('goal', response.context['movements_form'].errors)
         self.assertEqual(Transaction.objects.count(), transactions_before)
         self.assertEqual(
             {goal.name: goal.balance_minor for goal in goals_with_balances(self.other_saver)},
@@ -100,6 +97,18 @@ class GoalIsolationTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Goal.objects.exists())
+
+    def test_the_protected_admin_is_forbidden_from_the_places_pages(self):
+        place = make_place(self.saver, 'Bank')
+        self.client.force_login(self.admin_user)
+
+        for name, args in (
+            ('places_lookup', []),
+            ('place_retire', [place.pk]),
+            ('place_reactivate', [place.pk]),
+        ):
+            with self.subTest(page=name):
+                self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 403)
 
     def test_anonymous_requests_to_home_and_goal_creation_redirect_to_login(self):
         for name in ('home', 'goal_place_create'):

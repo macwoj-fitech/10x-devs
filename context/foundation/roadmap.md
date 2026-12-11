@@ -408,7 +408,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   - Decided 2026-11-26: the entry's date and time are entered by the saver, not stamped by the server. This
     reverses the PRD's "no saver-supplied or back-dated timestamps" rule for deposits, withdrawals, interest
     and fees. Decided 2026-12-02: typed times are Polish local time (Europe/Warsaw), stored as UTC; an entry
-    is refused if its time is in the future, or (refined by the user on 2026-12-03 from a per-place bound) earlier than the bounds set per goal and place (a deposit or withdrawal
+    is refused if its time is in the future, or (refined by the user on 2026-12-03 from a per-place bound; made strict, at least one minute later, on 2026-12-11) not later than the bounds set per goal and place (a deposit or withdrawal
     versus that goal's latest entry in the place and the place's latest interest or fee; an interest or fee versus
     the latest entry of any goal in the place); server time is cut to the minute;
     a per-saver zone is parked.

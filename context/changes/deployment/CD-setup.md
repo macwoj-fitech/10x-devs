@@ -29,7 +29,7 @@ This page covers only what to do after the script changes.
 
 ## Procedure
 
-Done by a human over `ssh frog@frog03.mikr.us -p 10541` then `sudo su`. Agents do not run it
+Done by a human over `ssh frog@frog03.frogvps.dev -p 10541` then `sudo su`. Agents do not run it
 (the `sudo` password is human-only).
 
 1. **Merge the script change to `main` first.** The server rejects any SHA that is not an
@@ -70,8 +70,8 @@ Done by a human over `ssh frog@frog03.mikr.us -p 10541` then `sudo su`. Agents d
    `origin/main`:
 
    ```sh
-   ssh -i ~/.ssh/money-allocation-ci -p 10541 frog@frog03.mikr.us <sha>    # deploys, exits 0
-   ssh -i ~/.ssh/money-allocation-ci -p 10541 frog@frog03.mikr.us whoami   # refused, exit 2
+   ssh -i ~/.ssh/money-allocation-ci -p 10541 frog@frog03.frogvps.dev <sha>    # deploys, exits 0
+   ssh -i ~/.ssh/money-allocation-ci -p 10541 frog@frog03.frogvps.dev whoami   # refused, exit 2
    ```
 
    Then confirm `https://frog03-20541.wykr.es/healthz` returns 200.

@@ -133,7 +133,7 @@ dozen).
   > recorded as an initial deposit, so every balance is explained by its transactions. Revised again
   > 2026-12-10: the starting amount is removed altogether. A goal is a name and a typed creation
   > time, and every cent in it arrives through a deposit that names a place and a time.
-- FR-007: Saver can close a goal whose balance is zero, at a closing date and time the saver types (never in the future, not earlier than the goal's creation or its latest entry). A closed goal leaves the active list, accepts no further entries and cannot be reopened; its transactions stay on record, and the goal is renamed `<name> (closed on <date>)` so its original name can be reused. Admin account deletion (FR-005) is the only route that removes goals. Priority: must-have
+- FR-007: Saver can close a goal whose balance is zero, at a closing date and time the saver types (never in the future, later than the goal's creation and its latest entry). A closed goal leaves the active list, accepts no further entries and cannot be reopened; its transactions stay on record, and the goal is renamed `<name> (closed on <date>)` so its original name can be reused. Admin account deletion (FR-005) is the only route that removes goals. Priority: must-have
   > Socrates: Counter-arguments considered (deletion destroys audit history; archive
   > would be safer; the zero-balance precondition pushes work onto the saver).
   > Resolution: superseded by closing. The goal is kept on record rather than removed, so
@@ -188,7 +188,7 @@ dozen).
   > Socrates: Counter-argument considered: "places are just a label on a deposit and a name field
   > is enough." Resolution: kept with a creation time, because a place has a status over time (FR-016)
   > and the lookup (FR-017) must know whether it existed on a given date.
-- FR-016: Saver can retire a place that holds no money and later reactivate it, each on its own confirmation page that requires a typed date and time. The time must be later than the place's last status change; a retiring time also cannot be earlier than the place's latest entry. Every change is kept as a status log, so a place's status on any past date can be read back. A retired place takes no entries. Priority: must-have
+- FR-016: Saver can retire a place that holds no money and later reactivate it, each on its own confirmation page that requires a typed date and time. The time must be later than the place's last status change; a retiring time must also be later than the place's latest entry. Every change is kept as a status log, so a place's status on any past date can be read back. A retired place takes no entries. Priority: must-have
   > Socrates: Counter-argument considered: "a retired flag is enough; a log is more than the
   > product needs." Resolution: kept as a log. The lookup (FR-017) reports a place's status as of a
   > chosen date, which a single flag cannot answer once a place has been retired and reactivated.
@@ -249,20 +249,22 @@ affected goal's balance in that place updates and the entry appears in each affe
 
 Every action that stamps a time — an entry, a goal's creation or closing, a place's creation, retiring or
 reactivating — takes a time the saver types in Polish local time. None is defaulted, and a blank is refused.
-A time is never in the future. Back-dating is bounded by what the action changes:
+A time is never in the future. Back-dating is bounded by what the action changes, and every bound is strict:
+the time must be at least one minute later than the bound, so two actions in one scope never share a minute.
+Entries of unrelated scopes can share a minute; they read back in the order they were entered (`Transaction.id`).
 
 - A goal's creation time bounds everything for that goal: no entry for it and not its closing can be
-  dated before it (cut to the minute).
-- A deposit or withdrawal changes one goal in one place. Its time cannot be earlier than that goal's latest
-  entry in that place, nor earlier than the latest interest or fee in that place (those reshaped every goal
+  dated at or before it (cut to the minute).
+- A deposit or withdrawal changes one goal in one place. Its time must be later than that goal's latest
+  entry in that place, and later than the latest interest or fee in that place (those reshaped every goal
   there). Other goals in the same place, and the same goal in other places, are not constrained by it.
-- An interest or fee changes a place as a whole. Its time cannot be earlier than the latest entry of any
+- An interest or fee changes a place as a whole. Its time must be later than the latest entry of any
   goal, of any kind, in that place. Once one exists, nothing at that place can be dated before it; other
   places are unaffected.
-- A place's status changes bound the entries at it: no entry can be dated before the place's latest opening
+- A place's status changes bound the entries at it: no entry can be dated at or before the place's latest opening
   or reactivation. A retiring or reactivating time must be later than the place's last status change, and a
-  retiring time cannot be earlier than the place's latest entry.
-- A goal's closing time cannot be earlier than its latest entry.
+  retiring time must be later than the place's latest entry.
+- A goal's closing time must be later than its latest entry.
 
 Closed goals count toward these bounds. No interest or fee split can therefore be invalidated by a later
 back-dated entry: every goal's balance at the time of a place-wide entry equals the balance it was split on. No interest or fee split can therefore be invalidated by a later
@@ -311,11 +313,11 @@ the account unrecoverable; the only remedy is deletion by the admin and re-creat
   (FR-005) removes a saver with all their goals, places, place status log and transactions regardless of balance;
   closing a zero-balance goal (FR-007) keeps its transactions on record.
 - **No unbounded back-dating** — the saver types every entry time (no default), but it is never in the
-  future and never before the goal's creation time. A deposit or withdrawal cannot be earlier than the
-  latest entry of the same goal in the same place, nor than the latest interest or fee in that place; an
-  interest or fee cannot be earlier than the latest entry of any goal in its place; no entry can precede
+  future and never at or before the goal's creation time. A deposit or withdrawal must be later than the
+  latest entry of the same goal in the same place, and than the latest interest or fee in that place; an
+  interest or fee must be later than the latest entry of any goal in its place; no entry can be at or before
   its place's latest opening or reactivation; a place is retired or reactivated only later than its last
-  status change (and a retiring only after its latest entry); a goal is closed no earlier than its latest
+  status change (and a retiring only after its latest entry); a goal is closed only later than its latest
   entry. A late entry therefore cannot retroactively change a past split, while other goals and other
   places stay open to back-dated entries.
 - **No charts, summaries, reports or exports** — the interface shows goal balances, the

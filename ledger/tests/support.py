@@ -4,7 +4,7 @@ Goals and movements made through these helpers use the saver's default place, so
 caps behave as before places existed. Tests about places call ledger.goals with explicit places.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.utils import timezone
@@ -23,6 +23,20 @@ FIXTURE_OPENED_AT = datetime(2000, 1, 1, tzinfo=UTC)
 def fixture_now() -> datetime:
     """The current time cut to the minute; services refuse a time after the current minute."""
     return timezone.now().replace(second=0, microsecond=0)
+
+
+_clock = fixture_now() - timedelta(days=30)
+
+
+def next_minute() -> datetime:
+    """A fresh past minute, one later than the previous call.
+
+    Entries in one scope must be a minute apart, so helpers that take no time use this instead of
+    fixture_now(). It stays far enough in the past that a test's own fixture_now() is later.
+    """
+    global _clock
+    _clock += timedelta(minutes=1)
+    return _clock
 
 
 def time_fields(when: datetime | None = None, field: str = 'occurred_at') -> dict[str, int]:
@@ -50,7 +64,7 @@ def create_goal(
     created_at: datetime | None = None,
     place: Place | None = None,
 ) -> Goal:
-    """Create a goal at the fixture creation time and deposit `starting_minor` at fixture_now().
+    """Create a goal at the fixture creation time and deposit `starting_minor` at next_minute().
 
     The deposit goes to `place`, or to the saver's default place.
     """
@@ -60,7 +74,7 @@ def create_goal(
             saver,
             {goal.pk: goals.Movement((place or default_place(saver)).pk, starting_minor)},
             {},
-            fixture_now(),
+            next_minute(),
         )
     return goal
 
@@ -76,24 +90,24 @@ def apply_movements(
         saver,
         {goal_id: goals.Movement(place_id, amount) for goal_id, amount in deposits.items()},
         {goal_id: goals.Movement(place_id, amount) for goal_id, amount in withdrawals.items()},
-        occurred_at or fixture_now(),
+        occurred_at or next_minute(),
     )
 
 
 def apply_interest(saver: AbstractBaseUser, amount_minor: int, occurred_at=None):
     return goals.apply_interest(
-        saver, default_place(saver).pk, amount_minor, occurred_at or fixture_now(),
+        saver, default_place(saver).pk, amount_minor, occurred_at or next_minute(),
     )
 
 
 def apply_fee(saver: AbstractBaseUser, amount_minor: int, occurred_at=None):
     return goals.apply_fee(
-        saver, default_place(saver).pk, amount_minor, occurred_at or fixture_now(),
+        saver, default_place(saver).pk, amount_minor, occurred_at or next_minute(),
     )
 
 
 def make_entry(**fields) -> Transaction:
-    """Insert a transaction stamped at the current minute, in the default place unless given."""
+    """Insert a transaction stamped at next_minute(), in the default place unless given."""
     if 'place' not in fields:
         fields['place'] = default_place(fields['goal'].saver)
-    return Transaction.objects.create(occurred_at=fixture_now(), **fields)
+    return Transaction.objects.create(occurred_at=next_minute(), **fields)

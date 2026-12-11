@@ -22,6 +22,7 @@ from ledger.tests.support import (
     fixture_now,
     make_entry,
     make_place,
+    next_minute,
 )
 
 User = get_user_model()
@@ -176,11 +177,11 @@ class PlacedMovementsTests(TestCase):
         self.goal = create_goal(self.saver, 'Trip')
         goals.apply_movements(
             self.saver, {self.goal.pk: goals.Movement(self.bank.pk, 100)}, {},
-            fixture_now(),
+            next_minute(),
         )
         goals.apply_movements(
             self.saver, {self.goal.pk: goals.Movement(self.cash.pk, 50)}, {},
-            fixture_now(),
+            next_minute(),
         )
 
     def balance_in(self, place):
@@ -288,7 +289,9 @@ class PlacedMovementsTests(TestCase):
         place = self.bank
         Transaction.objects.update(occurred_at=now - timedelta(days=3))
         goals.apply_interest(self.saver, place.pk, 50, occurred_at=now - timedelta(days=2))
-        goals.apply_fee(self.saver, place.pk, 20, occurred_at=now - timedelta(days=2))
+        goals.apply_fee(
+            self.saver, place.pk, 20, occurred_at=now - timedelta(days=2) + timedelta(minutes=1),
+        )
 
         deposits_before = Transaction.objects.filter(kind=Transaction.Kind.DEPOSIT).count()
         with self.assertRaises(EntryTimeTooEarly):
@@ -309,43 +312,44 @@ class PlacedMovementsTests(TestCase):
             self.saver,
             {self.goal.pk: goals.Movement(self.cash.pk, 10)},
             {},
-            occurred_at=now - timedelta(days=3),
+            occurred_at=now - timedelta(days=3) + timedelta(minutes=1),
         )
         goals.apply_movements(
             self.saver,
             {self.goal.pk: goals.Movement(place.pk, 10)},
             {},
-            occurred_at=now - timedelta(days=2),
+            occurred_at=now - timedelta(days=2) + timedelta(minutes=2),
         )
 
         self.assertEqual(
             Transaction.objects.get(goal=self.goal, place=place, amount_minor=10).occurred_at,
-            now - timedelta(days=2),
+            now - timedelta(days=2) + timedelta(minutes=2),
         )
 
-    def test_an_entry_cannot_predate_its_goal_and_the_creation_time_is_accepted(self):
+    def test_an_entry_must_be_later_than_its_goal_creation_by_a_minute(self):
         now = fixture_now()
         created = now - timedelta(days=5)
         goal = create_goal(self.saver, 'New', created_at=created)
 
         for movement in ('deposit', 'withdrawal'):
-            with self.subTest(movement=movement):
-                batch = {goal.pk: goals.Movement(self.bank.pk, 10)}
-                args = (batch, {}) if movement == 'deposit' else ({}, batch)
-                with self.assertRaises(EntryTimeTooEarly) as ctx:
-                    goals.apply_movements(
-                        self.saver, *args, occurred_at=created - timedelta(minutes=1),
+            for too_early in (created - timedelta(minutes=1), created):
+                with self.subTest(movement=movement, at=too_early):
+                    batch = {goal.pk: goals.Movement(self.bank.pk, 10)}
+                    args = (batch, {}) if movement == 'deposit' else ({}, batch)
+                    with self.assertRaises(EntryTimeTooEarly) as ctx:
+                        goals.apply_movements(self.saver, *args, occurred_at=too_early)
+                    self.assertEqual(
+                        str(ctx.exception), 'The time must be later than New was created.',
                     )
-                self.assertEqual(
-                    str(ctx.exception), 'The time cannot be earlier than New was created.',
-                )
         self.assertFalse(Transaction.objects.filter(goal=goal).exists())
 
         goals.apply_movements(
-            self.saver, {goal.pk: goals.Movement(self.bank.pk, 10)}, {}, occurred_at=created,
+            self.saver, {goal.pk: goals.Movement(self.bank.pk, 10)}, {},
+            occurred_at=created + timedelta(minutes=1),
         )
         goals.apply_movements(
-            self.saver, {}, {goal.pk: goals.Movement(self.bank.pk, 10)}, occurred_at=created,
+            self.saver, {}, {goal.pk: goals.Movement(self.bank.pk, 10)},
+            occurred_at=created + timedelta(minutes=2),
         )
         self.assertEqual(Transaction.objects.filter(goal=goal).count(), 2)
 
@@ -365,16 +369,21 @@ class PlacedMovementsTests(TestCase):
                 self.saver, {goal.pk: goals.Movement(self.cash.pk, 10)}, {}, occurred_at=early,
             )
 
-    def test_a_legacy_goal_created_with_seconds_accepts_an_entry_typed_for_its_minute(self):
+    def test_a_legacy_goal_created_with_seconds_needs_the_minute_after_its_creation_minute(self):
         now = fixture_now()
         legacy = create_goal(self.saver, 'Legacy', created_at=now - timedelta(days=1))
         Goal.objects.filter(pk=legacy.pk).update(
             created_at=now - timedelta(days=1) + timedelta(seconds=30, microseconds=500),
         )
 
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_movements(
+                self.saver, {legacy.pk: goals.Movement(self.bank.pk, 10)}, {},
+                occurred_at=now - timedelta(days=1),
+            )
         goals.apply_movements(
             self.saver, {legacy.pk: goals.Movement(self.bank.pk, 10)}, {},
-            occurred_at=now - timedelta(days=1),
+            occurred_at=now - timedelta(days=1) + timedelta(minutes=1),
         )
 
         self.assertEqual(Transaction.objects.filter(goal=legacy).count(), 1)
@@ -430,19 +439,26 @@ class PlacedMovementsTests(TestCase):
                 )
         with self.assertRaises(EntryTimeTooEarly):
             goals.apply_fee(self.saver, self.bank.pk, 5, occurred_at=now - timedelta(days=3))
-        # The same time is fine at the bank once it is not before the interest, and the cash
-        # place is untouched by the bank's interest.
+        # The interest's own minute is refused too; the minute after it is fine at the bank, and
+        # the cash place is untouched by the bank's interest.
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_movements(
+                self.saver,
+                {self.goal.pk: goals.Movement(self.bank.pk, 10)},
+                {},
+                occurred_at=now - timedelta(days=2),
+            )
         goals.apply_movements(
             self.saver,
             {self.goal.pk: goals.Movement(self.bank.pk, 10)},
             {},
-            occurred_at=now - timedelta(days=2),
+            occurred_at=now - timedelta(days=2) + timedelta(minutes=1),
         )
         goals.apply_movements(
             self.saver,
             {other_goal.pk: goals.Movement(self.cash.pk, 10)},
             {},
-            occurred_at=now - timedelta(days=1),
+            occurred_at=now - timedelta(days=1) + timedelta(minutes=1),
         )
         with self.assertRaises(EntryTimeTooEarly):
             goals.apply_movements(
@@ -451,6 +467,31 @@ class PlacedMovementsTests(TestCase):
                 {},
                 occurred_at=now - timedelta(days=2),
             )
+
+    def test_entries_in_one_scope_never_share_a_minute_and_stay_in_entry_order(self):
+        now = fixture_now()
+        other_goal = create_goal(self.saver, 'Car')
+        goals.apply_movements(
+            self.saver, {self.goal.pk: goals.Movement(self.bank.pk, 10)}, {}, now,
+        )
+
+        # Same goal and place, or an interest or fee in the place: the minute is taken.
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_movements(
+                self.saver, {}, {self.goal.pk: goals.Movement(self.bank.pk, 10)}, now,
+            )
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_interest(self.saver, self.bank.pk, 5, now)
+        # An unrelated goal in another place is a separate scope; its tie falls back to id order.
+        goals.apply_movements(
+            self.saver, {other_goal.pk: goals.Movement(self.cash.pk, 10)}, {}, now,
+        )
+
+        in_entry_order = list(
+            Transaction.objects.filter(occurred_at=now).order_by('occurred_at', 'id')
+            .values_list('goal_id', flat=True),
+        )
+        self.assertEqual(in_entry_order, [self.goal.pk, other_goal.pk])
 
     def test_a_goal_entry_closes_the_place_to_a_back_dated_interest(self):
         now = timezone.now()
@@ -476,26 +517,29 @@ class PlaceOpeningBoundTests(TestCase):
         self.now = timezone.now().replace(second=0, microsecond=0)
         self.trip = create_goal(self.saver, 'Trip')
 
-    def test_deposit_before_the_opening_is_refused_and_the_opening_time_is_accepted(self):
+    def test_deposit_before_the_opening_is_refused_and_the_next_minute_is_accepted(self):
         bank = make_place(self.saver, 'Bank', opened_at=self.now - timedelta(days=5))
 
-        with self.assertRaises(EntryTimeTooEarly) as ctx:
-            goals.apply_movements(
-                self.saver,
-                {self.trip.pk: goals.Movement(bank.pk, 10)},
-                {},
-                occurred_at=self.now - timedelta(days=6),
-            )
-        self.assertEqual(
-            str(ctx.exception), 'The time cannot be earlier than Bank was opened or reactivated.',
-        )
+        for too_early in (self.now - timedelta(days=6), self.now - timedelta(days=5)):
+            with self.subTest(at=too_early):
+                with self.assertRaises(EntryTimeTooEarly) as ctx:
+                    goals.apply_movements(
+                        self.saver,
+                        {self.trip.pk: goals.Movement(bank.pk, 10)},
+                        {},
+                        occurred_at=too_early,
+                    )
+                self.assertEqual(
+                    str(ctx.exception),
+                    'The time must be later than Bank was opened or reactivated.',
+                )
         self.assertFalse(Transaction.objects.exists())
 
         goals.apply_movements(
             self.saver,
             {self.trip.pk: goals.Movement(bank.pk, 10)},
             {},
-            occurred_at=self.now - timedelta(days=5),
+            occurred_at=self.now - timedelta(days=5) + timedelta(minutes=1),
         )
         self.assertEqual(Transaction.objects.count(), 1)
 
@@ -515,6 +559,6 @@ class PlaceOpeningBoundTests(TestCase):
             self.saver,
             {self.trip.pk: goals.Movement(bank.pk, 10)},
             {},
-            occurred_at=self.now - timedelta(days=4),
+            occurred_at=self.now - timedelta(days=4) + timedelta(minutes=1),
         )
         self.assertEqual(Transaction.objects.filter(kind=Transaction.Kind.DEPOSIT).count(), 1)

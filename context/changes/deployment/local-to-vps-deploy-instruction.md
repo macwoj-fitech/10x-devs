@@ -164,7 +164,7 @@ engine and minor version FROG runs, so a green CI is real evidence about product
 ### 0. Connect
 
 ```sh
-ssh frog@frog03.mikr.us -p 10541
+ssh frog@frog03.frogvps.dev -p 10541
 sudo su
 ```
 
@@ -290,16 +290,20 @@ visudo -cf /etc/sudoers.d/money-allocation-deploy
 the server's own before trusting it:
 
 ```sh
-ssh-keyscan -p 10541 -t ed25519 frog03.mikr.us        # laptop; paste the output line into the secret
+ssh-keyscan -p 10541 -t ed25519 frog03.frogvps.dev        # laptop; paste the output line into the secret
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub      # server; fingerprint must match
 ```
+
+The known-hosts line is keyed by host name, so when `DEPLOY_HOST` changes (the 2026-12 move from
+`frog03.mikr.us` to `frog03.frogvps.dev`) re-capture it with the new name. The host key itself did
+not change.
 
 **6. Prove it from the laptop** with the CI key only (`<sha>` = a commit already on `origin/main`):
 
 ```sh
-ssh -i ~/.ssh/money-allocation-ci -p 10541 frog@frog03.mikr.us <sha>     # deploys, exits 0
-ssh -i ~/.ssh/money-allocation-ci -p 10541 frog@frog03.mikr.us whoami    # refused (exit 2), no shell
-ssh -i ~/.ssh/money-allocation-ci -p 10541 frog@frog03.mikr.us           # refused (exit 2), no shell
+ssh -i ~/.ssh/money-allocation-ci -p 10541 frog@frog03.frogvps.dev <sha>     # deploys, exits 0
+ssh -i ~/.ssh/money-allocation-ci -p 10541 frog@frog03.frogvps.dev whoami    # refused (exit 2), no shell
+ssh -i ~/.ssh/money-allocation-ci -p 10541 frog@frog03.frogvps.dev           # refused (exit 2), no shell
 ```
 
 Two deploys started at once must run one after the other: the second prints
@@ -366,7 +370,7 @@ docker compose up -d
 uv sync && uv run python manage.py migrate
 uv run python manage.py runserver
 
-# VPS (ssh frog@frog03.mikr.us -p 10541, then sudo su)
+# VPS (ssh frog@frog03.frogvps.dev -p 10541, then sudo su)
 su app -s /bin/sh -c 'cd /opt/money-allocation/src; git pull --ff-only'
 su app -s /bin/sh -c 'cd /opt/money-allocation/src; uv sync --frozen --python-preference only-system --no-install-package mysqlclient'
 su app -s /bin/sh -c 'cd /opt/money-allocation/src; uv pip install --no-deps /opt/wheels/mysqlclient-2.3.0-cp312-cp312-linux_x86_64.whl'
@@ -380,7 +384,7 @@ curl -i http://127.0.0.1:20541/healthz
 
 | | |
 | --- | --- |
-| SSH | `frog@frog03.mikr.us -p 10541`, then `sudo su` |
+| SSH | `frog@frog03.frogvps.dev -p 10541`, then `sudo su` |
 | Checkout | `/opt/money-allocation/src` (owner `app`) |
 | Config | `/etc/money-allocation.env` (`root:app`, `0640`) |
 | Service | `/etc/init.d/money-allocation` — `rc-service money-allocation start|stop|restart|status` |

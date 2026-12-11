@@ -39,13 +39,14 @@ def checked_entry_time(
     """Return the time an entry is stamped with. Call first inside transaction.atomic().
 
     `places` maps each place the entry touches to the goals it changes there, or to None when the
-    entry changes the place as a whole (interest, fee). A time may not be earlier than:
-    - the creation time of a goal the entry names (cut to the minute);
+    entry changes the place as a whole (interest, fee). A time must be at least a minute later than:
+    - the creation time of a goal the entry names;
     - the place's latest opened or reactivated event;
     - for a goal-and-place pair: the latest entry of that goal in that place, or the latest
       interest or fee of the place (those reshaped every goal in it);
     - for a whole place: the latest entry of any kind in that place.
-    The bounds are inclusive and include closed goals. The saver row is locked before anything
+    The bounds are strict and include closed goals, so two entries in one scope never share a
+    minute and their time order is their entry order. The saver row is locked before anything
     else, so the reads below cannot miss a concurrent commit. Every entry writer takes it before
     its goal and place locks. Server time is cut to the minute like typed times, so an entry typed
     for the current minute is never refused.
@@ -56,33 +57,33 @@ def checked_entry_time(
         raise DepositTimeInFuture
     goal_ids_named = {goal_id for ids in places.values() if ids for goal_id in ids}
     for goal in Goal.objects.filter(saver=saver, pk__in=goal_ids_named).order_by('pk'):
-        # Cut to the minute, as typed times are, so a goal accepts an entry in its creation minute.
-        if occurred_at < goal.created_at.replace(second=0, microsecond=0):
-            raise EntryTimeTooEarly(f'The time cannot be earlier than {goal.name} was created.')
+        # Cut to the minute, as typed times are, so the entry needs the minute after creation.
+        if occurred_at <= goal.created_at.replace(second=0, microsecond=0):
+            raise EntryTimeTooEarly(f'The time must be later than {goal.name} was created.')
     for place in Place.objects.filter(saver=saver, pk__in=places):
         opened_or_reactivated = PlaceStatusEvent.objects.filter(
             place=place, kind__in=(PlaceStatusEvent.Kind.OPENED, PlaceStatusEvent.Kind.REACTIVATED),
         ).aggregate(latest=Max('occurred_at'))['latest']
-        if opened_or_reactivated is not None and occurred_at < opened_or_reactivated:
+        if opened_or_reactivated is not None and occurred_at <= opened_or_reactivated:
             raise EntryTimeTooEarly(
-                f'The time cannot be earlier than {place.name} was opened or reactivated.',
+                f'The time must be later than {place.name} was opened or reactivated.',
             )
-        later = Transaction.objects.filter(place=place, occurred_at__gt=occurred_at)
+        later = Transaction.objects.filter(place=place, occurred_at__gte=occurred_at)
         goal_ids = places[place.pk]
         if goal_ids is None:
             if later.exists():
                 raise EntryTimeTooEarly(
-                    f'The time cannot be earlier than the latest entry in {place.name}.',
+                    f'The time must be later than the latest entry in {place.name}.',
                 )
             continue
         if later.filter(kind__in=(Transaction.Kind.INTEREST, Transaction.Kind.FEE)).exists():
             raise EntryTimeTooEarly(
-                f'The time cannot be earlier than the latest interest or fee in {place.name}.',
+                f'The time must be later than the latest interest or fee in {place.name}.',
             )
         own = later.filter(goal_id__in=goal_ids).select_related('goal').order_by('goal_id').first()
         if own is not None:
             raise EntryTimeTooEarly(
-                f'The time cannot be earlier than the latest entry of {own.goal.name} '
+                f'The time must be later than the latest entry of {own.goal.name} '
                 f'in {place.name}.',
             )
     return occurred_at
@@ -182,14 +183,14 @@ def close_goal(saver: AbstractBaseUser, goal_id: int, occurred_at: datetime) -> 
         latest = Transaction.objects.filter(goal=goal).aggregate(
             latest=Max('occurred_at'),
         )['latest']
-        if latest is not None and closed_at < latest:
+        if latest is not None and closed_at <= latest:
             raise EntryTimeTooEarly(
-                f'The time cannot be earlier than the latest entry of {goal.name}.',
+                f'The time must be later than the latest entry of {goal.name}.',
             )
-        # Cut to the minute, as typed times are, so a goal can close in its creation minute.
-        if closed_at < goal.created_at.replace(second=0, microsecond=0):
+        # Cut to the minute, as typed times are, so closing needs the minute after creation.
+        if closed_at <= goal.created_at.replace(second=0, microsecond=0):
             raise EntryTimeTooEarly(
-                f'The time cannot be earlier than {goal.name} was created.',
+                f'The time must be later than {goal.name} was created.',
             )
         # Renaming frees the original name for reuse; the unique constraint stays as the backstop.
         base = f'{goal.name} (closed on {closed_at.astimezone(ENTRY_TIME_ZONE):%Y-%m-%d})'

@@ -56,7 +56,7 @@ class PlaceStatusEvent(models.Model):
         related_name='status_events',
     )
     kind = models.CharField(max_length=20, choices=Kind.choices)
-    # Saver-entered time (Polish local time in the form, stored as UTC) or the server's now, to the
+    # Saver-entered time (Polish local time in the form, stored as UTC), to the
     # minute. Each event must be strictly later than the place's previous event.
     occurred_at = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
@@ -88,7 +88,7 @@ class Transaction(models.Model):
         related_name='transactions',
         editable=False,
     )
-    # Saver-entered time (Polish local time in the form, stored as UTC) or the server's now, to the
+    # Saver-entered time (Polish local time in the form, stored as UTC), to the
     # minute. Back-dating is bounded per goal and place (see goals.checked_entry_time).
     occurred_at = models.DateTimeField(editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
