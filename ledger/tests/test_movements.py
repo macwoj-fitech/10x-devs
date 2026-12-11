@@ -241,7 +241,7 @@ class PlacedMovementsTests(TestCase):
 
     def test_a_retired_place_refuses_movements_and_writes_nothing(self):
         retired = make_place(self.saver, 'Old')
-        retire_place(self.saver, retired.pk)
+        retire_place(self.saver, retired.pk, fixture_now())
 
         with self.assertRaises(MovementRejected) as ctx:
             goals.apply_movements(

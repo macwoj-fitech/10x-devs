@@ -103,7 +103,7 @@ class DepositLookupTests(TestCase):
         self._deposit(self.car, self.cash, 1000, polish(2, 11))
         self._withdraw(self.car, self.cash, 1000, polish(2, 12))
         self._withdraw(gift, self.cash, 4200, polish(2, 13))
-        retire_place(self.saver, self.cash.pk)
+        retire_place(self.saver, self.cash.pk, fixture_now())
 
         response = self._lookup()
 

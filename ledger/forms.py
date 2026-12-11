@@ -243,6 +243,7 @@ class GoalForm(forms.Form):
 
 class PlaceForm(forms.Form):
     name = forms.CharField(max_length=100)
+    occurred_at = occurred_at_field(label='Creation date and time')
 
     def __init__(self, *args, saver: AbstractBaseUser, **kwargs):
         super().__init__(*args, **kwargs)
@@ -293,3 +294,11 @@ class EntryForm(forms.Form):
 
 class GoalCloseForm(forms.Form):
     occurred_at = occurred_at_field(label='Closing date and time')
+
+
+class PlaceRetireForm(forms.Form):
+    occurred_at = occurred_at_field(label='Retiring date and time')
+
+
+class PlaceReactivateForm(forms.Form):
+    occurred_at = occurred_at_field(label='Reactivating date and time')

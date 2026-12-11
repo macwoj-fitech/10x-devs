@@ -34,7 +34,7 @@ class EntryTimeTooEarly(Exception):
 def checked_entry_time(
     saver: AbstractBaseUser,
     places: dict[int, set[int] | None],
-    occurred_at: datetime | None,
+    occurred_at: datetime,
 ) -> datetime:
     """Return the time an entry is stamped with. Call first inside transaction.atomic().
 
@@ -52,8 +52,6 @@ def checked_entry_time(
     """
     get_user_model().objects.select_for_update().get(pk=saver.pk)
     now = timezone.now().replace(second=0, microsecond=0)
-    if occurred_at is None:
-        return now
     if occurred_at > now:
         raise DepositTimeInFuture
     goal_ids_named = {goal_id for ids in places.values() if ids for goal_id in ids}

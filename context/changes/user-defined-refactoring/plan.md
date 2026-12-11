@@ -665,29 +665,29 @@ already archived, so `main` never sees the old plan's Phases 8–11.
 
 #### Automated
 
-- [x] 3.1 Money form tests pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_home_fee`
-- [x] 3.2 Kitchen sink test passes: `scripts/test.sh ledger.tests.test_kitchen_sink`
-- [x] 3.3 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 3.1 Money form tests pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_home_fee` — e2e408a
+- [x] 3.2 Kitchen sink test passes: `scripts/test.sh ledger.tests.test_kitchen_sink` — e2e408a
+- [x] 3.3 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — e2e408a
 
 #### Manual
 
-- [x] 3.4 Desktop-width screenshot of the Record money change page: both tables use the same styled selects and inputs, Interest/Fee is one row, no `---------` anywhere, and both time fields are empty
-- [x] 3.5 `/ui/kitchen-sink/` shows the table controls in all seven states
+- [x] 3.4 Desktop-width screenshot of the Record money change page: both tables use the same styled selects and inputs, Interest/Fee is one row, no `---------` anywhere, and both time fields are empty — e2e408a
+- [x] 3.5 `/ui/kitchen-sink/` shows the table controls in all seven states — e2e408a
 
 ### Phase 4: Add goal/place page and retire/reactivate confirmation pages
 
 #### Automated
 
-- [ ] 4.1 Page and service tests pass: `scripts/test.sh ledger.tests.test_goal_creation ledger.tests.test_places_http ledger.tests.test_places ledger.tests.test_home_goals`
-- [ ] 4.2 Full suite passes with no stale route names: `scripts/test.sh`
-- [ ] 4.3 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 4.1 Page and service tests pass: `scripts/test.sh ledger.tests.test_goal_creation ledger.tests.test_places_http ledger.tests.test_places ledger.tests.test_home_goals`
+- [x] 4.2 Full suite passes with no stale route names: `scripts/test.sh`
+- [x] 4.3 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 4.4 On a fresh saver, add a place and then a goal from the same page, each with its own typed creation time, and see that a blank time is refused on either form
-- [ ] 4.5 Entering the goal form with a duplicate name leaves the place form usable, and vice versa
-- [ ] 4.6 Retire a zero-balance place from its confirmation page with a typed time, then reactivate it; a time not later than the previous event and a time earlier than its last entry are refused on the page
-- [ ] 4.7 The confirmation page for a place that holds money says it cannot be retired and shows no time field
+- [x] 4.4 On a fresh saver, add a place and then a goal from the same page, each with its own typed creation time, and see that a blank time is refused on either form
+- [x] 4.5 Entering the goal form with a duplicate name leaves the place form usable, and vice versa
+- [x] 4.6 Retire a zero-balance place from its confirmation page with a typed time, then reactivate it; a time not later than the previous event and a time earlier than its last entry are refused on the page
+- [x] 4.7 The confirmation page for a place that holds money says it cannot be retired and shows no time field
 
 ### Phase 5: Places deposit lookup page
 

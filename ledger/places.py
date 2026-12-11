@@ -30,9 +30,7 @@ def _require_after_last_event(place: Place, occurred_at: datetime) -> None:
         )
 
 
-def create_place(
-    saver: AbstractBaseUser, name: str, occurred_at: datetime | None = None,
-) -> Place:
+def create_place(saver: AbstractBaseUser, name: str, occurred_at: datetime) -> Place:
     with transaction.atomic():
         entry_time = checked_entry_time(saver, {}, occurred_at)
         place = Place.objects.create(saver=saver, name=name)
@@ -51,6 +49,21 @@ def places_with_totals(saver: AbstractBaseUser) -> list[Place]:
 
 def active_places(saver: AbstractBaseUser) -> list[Place]:
     return list(Place.objects.filter(saver=saver, retired_at__isnull=True))
+
+
+def place_for_status_change(
+    saver: AbstractBaseUser, place_id: int, *, retiring: bool,
+) -> tuple[Place, int] | None:
+    """The place and its current total, if it can be retired (active) or reactivated (retired)."""
+    place = Place.objects.filter(
+        saver=saver, pk=place_id, retired_at__isnull=retiring,
+    ).first()
+    if place is None:
+        return None
+    total = Transaction.objects.filter(place=place).aggregate(
+        total=Coalesce(Sum('amount_minor'), Value(0)),
+    )['total']
+    return place, total
 
 
 def goal_place_balances(saver: AbstractBaseUser) -> dict[tuple[int, int], int]:
@@ -105,9 +118,7 @@ def deposit_extremes(saver: AbstractBaseUser, start: datetime, end: datetime) ->
     ]
 
 
-def retire_place(
-    saver: AbstractBaseUser, place_id: int, occurred_at: datetime | None = None,
-) -> Place:
+def retire_place(saver: AbstractBaseUser, place_id: int, occurred_at: datetime) -> Place:
     with transaction.atomic():
         # The saver lock comes first (see checked_entry_time), then the goals in pk order and the
         # place, the same order the money writers take them in, so the retire-at-zero check cannot
@@ -137,9 +148,7 @@ def retire_place(
     return place
 
 
-def reactivate_place(
-    saver: AbstractBaseUser, place_id: int, occurred_at: datetime | None = None,
-) -> Place:
+def reactivate_place(saver: AbstractBaseUser, place_id: int, occurred_at: datetime) -> Place:
     with transaction.atomic():
         entry_time = checked_entry_time(saver, {}, occurred_at)
         place = Place.objects.select_for_update().filter(

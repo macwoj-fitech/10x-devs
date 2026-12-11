@@ -343,16 +343,18 @@ class HomeMovementsTests(TestCase):
         for form in (response.context['movements_form'], response.context['entry_form']):
             self.assertNotIn('value=', str(form['occurred_at']))
 
-    def test_with_no_active_place_the_money_page_redirects_to_places_with_a_notice(self):
+    def test_with_no_active_place_the_money_page_redirects_to_the_add_page_with_a_notice(self):
         newcomer = User.objects.create_user(username='no-place-saver', password='unused')
         create_goal(newcomer, 'Empty', 0)
         self.client.force_login(newcomer)
 
         response = self.client.get(reverse('money_change'))
 
-        self.assertRedirects(response, reverse('places'), fetch_redirect_response=False)
+        self.assertRedirects(
+            response, reverse('goal_place_create'), fetch_redirect_response=False,
+        )
         self.assertContains(
-            self.client.get(reverse('places')),
+            self.client.get(reverse('goal_place_create')),
             'Add an active place before recording money changes.',
         )
 

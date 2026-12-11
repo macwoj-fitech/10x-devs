@@ -4,6 +4,7 @@ from django.contrib.auth.views import LoginView, PasswordChangeDoneView, Passwor
 from django.db import IntegrityError
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.generic import TemplateView, View
 
 from ledger.access import SaverRequiredMixin
@@ -14,6 +15,8 @@ from ledger.forms import (
     GoalForm,
     MovementsForm,
     PlaceForm,
+    PlaceReactivateForm,
+    PlaceRetireForm,
     SaverAuthenticationForm,
 )
 from ledger.goals import (
@@ -40,6 +43,7 @@ from ledger.places import (
     create_place,
     deposit_extremes,
     goal_place_balances,
+    place_for_status_change,
     places_with_totals,
     polish_day_bounds,
     polish_today,
@@ -109,7 +113,7 @@ def _redirect_without_goals(request):
 
 def _redirect_without_places(request):
     messages.info(request, NO_PLACES_NOTICE)
-    return redirect("places")
+    return redirect("goal_place_create")
 
 
 def _time_error_message(error: Exception) -> str:
@@ -147,33 +151,63 @@ class HomeView(SaverRequiredMixin, TemplateView):
         return context
 
 
-class GoalCreateView(SaverRequiredMixin, View):
+class GoalPlaceCreateView(SaverRequiredMixin, View):
+    """One page, two forms: the place form is posted with a button named add_place."""
+
     http_method_names = ["get", "post"]
+    PLACE_PREFIX = "place"
 
     def get(self, request, *args, **kwargs):
-        form = GoalForm(saver=request.user)
-        return self._render(request, form)
+        return self._render(request)
 
     def post(self, request, *args, **kwargs):
+        if "add_place" in request.POST:
+            return self._add_place(request)
+        return self._add_goal(request)
+
+    def _add_goal(self, request):
         form = GoalForm(request.POST, saver=request.user)
         if not form.is_valid():
-            return self._render(request, form)
+            return self._render(request, goal_form=form)
         try:
             create_goal(request.user, form.cleaned_data["name"], form.cleaned_data["created_at"])
         except DepositTimeInFuture as error:
             form.add_error("created_at", _time_error_message(error))
-            return self._render(request, form)
+            return self._render(request, goal_form=form)
         except IntegrityError as error:
             if "unique_goal_name_per_saver" not in str(error):
                 raise
             # Lost a race with a concurrent create of the same name.
             form.add_error("name", "You already have a goal with this name.")
-            return self._render(request, form)
+            return self._render(request, goal_form=form)
         messages.success(request, "Goal created.")
-        return redirect("goal_create")
+        return redirect("goal_place_create")
 
-    def _render(self, request, form):
-        return render(request, "ledger/goal_create.html", {"form": form})
+    def _add_place(self, request):
+        form = PlaceForm(request.POST, saver=request.user, prefix=self.PLACE_PREFIX)
+        if not form.is_valid():
+            return self._render(request, place_form=form)
+        try:
+            create_place(request.user, form.cleaned_data["name"], form.cleaned_data["occurred_at"])
+        except DepositTimeInFuture as error:
+            form.add_error("occurred_at", _time_error_message(error))
+            return self._render(request, place_form=form)
+        except IntegrityError as error:
+            if "unique_place_name_per_saver" not in str(error):
+                raise
+            # Lost a race with a concurrent add of the same name.
+            form.add_error("name", "You already have a place with this name.")
+            return self._render(request, place_form=form)
+        messages.success(request, "Place added.")
+        return redirect("goal_place_create")
+
+    def _render(self, request, goal_form=None, place_form=None):
+        context = {
+            "goal_form": goal_form or GoalForm(saver=request.user),
+            "place_form": place_form
+            or PlaceForm(saver=request.user, prefix=self.PLACE_PREFIX),
+        }
+        return render(request, "ledger/goal_place_create.html", context)
 
 
 class MoneyChangeView(SaverRequiredMixin, View):
@@ -290,9 +324,6 @@ class GoalCloseView(SaverRequiredMixin, View):
         return render(request, "ledger/goal_close.html", context)
 
 
-PLACE_IN_USE_NOTICE = "This place still holds money, so it cannot be retired."
-
-
 class DepositLookupView(SaverRequiredMixin, View):
     http_method_names = ["get"]
 
@@ -330,7 +361,6 @@ def _place_rows(saver) -> list[dict]:
             "name": place.name,
             "total": to_decimal(place.total_minor),
             "retired": place.retired_at is not None,
-            # Display only; retire_place re-checks the total under lock.
             "retirable": place.total_minor == 0,
         }
         for place in places_with_totals(saver)
@@ -338,59 +368,82 @@ def _place_rows(saver) -> list[dict]:
 
 
 class PlacesView(SaverRequiredMixin, View):
-    http_method_names = ["get", "post"]
+    http_method_names = ["get"]
 
     def get(self, request, *args, **kwargs):
-        return self._render(request, PlaceForm(saver=request.user))
-
-    def post(self, request, *args, **kwargs):
-        form = PlaceForm(request.POST, saver=request.user)
-        if not form.is_valid():
-            return self._render(request, form)
-        try:
-            create_place(request.user, form.cleaned_data["name"])
-        except IntegrityError as error:
-            if "unique_place_name_per_saver" not in str(error):
-                raise
-            # Lost a race with a concurrent add of the same name.
-            form.add_error("name", "You already have a place with this name.")
-            return self._render(request, form)
-        messages.success(request, "Place added.")
-        return redirect("places")
-
-    def _render(self, request, form):
-        context = {"form": form, "place_rows": _place_rows(request.user)}
+        context = {"place_rows": _place_rows(request.user)}
         return render(request, "ledger/places.html", context)
 
 
-class PlaceRetireView(SaverRequiredMixin, View):
-    http_method_names = ["post"]
+class PlaceStatusChangeView(SaverRequiredMixin, View):
+    """Confirmation page for retiring or reactivating a place; subclasses name the change."""
+
+    http_method_names = ["get", "post"]
+    retiring: bool
+    form_class: type[PlaceRetireForm] | type[PlaceReactivateForm]
+    url_name: str
+    action_label: str
+    success_message: str
+
+    def change_place(self, saver, pk, occurred_at):
+        raise NotImplementedError
+
+    def get(self, request, pk, *args, **kwargs):
+        return self._render_confirmation(request, pk)
 
     def post(self, request, pk, *args, **kwargs):
+        form = self.form_class(request.POST)
+        if not form.is_valid():
+            return self._render_confirmation(request, pk, form)
         try:
-            retire_place(request.user, pk)
+            self.change_place(request.user, pk, form.cleaned_data["occurred_at"])
         except PlaceNotFound:
             raise Http404 from None
         except PlaceNotEmpty:
-            messages.error(request, PLACE_IN_USE_NOTICE)
-            return redirect("places")
-        except EntryTimeTooEarly as error:
-            messages.error(request, str(error))
-            return redirect("places")
-        messages.success(request, "Place retired.")
+            # Re-read so the refusal reflects the balance now stored, not the one the page showed.
+            return self._render_confirmation(request, pk)
+        except (DepositTimeInFuture, EntryTimeTooEarly) as error:
+            form.add_error("occurred_at", _time_error_message(error))
+            return self._render_confirmation(request, pk, form)
+        messages.success(request, self.success_message)
         return redirect("places")
 
+    def _render_confirmation(self, request, pk, form=None):
+        found = place_for_status_change(request.user, pk, retiring=self.retiring)
+        if found is None:
+            raise Http404
+        place, balance_minor = found
+        context = {
+            "place": place,
+            "balance": to_decimal(balance_minor),
+            "retiring": self.retiring,
+            "can_change": not self.retiring or balance_minor == 0,
+            "action_label": self.action_label,
+            "action_url": reverse(self.url_name, args=[place.pk]),
+            "form": form if form is not None else self.form_class(),
+        }
+        return render(request, "ledger/place_status_change.html", context)
 
-class PlaceReactivateView(SaverRequiredMixin, View):
-    http_method_names = ["post"]
 
-    def post(self, request, pk, *args, **kwargs):
-        try:
-            reactivate_place(request.user, pk)
-        except PlaceNotFound:
-            raise Http404 from None
-        except EntryTimeTooEarly as error:
-            messages.error(request, str(error))
-            return redirect("places")
-        messages.success(request, "Place reactivated.")
-        return redirect("places")
+class PlaceRetireView(PlaceStatusChangeView):
+    retiring = True
+    form_class = PlaceRetireForm
+    url_name = "place_retire"
+    action_label = "Retire"
+    success_message = "Place retired."
+
+    def change_place(self, saver, pk, occurred_at):
+        retire_place(saver, pk, occurred_at)
+
+
+class PlaceReactivateView(PlaceStatusChangeView):
+    retiring = False
+    form_class = PlaceReactivateForm
+    url_name = "place_reactivate"
+    action_label = "Reactivate"
+    success_message = "Place reactivated."
+
+    def change_place(self, saver, pk, occurred_at):
+        reactivate_place(saver, pk, occurred_at)
+
+

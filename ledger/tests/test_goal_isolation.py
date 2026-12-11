@@ -34,7 +34,7 @@ class GoalIsolationTests(TestCase):
 
     def _post(self, name):
         return self.client.post(
-            reverse('goal_create'), {'name': name, **time_fields(field='created_at')},
+            reverse('goal_place_create'), {'name': name, **time_fields(field='created_at')},
         )
 
     def test_another_saver_home_does_not_show_a_goal_name_balance_or_total(self):
@@ -95,14 +95,14 @@ class GoalIsolationTests(TestCase):
         self.client.force_login(self.admin_user)
 
         self.assertEqual(self.client.get(reverse('home')).status_code, 403)
-        self.assertEqual(self.client.get(reverse('goal_create')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('goal_place_create')).status_code, 403)
         response = self._post('Admin Goal')
 
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Goal.objects.exists())
 
     def test_anonymous_requests_to_home_and_goal_creation_redirect_to_login(self):
-        for name in ('home', 'goal_create'):
+        for name in ('home', 'goal_place_create'):
             with self.subTest(page=name):
                 login_redirect = f'{reverse("login")}?next={reverse(name)}'
 
@@ -112,7 +112,7 @@ class GoalIsolationTests(TestCase):
 
         self.assertRedirects(
             self._post('Anonymous Goal'),
-            f'{reverse("login")}?next={reverse("goal_create")}',
+            f'{reverse("login")}?next={reverse("goal_place_create")}',
             fetch_redirect_response=False,
         )
         self.assertFalse(Goal.objects.exists())

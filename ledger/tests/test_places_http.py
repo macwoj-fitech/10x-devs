@@ -1,22 +1,24 @@
-from datetime import UTC, datetime, timedelta
-from unittest import mock
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
-from django.utils import timezone
 
-from ledger.models import Place, PlaceStatusEvent, Transaction
-from ledger.places import create_place, retire_place
-from ledger.tests.support import create_goal, make_entry, make_place
+from ledger import goals
+from ledger.models import Place, Transaction
+from ledger.places import retire_place
+from ledger.tests.support import create_goal, fixture_now, make_entry, make_place, time_fields
 
 User = get_user_model()
+
+
+def days_ago(days: int):
+    return fixture_now() - timedelta(days=days)
 
 
 class PlacesPageTests(TestCase):
     def setUp(self):
         self.saver = User.objects.create_user(username='places-page-saver', password='unused')
-        self.other = User.objects.create_user(username='places-page-other', password='unused')
         self.client.force_login(self.saver)
 
     def test_empty_page_says_there_are_no_places(self):
@@ -24,100 +26,240 @@ class PlacesPageTests(TestCase):
 
         self.assertContains(response, 'You have no places yet.')
 
-    def test_added_places_are_listed_in_creation_order(self):
-        self.client.post(reverse('places'), {'name': 'Wallet'})
-        response = self.client.post(reverse('places'), {'name': 'Bank'}, follow=True)
+    def test_places_are_listed_with_status_links_and_no_add_form(self):
+        make_place(self.saver, 'Wallet')
+        old = make_place(self.saver, 'Old card')
+        retire_place(self.saver, old.pk, days_ago(1))
+
+        response = self.client.get(reverse('places'))
 
         content = response.content.decode()
-        self.assertContains(response, 'Place added.')
-        self.assertLess(content.index('Wallet'), content.index('Bank'))
+        self.assertLess(content.index('Wallet'), content.index('Old card'))
+        self.assertContains(response, 'Retire')
+        self.assertContains(response, f'href="{reverse("place_reactivate", args=[old.pk])}"')
+        self.assertNotContains(response, 'name="name"')
+        self.assertNotContains(response, 'Add place')
 
-    def test_duplicate_name_in_a_different_case_is_refused(self):
-        create_place(self.saver, 'Bank')
+    def test_the_page_no_longer_accepts_place_posts(self):
+        response = self.client.post(reverse('places'), {'name': 'Sneaky'})
 
-        response = self.client.post(reverse('places'), {'name': 'BANK'})
+        self.assertEqual(response.status_code, 405)
+        self.assertFalse(Place.objects.filter(name='Sneaky').exists())
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'You already have a place with this name.')
-        self.assertEqual(Place.objects.filter(saver=self.saver).count(), 1)
+    def test_anonymous_visitors_are_sent_to_login(self):
+        self.client.logout()
+        place = make_place(self.saver, 'Bank')
 
-    def test_retire_is_refused_while_money_is_held_and_the_place_stays_active(self):
-        place = create_place(self.saver, 'Bank')
-        goal = create_goal(self.saver, 'Holiday', 0)
+        for name, args in (
+            ('places', []),
+            ('place_retire', [place.pk]),
+            ('place_reactivate', [place.pk]),
+        ):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name, args=args))
+
+                self.assertEqual(response.status_code, 302)
+                self.assertIn(reverse('login'), response['Location'])
+
+
+class PlaceStatusPagesTests(TestCase):
+    def setUp(self):
+        self.saver = User.objects.create_user(username='status-saver', password='unused')
+        self.other = User.objects.create_user(username='status-other', password='unused')
+        self.client.force_login(self.saver)
+
+    def _retire(self, place, when=None):
+        return self.client.post(reverse('place_retire', args=[place.pk]), time_fields(when))
+
+    def _reactivate(self, place, when=None):
+        return self.client.post(reverse('place_reactivate', args=[place.pk]), time_fields(when))
+
+    def _put_money(self, place, amount_minor=300):
+        goal = create_goal(self.saver, 'Holiday')
         make_entry(
-            goal=goal, place=place, kind=Transaction.Kind.DEPOSIT, amount_minor=300,
+            goal=goal, place=place, kind=Transaction.Kind.DEPOSIT, amount_minor=amount_minor,
         )
+        return goal
 
-        response = self.client.post(reverse('place_retire', args=[place.pk]), follow=True)
+    def _retired_place(self, name='Cash', retired_days_ago=2):
+        place = make_place(self.saver, name)
+        retire_place(self.saver, place.pk, days_ago(retired_days_ago))
+        return place
 
-        self.assertRedirects(response, reverse('places'))
-        self.assertContains(response, 'This place still holds money, so it cannot be retired.')
-        self.assertContains(response, '3.00')
-        place.refresh_from_db()
-        self.assertIsNone(place.retired_at)
-
-    def test_retire_in_the_minute_the_place_opened_is_refused_with_a_message(self):
-        opened = datetime(2025, 6, 1, 12, 0, tzinfo=UTC)
-        place = make_place(self.saver, 'Cash', opened_at=opened)
-
-        with mock.patch('django.utils.timezone.now', return_value=opened):
-            response = self.client.post(reverse('place_retire', args=[place.pk]), follow=True)
-
-        self.assertContains(
-            response, 'The time must be later than the last status change of Cash.',
-        )
-        place.refresh_from_db()
-        self.assertIsNone(place.retired_at)
-
-    def test_retire_then_reactivate_moves_the_place_between_states(self):
+    def test_the_retire_page_shows_the_place_its_balance_and_the_retiring_label(self):
         place = make_place(self.saver, 'Cash')
 
-        retired = self.client.post(reverse('place_retire', args=[place.pk]), follow=True)
+        response = self.client.get(reverse('place_retire', args=[place.pk]))
 
-        self.assertContains(retired, 'Place retired.')
-        self.assertContains(retired, 'Retired')
+        self.assertContains(response, 'Cash')
+        self.assertContains(response, 'Balance: 0.00')
+        self.assertContains(response, 'Retiring date and time')
+        self.assertContains(response, 'Times are Polish local time.')
+        self.assertNotContains(response, 'Reactivating date and time')
+
+    def test_the_reactivate_page_shows_the_place_its_balance_and_the_reactivating_label(self):
+        place = self._retired_place()
+
+        response = self.client.get(reverse('place_reactivate', args=[place.pk]))
+
+        self.assertContains(response, 'Cash')
+        self.assertContains(response, 'Balance: 0.00')
+        self.assertContains(response, 'Reactivating date and time')
+        self.assertNotContains(response, 'Retiring date and time')
+
+    def test_retiring_with_a_typed_time_redirects_to_places_and_stores_the_time(self):
+        place = make_place(self.saver, 'Cash')
+        typed = days_ago(1)
+
+        response = self._retire(place, typed)
+
+        self.assertRedirects(response, reverse('places'), fetch_redirect_response=False)
+        self.assertContains(self.client.get(reverse('places')), 'Place retired.')
         place.refresh_from_db()
-        self.assertIsNotNone(place.retired_at)
-        # Reactivating in the same minute as retiring is refused by design; move the retirement back
-        # a day so this flow does not depend on how fast the two requests run.
-        earlier = timezone.now() - timedelta(days=1)
-        PlaceStatusEvent.objects.filter(place=place, kind=PlaceStatusEvent.Kind.RETIRED).update(
-            occurred_at=earlier,
-        )
-        Place.objects.filter(pk=place.pk).update(retired_at=earlier)
+        self.assertEqual(place.retired_at, typed)
 
-        reactivated = self.client.post(
-            reverse('place_reactivate', args=[place.pk]), follow=True,
-        )
+    def test_reactivating_with_a_typed_time_redirects_to_places_and_clears_the_retirement(self):
+        place = self._retired_place(retired_days_ago=2)
 
-        self.assertContains(reactivated, 'Place reactivated.')
-        self.assertNotContains(reactivated, 'Retired')
+        response = self._reactivate(place, days_ago(1))
+
+        self.assertRedirects(response, reverse('places'), fetch_redirect_response=False)
+        self.assertContains(self.client.get(reverse('places')), 'Place reactivated.')
         place.refresh_from_db()
         self.assertIsNone(place.retired_at)
 
-    def test_another_savers_places_return_404_and_are_left_unchanged(self):
-        active = create_place(self.other, 'Theirs')
-        retired = make_place(self.other, 'Old theirs')
-        retire_place(self.other, retired.pk)
+    def test_a_blank_time_is_refused_on_the_field_and_the_page_is_shown_again(self):
+        place = make_place(self.saver, 'Cash')
+        retired = self._retired_place('Old')
+
+        retire = self.client.post(reverse('place_retire', args=[place.pk]), {})
+        reactivate = self.client.post(reverse('place_reactivate', args=[retired.pk]), {})
+
+        for response in (retire, reactivate):
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                response.context['form'].errors['occurred_at'], ['Enter the date and time.'],
+            )
+        place.refresh_from_db()
+        retired.refresh_from_db()
+        self.assertIsNone(place.retired_at)
+        self.assertIsNotNone(retired.retired_at)
+
+    def test_a_future_time_is_refused_on_the_field(self):
+        place = make_place(self.saver, 'Cash')
+        retired = self._retired_place('Old')
+        future = fixture_now() + timedelta(days=1)
+
+        responses = (self._retire(place, future), self._reactivate(retired, future))
+
+        for response in responses:
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                response.context['form'].errors['occurred_at'],
+                ['The time cannot be in the future.'],
+            )
+        place.refresh_from_db()
+        retired.refresh_from_db()
+        self.assertIsNone(place.retired_at)
+        self.assertIsNotNone(retired.retired_at)
+
+    def test_a_time_equal_to_the_previous_status_change_is_refused_on_the_field(self):
+        opened = days_ago(3)
+        place = make_place(self.saver, 'Cash', opened_at=opened)
+        retired = self._retired_place('Old', retired_days_ago=2)
+
+        retire = self._retire(place, opened)
+        reactivate = self._reactivate(retired, days_ago(2))
 
         self.assertEqual(
-            self.client.post(reverse('place_retire', args=[active.pk])).status_code, 404,
+            retire.context['form'].errors['occurred_at'],
+            ['The time must be later than the last status change of Cash.'],
         )
         self.assertEqual(
-            self.client.post(reverse('place_reactivate', args=[retired.pk])).status_code, 404,
+            reactivate.context['form'].errors['occurred_at'],
+            ['The time must be later than the last status change of Old.'],
         )
+        place.refresh_from_db()
+        self.assertIsNone(place.retired_at)
+
+    def test_a_retire_earlier_than_the_places_latest_entry_is_refused_on_the_field(self):
+        place = make_place(self.saver, 'Wallet', opened_at=days_ago(10))
+        goal = create_goal(self.saver, 'Trip')
+        goals.apply_movements(
+            self.saver, {goal.pk: goals.Movement(place.pk, 100)}, {}, days_ago(8),
+        )
+        goals.apply_movements(
+            self.saver, {}, {goal.pk: goals.Movement(place.pk, 100)}, days_ago(7),
+        )
+
+        response = self._retire(place, days_ago(9))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['form'].errors['occurred_at'],
+            ['The time cannot be earlier than the latest entry in Wallet.'],
+        )
+        place.refresh_from_db()
+        self.assertIsNone(place.retired_at)
+        self.assertRedirects(
+            self._retire(place, days_ago(7)), reverse('places'), fetch_redirect_response=False,
+        )
+
+    def test_a_retire_with_money_is_refused_and_shows_no_form(self):
+        place = make_place(self.saver, 'Bank')
+        self._put_money(place)
+
+        page = self.client.get(reverse('place_retire', args=[place.pk]))
+        post = self._retire(place)
+
+        for response in (page, post):
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, 'Balance: 3.00')
+            self.assertContains(
+                response, 'This place still holds money, so it cannot be retired.',
+            )
+            self.assertNotContains(response, 'Retiring date and time')
+        place.refresh_from_db()
+        self.assertIsNone(place.retired_at)
+
+    def test_the_places_list_disables_retire_for_a_place_that_holds_money(self):
+        funded = make_place(self.saver, 'Bank')
+        empty = make_place(self.saver, 'Wallet')
+        self._put_money(funded)
+
+        response = self.client.get(reverse('places'))
+
+        self.assertContains(response, f'href="{reverse("place_retire", args=[empty.pk])}"')
+        self.assertNotContains(response, f'href="{reverse("place_retire", args=[funded.pk])}"')
+        self.assertContains(response, 'disabled>Retire</button>', count=1)
+
+    def test_another_savers_place_returns_404_on_get_and_post_and_is_left_unchanged(self):
+        active = make_place(self.other, 'Theirs')
+        retired = make_place(self.other, 'Old theirs')
+        retire_place(self.other, retired.pk, days_ago(2))
+
+        for name, place, post in (
+            ('place_retire', active, self._retire),
+            ('place_reactivate', retired, self._reactivate),
+        ):
+            with self.subTest(page=name):
+                self.assertEqual(
+                    self.client.get(reverse(name, args=[place.pk])).status_code, 404,
+                )
+                self.assertEqual(post(place, days_ago(1)).status_code, 404)
         active.refresh_from_db()
         retired.refresh_from_db()
         self.assertIsNone(active.retired_at)
         self.assertIsNotNone(retired.retired_at)
 
-    def test_anonymous_visitors_are_sent_to_login_and_create_nothing(self):
-        self.client.logout()
+    def test_retiring_a_retired_place_and_reactivating_an_active_one_return_404(self):
+        active = make_place(self.saver, 'Cash')
+        retired = self._retired_place('Old')
 
-        get = self.client.get(reverse('places'))
-        post = self.client.post(reverse('places'), {'name': 'Sneaky'})
-
-        for response in (get, post):
-            self.assertEqual(response.status_code, 302)
-            self.assertIn(reverse('login'), response['Location'])
-        self.assertFalse(Place.objects.filter(name='Sneaky').exists())
+        for page in (
+            reverse('place_retire', args=[retired.pk]),
+            reverse('place_reactivate', args=[active.pk]),
+        ):
+            with self.subTest(page=page):
+                self.assertEqual(self.client.get(page).status_code, 404)
+                self.assertEqual(self.client.post(page, time_fields()).status_code, 404)

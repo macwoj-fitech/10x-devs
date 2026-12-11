@@ -9,7 +9,7 @@ from django.urls import reverse
 
 from ledger import goals
 from ledger.admin_identity import sync_admin_account
-from ledger.forms import GoalForm
+from ledger.forms import GoalForm, PlaceForm
 from ledger.goals import goals_with_balances
 from ledger.models import Goal
 from ledger.places import retire_place
@@ -42,7 +42,7 @@ class HomeGoalsTests(TestCase):
 
     def _post(self, name, when=None):
         return self.client.post(
-            reverse('goal_create'), {'name': name, **time_fields(when, field='created_at')},
+            reverse('goal_place_create'), {'name': name, **time_fields(when, field='created_at')},
         )
 
     def test_the_home_page_lists_goals_without_money_or_creation_forms(self):
@@ -87,10 +87,10 @@ class HomeGoalsTests(TestCase):
     def test_a_valid_post_creates_the_goal_and_redirects_back_with_a_notice(self):
         response = self._post('Holiday')
 
-        self.assertRedirects(response, reverse('goal_create'), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse('goal_place_create'), fetch_redirect_response=False)
         [holiday] = goals_with_balances(self.saver)
         self.assertEqual(holiday.balance_minor, 0)
-        self.assertContains(self.client.get(reverse('goal_create')), 'Goal created.')
+        self.assertContains(self.client.get(reverse('goal_place_create')), 'Goal created.')
         home = self.client.get(reverse('home'))
         self.assertContains(home, '<td>Holiday</td>')
         self.assertContains(home, '<td>0.00</td>')
@@ -101,19 +101,27 @@ class HomeGoalsTests(TestCase):
         response = self._post('')
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn('name', response.context['form'].errors)
+        self.assertIn('name', response.context['goal_form'].errors)
         self.assertEqual(Goal.objects.filter(saver=self.saver).count(), 1)
         self.assertContains(self.client.get(reverse('home')), '<td>12.50</td>')
 
-    def test_the_creation_page_renders_the_form_and_a_back_link_to_goals(self):
-        response = self.client.get(reverse('goal_create'))
+    def test_the_creation_page_renders_both_forms_and_a_back_link_to_goals(self):
+        response = self.client.get(reverse('goal_place_create'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertIsInstance(response.context['form'], GoalForm)
+        self.assertIsInstance(response.context['goal_form'], GoalForm)
+        self.assertIsInstance(response.context['place_form'], PlaceForm)
         self.assertContains(response, 'Back to goals')
 
+    def test_the_home_button_reads_add_goal_place_and_leads_to_the_page(self):
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, 'Add goal/place')
+        self.assertContains(response, f'href="{reverse("goal_place_create")}"')
+        self.assertNotContains(response, 'Create a goal')
+
     def test_the_creation_page_asks_for_a_name_and_a_creation_time_only(self):
-        response = self.client.get(reverse('goal_create'))
+        response = self.client.get(reverse('goal_place_create'))
 
         self.assertContains(response, 'Creation date and time')
         self.assertContains(response, 'Times are Polish local time.')
@@ -128,12 +136,14 @@ class HomeGoalsTests(TestCase):
         self.assertEqual(Goal.objects.get(name='Holiday').created_at, typed)
 
     def test_a_blank_or_future_creation_time_is_refused_on_the_time_field(self):
-        blank = self.client.post(reverse('goal_create'), {'name': 'Holiday'})
+        blank = self.client.post(reverse('goal_place_create'), {'name': 'Holiday'})
         future = self._post('Holiday', fixture_now() + timedelta(days=1))
 
-        self.assertEqual(blank.context['form'].errors['created_at'], ['Enter the date and time.'])
         self.assertEqual(
-            future.context['form'].errors['created_at'], ['The time cannot be in the future.'],
+            blank.context['goal_form'].errors['created_at'], ['Enter the date and time.'],
+        )
+        self.assertEqual(
+            future.context['goal_form'].errors['created_at'], ['The time cannot be in the future.'],
         )
         self.assertFalse(Goal.objects.filter(saver=self.saver).exists())
 
@@ -156,7 +166,7 @@ class HomeGoalsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(
             'You already have a goal with this name.',
-            response.context['form'].errors['name'],
+            response.context['goal_form'].errors['name'],
         )
         self.assertEqual(Goal.objects.filter(saver=self.saver).count(), 1)
 
@@ -172,7 +182,7 @@ class HomeGoalsTests(TestCase):
         other = User.objects.create_user(username='forged-other', password='unused')
 
         self.client.post(
-            reverse('goal_create'),
+            reverse('goal_place_create'),
             {'name': 'Holiday', 'saver': other.pk, **time_fields(field='created_at')},
         )
 
@@ -203,7 +213,7 @@ class HomeGoalsTests(TestCase):
 
         positions = [
             content.index('Total: 12.50'),
-            content.index(f'href="{reverse("goal_create")}"'),
+            content.index(f'href="{reverse("goal_place_create")}"'),
             content.index(f'href="{reverse("money_change")}"'),
             content.index(f'action="{reverse("logout")}"'),
             content.index(f'href="{reverse("password_change")}"'),
@@ -263,7 +273,7 @@ class HomeGoalsTests(TestCase):
         bank = self.bank
         old = make_place(self.saver, 'Old card')
         create_goal(self.saver, 'Holiday', 1250, place=bank)
-        retire_place(self.saver, old.pk)
+        retire_place(self.saver, old.pk, fixture_now())
 
         response = self.client.get(reverse('home'))
 

@@ -9,7 +9,7 @@ from ledger.accounts import delete_saver_account
 from ledger.admin_identity import sync_admin_account
 from ledger.models import Goal, Place, PlaceStatusEvent, Transaction
 from ledger.places import create_place, retire_place
-from ledger.tests.support import apply_movements, create_goal, make_entry
+from ledger.tests.support import apply_movements, create_goal, make_entry, make_place
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
 
 User = get_user_model()
@@ -66,8 +66,8 @@ class DeleteSaverAccountTests(TestCase):
         )
 
     def test_removes_saver_places_including_ones_that_held_money(self):
-        place = create_place(self.saver, 'Bank')
-        kept = create_place(self.other_saver, 'Bank')
+        place = make_place(self.saver, 'Bank')
+        kept = make_place(self.other_saver, 'Bank')
         goal = create_goal(self.saver, 'Funded', 0)
         make_entry(
             goal=goal, place=place, kind=Transaction.Kind.DEPOSIT, amount_minor=500,

@@ -157,7 +157,7 @@ class PlacedFeeTests(TestCase):
 
     def test_a_retired_place_refuses_a_fee(self):
         create_goal(self.saver, 'In cash', 1000, place=self.cash)
-        retire_place(self.saver, self.bank.pk)
+        retire_place(self.saver, self.bank.pk, fixture_now())
 
         with self.assertRaises(FeeRejected) as rejected:
             goals.apply_fee(self.saver, self.bank.pk, 10, fixture_now())

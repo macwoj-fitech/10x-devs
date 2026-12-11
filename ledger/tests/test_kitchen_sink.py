@@ -47,7 +47,7 @@ class KitchenSinkTests(TestCase):
         content = response.content.decode()
         positions = [
             content.index(label)
-            for label in ("Create a goal", "Record money change", "Sign out", "Change password")
+            for label in ("Add goal/place", "Record money change", "Sign out", "Change password")
         ]
         self.assertEqual(positions, sorted(positions))
 

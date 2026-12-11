@@ -1,0 +1,38 @@
+{% extends "ledger/base.html" %}
+
+{% block title %}Add goal/place{% endblock %}
+
+{% block content %}
+<h1 class="page-header">Add goal/place <span class="muted">Times are Polish local time.</span></h1>
+<div class="card">
+<h2>New goal</h2>
+<form method="post" action="{% url 'goal_place_create' %}">
+  {% csrf_token %}
+  {% for error in goal_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
+  {% for field in goal_form %}
+  <div class="field">
+    {{ field.label_tag }}
+    {{ field }}
+    {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+  </div>
+  {% endfor %}
+  <button type="submit" class="btn">Create goal</button>
+</form>
+</div>
+<div class="card">
+<h2>New place</h2>
+<form method="post" action="{% url 'goal_place_create' %}">
+  {% csrf_token %}
+  {% for error in place_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
+  {% for field in place_form %}
+  <div class="field">
+    {{ field.label_tag }}
+    {{ field }}
+    {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+  </div>
+  {% endfor %}
+  <button type="submit" name="add_place" value="1" class="btn">Add place</button>
+</form>
+</div>
+<p><a class="btn" href="{% url 'home' %}">Back to goals</a></p>
+{% endblock %}

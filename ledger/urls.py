@@ -5,7 +5,7 @@ from ledger.views import (
     DepositLookupView,
     EntryView,
     GoalCloseView,
-    GoalCreateView,
+    GoalPlaceCreateView,
     HomeView,
     MoneyChangeView,
     MovementsView,
@@ -20,7 +20,7 @@ from ledger.views import (
 
 urlpatterns = [
     path("", HomeView.as_view(), name="home"),
-    path("goals/new/", GoalCreateView.as_view(), name="goal_create"),
+    path("goals-places/new/", GoalPlaceCreateView.as_view(), name="goal_place_create"),
     path("money/", MoneyChangeView.as_view(), name="money_change"),
     path("movements/", MovementsView.as_view(), name="movements"),
     path("entries/", EntryView.as_view(), name="entries"),
