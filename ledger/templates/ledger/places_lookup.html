@@ -1,0 +1,74 @@
+{% extends "ledger/base.html" %}
+
+{% block title %}Places deposit lookup{% endblock %}
+
+{% block content %}
+<h1 class="page-header">Places deposit lookup</h1>
+<p>Times are Polish local time. Shows each place's largest balance on the chosen day and its status at the end of that day.</p>
+
+<div class="card">
+<form method="get" action="{% url 'places_lookup' %}">
+  <input type="hidden" name="status" value="{{ status }}">
+  {% for error in form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
+  <div class="field">
+    {{ form.date.label_tag }}
+    {{ form.date }}
+    {% for error in form.date.errors %}<span class="error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="actions">
+    <button type="submit">Show places</button>
+    <a class="btn" href="{{ today_url }}">Set to today</a>
+  </div>
+</form>
+</div>
+
+<div class="actions is-spaced">
+  {% for link in switch %}
+  <a class="btn" href="{{ link.url }}"{% if link.current %} aria-current="true"{% endif %}>{{ link.label }}</a>
+  {% endfor %}
+</div>
+{% for error in form.status.errors %}<p class="error">{{ error }}</p>{% endfor %}
+
+{% if valid %}
+{% if rows %}
+<div class="card">
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>Place</th><th>Date largest balance</th>
+      {% if is_today %}<th>Current balance</th>{% endif %}
+      <th>Status</th>
+      {% if is_today %}<th class="col-action">Retire</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.name }}</td>
+      <td>{% if row.largest is None %}—{% else %}{{ row.largest }}{% endif %}</td>
+      {% if is_today %}<td>{{ row.balance }}</td>{% endif %}
+      <td>{% if row.retired %}Inactive{% else %}Active{% endif %}</td>
+      {% if is_today %}
+      <td>
+        {% if row.retired %}
+        <a class="btn" href="{% url 'place_reactivate' row.pk %}">Reactivate</a>
+        {% elif row.retirable %}
+        <a class="btn" href="{% url 'place_retire' row.pk %}">Retire</a>
+        {% else %}
+        <button type="button" class="btn" disabled>Retire</button>
+        {% endif %}
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% elif has_places %}
+<div class="card"><p>No places match this filter.</p></div>
+{% else %}
+<div class="card"><p>You have no places yet. <a href="{% url 'goal_place_create' %}">Add goal/place</a></p></div>
+{% endif %}
+{% endif %}
+<p><a class="btn" href="{% url 'home' %}">Back to goals</a></p>
+{% endblock %}

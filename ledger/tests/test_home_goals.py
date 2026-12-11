@@ -214,9 +214,10 @@ class HomeGoalsTests(TestCase):
         positions = [
             content.index('Total: 12.50'),
             content.index(f'href="{reverse("goal_place_create")}"'),
+            content.index(f'href="{reverse("places_lookup")}"'),
             content.index(f'href="{reverse("money_change")}"'),
-            content.index(f'action="{reverse("logout")}"'),
             content.index(f'href="{reverse("password_change")}"'),
+            content.index(f'action="{reverse("logout")}"'),
         ]
         self.assertEqual(positions, sorted(positions))
 

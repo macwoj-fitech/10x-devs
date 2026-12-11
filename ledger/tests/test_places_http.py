@@ -21,17 +21,12 @@ class PlacesPageTests(TestCase):
         self.saver = User.objects.create_user(username='places-page-saver', password='unused')
         self.client.force_login(self.saver)
 
-    def test_empty_page_says_there_are_no_places(self):
-        response = self.client.get(reverse('places'))
-
-        self.assertContains(response, 'You have no places yet.')
-
     def test_places_are_listed_with_status_links_and_no_add_form(self):
         make_place(self.saver, 'Wallet')
         old = make_place(self.saver, 'Old card')
         retire_place(self.saver, old.pk, days_ago(1))
 
-        response = self.client.get(reverse('places'))
+        response = self.client.get(reverse('places_lookup'))
 
         content = response.content.decode()
         self.assertLess(content.index('Wallet'), content.index('Old card'))
@@ -40,8 +35,8 @@ class PlacesPageTests(TestCase):
         self.assertNotContains(response, 'name="name"')
         self.assertNotContains(response, 'Add place')
 
-    def test_the_page_no_longer_accepts_place_posts(self):
-        response = self.client.post(reverse('places'), {'name': 'Sneaky'})
+    def test_the_page_does_not_accept_place_posts(self):
+        response = self.client.post(reverse('places_lookup'), {'name': 'Sneaky'})
 
         self.assertEqual(response.status_code, 405)
         self.assertFalse(Place.objects.filter(name='Sneaky').exists())
@@ -51,7 +46,7 @@ class PlacesPageTests(TestCase):
         place = make_place(self.saver, 'Bank')
 
         for name, args in (
-            ('places', []),
+            ('places_lookup', []),
             ('place_retire', [place.pk]),
             ('place_reactivate', [place.pk]),
         ):
@@ -107,24 +102,24 @@ class PlaceStatusPagesTests(TestCase):
         self.assertContains(response, 'Reactivating date and time')
         self.assertNotContains(response, 'Retiring date and time')
 
-    def test_retiring_with_a_typed_time_redirects_to_places_and_stores_the_time(self):
+    def test_retiring_with_a_typed_time_redirects_to_the_lookup_and_stores_the_time(self):
         place = make_place(self.saver, 'Cash')
         typed = days_ago(1)
 
         response = self._retire(place, typed)
 
-        self.assertRedirects(response, reverse('places'), fetch_redirect_response=False)
-        self.assertContains(self.client.get(reverse('places')), 'Place retired.')
+        self.assertRedirects(response, reverse('places_lookup'), fetch_redirect_response=False)
+        self.assertContains(self.client.get(reverse('places_lookup')), 'Place retired.')
         place.refresh_from_db()
         self.assertEqual(place.retired_at, typed)
 
-    def test_reactivating_with_a_typed_time_redirects_to_places_and_clears_the_retirement(self):
+    def test_reactivating_with_a_typed_time_redirects_to_the_lookup_and_clears_retirement(self):
         place = self._retired_place(retired_days_ago=2)
 
         response = self._reactivate(place, days_ago(1))
 
-        self.assertRedirects(response, reverse('places'), fetch_redirect_response=False)
-        self.assertContains(self.client.get(reverse('places')), 'Place reactivated.')
+        self.assertRedirects(response, reverse('places_lookup'), fetch_redirect_response=False)
+        self.assertContains(self.client.get(reverse('places_lookup')), 'Place reactivated.')
         place.refresh_from_db()
         self.assertIsNone(place.retired_at)
 
@@ -202,7 +197,8 @@ class PlaceStatusPagesTests(TestCase):
         place.refresh_from_db()
         self.assertIsNone(place.retired_at)
         self.assertRedirects(
-            self._retire(place, days_ago(7)), reverse('places'), fetch_redirect_response=False,
+            self._retire(place, days_ago(7)), reverse('places_lookup'),
+            fetch_redirect_response=False,
         )
 
     def test_a_retire_with_money_is_refused_and_shows_no_form(self):
@@ -222,16 +218,18 @@ class PlaceStatusPagesTests(TestCase):
         place.refresh_from_db()
         self.assertIsNone(place.retired_at)
 
-    def test_the_places_list_disables_retire_for_a_place_that_holds_money(self):
+    def test_the_lookup_disables_retire_for_a_place_that_holds_money(self):
         funded = make_place(self.saver, 'Bank')
         empty = make_place(self.saver, 'Wallet')
         self._put_money(funded)
 
-        response = self.client.get(reverse('places'))
+        response = self.client.get(reverse('places_lookup'))
 
         self.assertContains(response, f'href="{reverse("place_retire", args=[empty.pk])}"')
         self.assertNotContains(response, f'href="{reverse("place_retire", args=[funded.pk])}"')
-        self.assertContains(response, 'disabled>Retire</button>', count=1)
+        self.assertContains(
+            response, '<button type="button" class="btn" disabled>Retire</button>', count=1,
+        )
 
     def test_another_savers_place_returns_404_on_get_and_post_and_is_left_unchanged(self):
         active = make_place(self.other, 'Theirs')

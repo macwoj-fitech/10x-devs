@@ -137,6 +137,10 @@ a {
   gap: var(--space-3);
 }
 
+.actions.is-spaced {
+  margin-bottom: var(--space-3);
+}
+
 .actions form {
   margin: 0;
 }

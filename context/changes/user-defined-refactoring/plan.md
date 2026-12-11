@@ -678,32 +678,32 @@ already archived, so `main` never sees the old plan's Phases 8–11.
 
 #### Automated
 
-- [x] 4.1 Page and service tests pass: `scripts/test.sh ledger.tests.test_goal_creation ledger.tests.test_places_http ledger.tests.test_places ledger.tests.test_home_goals`
-- [x] 4.2 Full suite passes with no stale route names: `scripts/test.sh`
-- [x] 4.3 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 4.1 Page and service tests pass: `scripts/test.sh ledger.tests.test_goal_creation ledger.tests.test_places_http ledger.tests.test_places ledger.tests.test_home_goals` — 5d363a8
+- [x] 4.2 Full suite passes with no stale route names: `scripts/test.sh` — 5d363a8
+- [x] 4.3 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 5d363a8
 
 #### Manual
 
-- [x] 4.4 On a fresh saver, add a place and then a goal from the same page, each with its own typed creation time, and see that a blank time is refused on either form
-- [x] 4.5 Entering the goal form with a duplicate name leaves the place form usable, and vice versa
-- [x] 4.6 Retire a zero-balance place from its confirmation page with a typed time, then reactivate it; a time not later than the previous event and a time earlier than its last entry are refused on the page
-- [x] 4.7 The confirmation page for a place that holds money says it cannot be retired and shows no time field
+- [x] 4.4 On a fresh saver, add a place and then a goal from the same page, each with its own typed creation time, and see that a blank time is refused on either form — 5d363a8
+- [x] 4.5 Entering the goal form with a duplicate name leaves the place form usable, and vice versa — 5d363a8
+- [x] 4.6 Retire a zero-balance place from its confirmation page with a typed time, then reactivate it; a time not later than the previous event and a time earlier than its last entry are refused on the page — 5d363a8
+- [x] 4.7 The confirmation page for a place that holds money says it cannot be retired and shows no time field — 5d363a8
 
 ### Phase 5: Places deposit lookup page
 
 #### Automated
 
-- [ ] 5.1 Lookup reader and page tests pass: `scripts/test.sh ledger.tests.test_places_lookup ledger.tests.test_places_http`
-- [ ] 5.2 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals`
-- [ ] 5.3 Full suite passes with no stale route names: `scripts/test.sh`
-- [ ] 5.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 5.1 Lookup reader and page tests pass: `scripts/test.sh ledger.tests.test_places_lookup ledger.tests.test_places_http`
+- [x] 5.2 Home tests pass: `scripts/test.sh ledger.tests.test_home_goals`
+- [x] 5.3 Full suite passes with no stale route names: `scripts/test.sh`
+- [x] 5.4 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 5.5 Desktop-width screenshot of the page for today (five columns) and for a past date (three columns) with a retired place
-- [ ] 5.6 Typing a past date changes `Date largest balance` and `Status`; "Set to today" restores the five columns
-- [ ] 5.7 The All / Active / Inactive switch narrows the rows on today and on a past date and keeps the typed date
-- [ ] 5.8 Retire and reactivate a place from the Action column, ending back on the lookup page
+- [x] 5.5 Desktop-width screenshot of the page for today (five columns) and for a past date (three columns) with a retired place
+- [x] 5.6 Typing a past date changes `Date largest balance` and `Status`; "Set to today" restores the five columns
+- [x] 5.7 The All / Active / Inactive switch narrows the rows on today and on a past date and keeps the typed date
+- [x] 5.8 Retire and reactivate a place from the Action column, ending back on the lookup page
 
 ### Phase 6: Docs, roadmap wording and full verification
 

@@ -5,11 +5,13 @@ from django.db import IntegrityError
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.http import urlencode
 from django.views.generic import TemplateView, View
 
 from ledger.access import SaverRequiredMixin
 from ledger.forms import (
-    DepositLookupForm,
+    LOOKUP_ALL,
+    LOOKUP_INACTIVE,
     EntryForm,
     GoalCloseForm,
     GoalForm,
@@ -17,6 +19,7 @@ from ledger.forms import (
     PlaceForm,
     PlaceReactivateForm,
     PlaceRetireForm,
+    PlacesLookupForm,
     SaverAuthenticationForm,
 )
 from ledger.goals import (
@@ -41,10 +44,9 @@ from ledger.places import (
     PlaceNotFound,
     active_places,
     create_place,
-    deposit_extremes,
     goal_place_balances,
     place_for_status_change,
-    places_with_totals,
+    places_on_date,
     polish_day_bounds,
     polish_today,
     reactivate_place,
@@ -324,55 +326,64 @@ class GoalCloseView(SaverRequiredMixin, View):
         return render(request, "ledger/goal_close.html", context)
 
 
-class DepositLookupView(SaverRequiredMixin, View):
+class PlacesLookupView(SaverRequiredMixin, View):
     http_method_names = ["get"]
 
     def get(self, request, *args, **kwargs):
         today = polish_today()
-        if request.GET:
-            form = DepositLookupForm(request.GET)
-            day = form.cleaned_data["date"] if form.is_valid() else None
-        else:
-            form = DepositLookupForm(initial={"date": today})
-            day = today
+        data = request.GET.copy()
+        if not any(f"date_{index}" in data for index in range(3)):
+            for index, part in enumerate((today.day, today.month, today.year)):
+                data[f"date_{index}"] = part
+        data.setdefault("status", LOOKUP_ALL)
+        form = PlacesLookupForm(data)
+
+        valid = form.is_valid()
+        day = form.cleaned_data.get("date")
+        status = form.cleaned_data.get("status", LOOKUP_ALL)
         rows = []
-        if day is not None:
+        has_places = True
+        if valid:
             start, end = polish_day_bounds(day)
+            on_date = places_on_date(request.user, start, end)
+            has_places = bool(on_date)
             rows = [
                 {
+                    "pk": row["pk"],
                     "name": row["name"],
+                    "largest": None if row["largest_minor"] is None
+                    else to_decimal(row["largest_minor"]),
+                    "balance": to_decimal(row["balance_minor"]),
                     "retired": row["retired"],
-                    "smallest": to_decimal(row["smallest"]),
-                    "largest": to_decimal(row["largest"]),
+                    "retirable": row["balance_minor"] == 0,
                 }
-                for row in deposit_extremes(request.user, start, end)
+                for row in on_date
+                if status == LOOKUP_ALL or row["retired"] == (status == LOOKUP_INACTIVE)
             ]
-        return render(request, "ledger/deposit_lookup.html", {
+        return render(request, "ledger/places_lookup.html", {
             "form": form,
-            "day": day,
+            "valid": valid,
+            "is_today": day == today,
+            "status": status,
             "rows": rows,
+            "has_places": has_places,
+            "switch": [
+                {
+                    "label": label,
+                    "url": f"{reverse('places_lookup')}?{self._query(day, value)}",
+                    "current": value == status,
+                }
+                for value, label in PlacesLookupForm.base_fields["status"].choices
+            ],
+            "today_url": f"{reverse('places_lookup')}?{urlencode({'status': status})}",
         })
 
-
-def _place_rows(saver) -> list[dict]:
-    return [
-        {
-            "pk": place.pk,
-            "name": place.name,
-            "total": to_decimal(place.total_minor),
-            "retired": place.retired_at is not None,
-            "retirable": place.total_minor == 0,
-        }
-        for place in places_with_totals(saver)
-    ]
-
-
-class PlacesView(SaverRequiredMixin, View):
-    http_method_names = ["get"]
-
-    def get(self, request, *args, **kwargs):
-        context = {"place_rows": _place_rows(request.user)}
-        return render(request, "ledger/places.html", context)
+    @staticmethod
+    def _query(day, status):
+        params = {"status": status}
+        if day is not None:
+            params.update(date_0=day.day, date_1=day.month, date_2=day.year)
+        return urlencode(params)
 
 
 class PlaceStatusChangeView(SaverRequiredMixin, View):
@@ -406,7 +417,7 @@ class PlaceStatusChangeView(SaverRequiredMixin, View):
             form.add_error("occurred_at", _time_error_message(error))
             return self._render_confirmation(request, pk, form)
         messages.success(request, self.success_message)
-        return redirect("places")
+        return redirect("places_lookup")
 
     def _render_confirmation(self, request, pk, form=None):
         found = place_for_status_change(request.user, pk, retiring=self.retiring)

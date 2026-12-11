@@ -2,7 +2,6 @@ from django.contrib.auth.views import LogoutView
 from django.urls import path
 
 from ledger.views import (
-    DepositLookupView,
     EntryView,
     GoalCloseView,
     GoalPlaceCreateView,
@@ -11,7 +10,7 @@ from ledger.views import (
     MovementsView,
     PlaceReactivateView,
     PlaceRetireView,
-    PlacesView,
+    PlacesLookupView,
     SaverLoginView,
     SaverPasswordChangeDoneView,
     SaverPasswordChangeView,
@@ -25,8 +24,7 @@ urlpatterns = [
     path("movements/", MovementsView.as_view(), name="movements"),
     path("entries/", EntryView.as_view(), name="entries"),
     path("goals/<int:pk>/close/", GoalCloseView.as_view(), name="goal_close"),
-    path("deposits/lookup/", DepositLookupView.as_view(), name="deposit_lookup"),
-    path("places/", PlacesView.as_view(), name="places"),
+    path("places/", PlacesLookupView.as_view(), name="places_lookup"),
     path("places/<int:pk>/retire/", PlaceRetireView.as_view(), name="place_retire"),
     path("places/<int:pk>/reactivate/", PlaceReactivateView.as_view(), name="place_reactivate"),
     path("ui/kitchen-sink/", kitchen_sink, name="kitchen-sink"),

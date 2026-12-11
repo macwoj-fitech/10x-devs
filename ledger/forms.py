@@ -9,6 +9,7 @@ from ledger.admin_identity import is_protected_admin
 from ledger.goals import ENTRY_TIME_ZONE, Movement
 from ledger.models import Goal, Place
 from ledger.money import from_decimal
+from ledger.places import polish_today
 
 
 class SaverAuthenticationForm(AuthenticationForm):
@@ -124,8 +125,27 @@ class DateOnlyField(forms.MultiValueField):
             raise forms.ValidationError('Enter a real date.', code='invalid') from None
 
 
-class DepositLookupForm(forms.Form):
+LOOKUP_ALL = 'all'
+LOOKUP_ACTIVE = 'active'
+LOOKUP_INACTIVE = 'inactive'
+
+
+class PlacesLookupForm(forms.Form):
     date = DateOnlyField(label='Date (Polish time)', required=True)
+    status = forms.ChoiceField(
+        choices=[(LOOKUP_ALL, 'All'), (LOOKUP_ACTIVE, 'Active'), (LOOKUP_INACTIVE, 'Inactive')],
+        initial=LOOKUP_ALL,
+        error_messages={
+            'required': 'Choose All, Active or Inactive.',
+            'invalid_choice': 'Choose All, Active or Inactive.',
+        },
+    )
+
+    def clean_date(self):
+        day = self.cleaned_data['date']
+        if day > polish_today():
+            raise forms.ValidationError('The date cannot be in the future.', code='future')
+        return day
 
 
 DEPOSIT_TIME_LABEL = 'Deposit/withdraw date and time'

@@ -2,7 +2,7 @@ from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.db.models import Max, Min, Sum, Value
+from django.db.models import Max, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -89,32 +89,55 @@ def polish_day_bounds(day: date) -> tuple[datetime, datetime]:
     return start, end
 
 
-def deposit_extremes(saver: AbstractBaseUser, start: datetime, end: datetime) -> list[dict]:
-    """Smallest and largest single deposit per place for deposits in [start, end).
+def places_on_date(saver: AbstractBaseUser, start: datetime, end: datetime) -> list[dict]:
+    """Every place opened before `end`, with its largest balance during [start, end).
 
-    Deposits only: starting amounts count, interest, fees and withdrawals do not. Closed goals and
-    retired places are included. Places with no deposit in the range are left out.
+    `largest_minor` is the maximum of the balance carried in before `start` and each running
+    balance after replaying the day's entries (occurred_at, id); None when the place has no entry
+    that day. All entry kinds and closed goals count. `retired` is the status as of `end`;
+    `balance_minor` is the balance now.
     """
-    rows = (
-        Transaction.objects.filter(
-            goal__saver=saver,
-            kind=Transaction.Kind.DEPOSIT,
-            occurred_at__gte=start,
-            occurred_at__lt=end,
-        )
-        .order_by()
-        .values('place_id', 'place__name', 'place__retired_at')
-        .annotate(smallest=Min('amount_minor'), largest=Max('amount_minor'))
-        .order_by('place__name')
+    opened: set[int] = set()
+    retired: dict[int, bool] = {}
+    events = (
+        PlaceStatusEvent.objects.filter(place__saver=saver, occurred_at__lt=end)
+        .order_by('occurred_at', 'id')
+        .values_list('place_id', 'kind')
     )
+    for place_id, kind in events:
+        if kind == PlaceStatusEvent.Kind.OPENED:
+            opened.add(place_id)
+        retired[place_id] = kind == PlaceStatusEvent.Kind.RETIRED
+
+    carried_in = {
+        row['place_id']: row['total']
+        for row in Transaction.objects.filter(goal__saver=saver, occurred_at__lt=start)
+        .order_by()
+        .values('place_id')
+        .annotate(total=Sum('amount_minor'))
+    }
+    largest: dict[int, int] = {}
+    running: dict[int, int] = dict(carried_in)
+    day_entries = (
+        Transaction.objects.filter(goal__saver=saver, occurred_at__gte=start, occurred_at__lt=end)
+        .order_by('occurred_at', 'id')
+        .values_list('place_id', 'amount_minor')
+    )
+    for place_id, amount_minor in day_entries:
+        balance = running.get(place_id, 0) + amount_minor
+        running[place_id] = balance
+        largest[place_id] = max(largest.get(place_id, carried_in.get(place_id, 0)), balance)
+
     return [
         {
-            'name': row['place__name'],
-            'retired': row['place__retired_at'] is not None,
-            'smallest': row['smallest'],
-            'largest': row['largest'],
+            'pk': place.pk,
+            'name': place.name,
+            'largest_minor': largest.get(place.pk),
+            'balance_minor': place.total_minor,
+            'retired': retired[place.pk],
         }
-        for row in rows
+        for place in places_with_totals(saver)
+        if place.pk in opened
     ]
 
 
