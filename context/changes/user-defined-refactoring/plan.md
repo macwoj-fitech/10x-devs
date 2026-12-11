@@ -720,4 +720,4 @@ already archived, so `main` never sees the old plan's Phases 8–11.
 - [x] 6.5 Before merging to `main`: confirm the operator accepts that the auto-deploy resets live data and deletes saver accounts, and the admin will recreate them
 - [x] 6.7 Locally, after `docker compose down -v`, `migrate` builds the schema from `0001_ledger_schema` on an empty database and the admin can sign in — 6cf4ae2
 - [x] 6.8 On a copy of the old schema that was not wiped, `migrate` fails with "table already exists" (the safety net) — 6cf4ae2
-- [ ] 6.9 On the VPS, before merging: the app's tables, including `django_migrations`, are dropped; after the deploy `/healthz` returns 200 and the admin signs in
+- [x] 6.9 On the VPS, before merging: the app's tables, including `django_migrations`, are dropped; after the deploy `/healthz` returns 200 and the admin signs in — tables dropped 2026-12-11 (db_f3541 empty); post-deploy `/healthz` and admin sign-in cannot be verified before the merge, so check them after the deploy (until then the live login returns 500 because the old code runs on an empty database)
