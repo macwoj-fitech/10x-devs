@@ -24,7 +24,7 @@
 </table>
 <p>Total: 1450.00</p>
 <div class="actions">
-  <a class="btn" href="#">Create a goal</a>
+  <a class="btn" href="#">Add goal/place</a>
   <a class="btn" href="#">Record money change</a>
   <button type="button" class="btn">Sign out</button>
   <a class="btn" href="#">Change password</a>
@@ -38,23 +38,23 @@
   <input type="text" value="Holiday">
 </div>
 <div class="field">
-  <label>Starting amount:</label>
-  <input type="text" value="0.00">
+  <label>Creation date and time:</label>
+  <input type="text" value="11-12-2026 09:00">
 </div>
 <button type="button">Create goal</button>
 </div>
 
 <div class="card">
 <h2>Deposit or withdraw</h2>
-<table class="data-table">
+<table class="data-table form-table">
   <thead>
-    <tr><th>Goal</th><th>Balance</th><th>Deposit/Withdraw</th><th>Amount</th></tr>
+    <tr><th>Goal</th><th>Deposit/Withdraw</th><th>Place</th><th>Amount</th></tr>
   </thead>
   <tbody>
     <tr>
-      <td>Car</td>
-      <td>300.00</td>
-      <td><select><option>-</option><option>Deposit</option><option>Withdraw</option></select></td>
+      <td><select><option>Car (balance 300.00)</option><option>Holiday (balance 1450.00)</option></select></td>
+      <td><select><option>Deposit</option><option>Withdraw</option></select></td>
+      <td><select><option>Bank</option><option>Cash</option></select></td>
       <td><input type="text" value="10.00"></td>
     </tr>
   </tbody>
@@ -64,14 +64,18 @@
 
 <div class="card">
 <h2>Add interest or fee</h2>
-<div class="field">
-  <label>Entry type:</label>
-  <select><option>Interest</option><option>Fee</option></select>
-</div>
-<div class="field">
-  <label>Amount:</label>
-  <input type="text" value="5.00">
-</div>
+<table class="data-table form-table">
+  <thead>
+    <tr><th>Interest/Fee</th><th>Place</th><th>Amount</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><select><option>Interest</option><option>Fee</option></select></td>
+      <td><select><option>Bank</option><option>Cash</option></select></td>
+      <td><input type="text" value="5.00"></td>
+    </tr>
+  </tbody>
+</table>
 <button type="button">Apply</button>
 </div>
 
@@ -92,10 +96,18 @@
   <label>Amount:</label>
   <input type="text" class="is-focus">
 </div>
-<div class="field">
-  <label>Entry type:</label>
-  <select class="is-focus"><option>Interest</option><option>Fee</option></select>
-</div>
+<table class="data-table form-table">
+  <thead>
+    <tr><th>Interest/Fee</th><th>Place</th><th>Amount</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><select class="is-focus"><option>Interest</option><option>Fee</option></select></td>
+      <td><select><option>Bank</option><option>Cash</option></select></td>
+      <td><input type="text" class="is-focus"></td>
+    </tr>
+  </tbody>
+</table>
 <button type="button" class="is-focus">Apply</button>
 </div>
 
@@ -105,6 +117,16 @@
   <label>Amount:</label>
   <input type="text" class="is-disabled">
 </div>
+<table class="data-table form-table">
+  <tbody>
+    <tr>
+      <td><select class="is-disabled" disabled><option>Car (balance 300.00)</option></select></td>
+      <td><select class="is-disabled" disabled><option>Deposit</option></select></td>
+      <td><select class="is-disabled" disabled><option>Bank</option></select></td>
+      <td><input type="text" class="is-disabled" disabled></td>
+    </tr>
+  </tbody>
+</table>
 <button type="button" class="is-disabled">Apply</button>
 <div class="actions">
   <button type="button" class="btn" disabled>Record money change</button>
@@ -113,12 +135,13 @@
 
 <div class="card">
 <h2>Error</h2>
-<div class="error">First pick Deposit/Withdraw option and enter a positive amount.</div>
-<table class="data-table">
+<div class="error">The fee is more than the money in this place.</div>
+<table class="data-table form-table">
   <tbody>
     <tr>
-      <td>Car</td>
-      <td><select><option>-</option><option>Deposit</option><option>Withdraw</option></select></td>
+      <td><select><option>Car (balance 300.00)</option><option>Holiday (balance 1450.00)</option></select></td>
+      <td><select><option>Deposit</option><option>Withdraw</option></select></td>
+      <td><select><option>Bank</option><option>Cash</option></select></td>
       <td>
         <input type="text" value="0">
         <span class="error">Amount must be at least 0.01.</span>

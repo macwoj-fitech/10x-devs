@@ -1,11 +1,15 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from ledger.admin_identity import sync_admin_account
 from ledger.forms import EntryForm
-from ledger.goals import create_goal, goals_with_balances
+from ledger.goals import goals_with_balances
 from ledger.models import Transaction
+from ledger.tests.support import create_goal, default_place, make_place, time_fields
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -14,13 +18,58 @@ User = get_user_model()
 
 
 class InterestFormTests(TestCase):
+    def setUp(self):
+        self.saver = User.objects.create_user(username='form-saver', password='unused')
+        self.bank = make_place(self.saver, 'Bank')
+
     def form_for(self, amount):
-        return EntryForm({'entry_type': 'interest', 'amount': amount})
+        return EntryForm(
+            {'entry_type': 'interest', 'amount': amount, 'place': self.bank.pk, **time_fields()},
+            places=[self.bank],
+        )
+
+    def test_an_entry_without_a_place_is_rejected(self):
+        form = EntryForm(
+            {'entry_type': 'interest', 'amount': '5', **time_fields()}, places=[self.bank],
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors['place'], ['Choose a place.'])
+
+    def test_the_place_select_has_no_empty_choice_and_preselects_the_first_place(self):
+        other = make_place(self.saver, 'Cash')
+        form = EntryForm(places=[self.bank, other])
+
+        self.assertEqual([value for value, _ in form.fields['place'].choices], [
+            self.bank.pk, other.pk,
+        ])
+        self.assertEqual(form['place'].value(), self.bank.pk)
+        self.assertIsNone(EntryForm(places=[])['place'].value())
 
     def test_zero_negative_and_over_two_decimals_are_rejected(self):
         for amount in ('0', '0.00', '-1.00', '1.001'):
             with self.subTest(amount=amount):
                 self.assertFalse(self.form_for(amount).is_valid())
+
+    def test_a_blank_time_is_rejected(self):
+        form = EntryForm(
+            {'entry_type': 'interest', 'amount': '5', 'place': self.bank.pk}, places=[self.bank],
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors['occurred_at'], ['Enter the date and time.'])
+
+    def test_a_partly_filled_time_is_rejected_as_incomplete(self):
+        form = EntryForm(
+            {
+                'entry_type': 'interest', 'amount': '5', 'place': self.bank.pk,
+                'occurred_at_0': 1,
+            },
+            places=[self.bank],
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors['occurred_at'], ['Enter the full date and time.'])
 
     def test_a_valid_amount_converts_to_minor_units(self):
         form = self.form_for('12.34')
@@ -48,7 +97,10 @@ class HomeInterestTests(TestCase):
         self.client.force_login(self.saver)
 
     def _post(self, amount):
-        return self.client.post(reverse('entries'), {'entry_type': 'interest', 'amount': amount})
+        return self.client.post(reverse('entries'), {
+            'entry_type': 'interest', 'amount': amount, 'place': default_place(self.saver).pk,
+            **time_fields(),
+        })
 
     def interest_rows(self):
         return Transaction.objects.filter(kind=Transaction.Kind.INTEREST)
@@ -75,6 +127,7 @@ class HomeInterestTests(TestCase):
         self.assertEqual(sum(self.interest_rows().values_list('amount_minor', flat=True)), 100)
 
     def test_a_post_rejected_because_all_balances_are_zero_rerenders_with_error(self):
+        make_place(self.saver, 'Bank')
         create_goal(self.saver, 'Empty', 0)
 
         response = self._post('5.00')
@@ -101,6 +154,37 @@ class HomeInterestTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(self.interest_rows().exists())
 
+    def test_a_blank_time_is_refused_on_the_time_field_and_writes_nothing(self):
+        create_goal(self.saver, 'Holiday', 1000)
+
+        response = self.client.post(reverse('entries'), {
+            'entry_type': 'interest', 'amount': '0.50', 'place': default_place(self.saver).pk,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['entry_form'].errors['occurred_at'], ['Enter the date and time.'],
+        )
+        self.assertFalse(self.interest_rows().exists())
+
+    def test_an_interest_time_before_the_latest_transaction_is_refused_on_the_time_field(self):
+        create_goal(self.saver, 'Holiday', 1000)
+        earlier = timezone.now() - timedelta(days=40)
+
+        response = self.client.post(reverse('entries'), {
+            'entry_type': 'interest',
+            'amount': '0.50',
+            'place': default_place(self.saver).pk,
+            **time_fields(earlier),
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['entry_form'].errors['occurred_at'],
+            ['The time must be later than the latest entry in Default place.'],
+        )
+        self.assertFalse(self.interest_rows().exists())
+
     def test_anonymous_post_is_refused_and_writes_nothing(self):
         create_goal(self.saver, 'Holiday', 1000)
         self.client.logout()
@@ -120,6 +204,24 @@ class HomeInterestTests(TestCase):
         matrix = content.index(f'action="{reverse("movements")}"')
         interest = content.index(f'action="{reverse("entries")}"')
         self.assertLess(matrix, interest)
+
+    def test_the_interest_fee_form_lists_interest_fee_place_and_amount_in_order(self):
+        create_goal(self.saver, 'Holiday', 1000)
+
+        response = self.client.get(reverse('money_change'))
+
+        content = response.content.decode()
+        entry_form = content[content.index(f'action="{reverse("entries")}"'):]
+        positions = [
+            entry_form.index(f'<th>{label}</th>') for label in ('Interest/Fee', 'Place', 'Amount')
+        ]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(
+            list(response.context['entry_form'].fields),
+            ['entry_type', 'place', 'amount', 'occurred_at'],
+        )
+        self.assertEqual(response.context['entry_form']['entry_type'].value(), 'interest')
+        self.assertLess(entry_form.index('<th>Amount</th>'), entry_form.index('date and time'))
 
     def test_the_interest_form_carries_the_double_submit_handler(self):
         create_goal(self.saver, 'Holiday', 1000)

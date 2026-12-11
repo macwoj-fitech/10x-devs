@@ -9,6 +9,13 @@ only the default `settings.py` / `urls.py` / `asgi.py` / `wsgi.py`. Before addin
 features, create a Django app (e.g. `uv run python manage.py startapp ledger`) rather
 than putting domain code directly in the project package.
 
+## Data status
+
+**DATA STATUS: DISPOSABLE.** Local and VPS data are mock, so a migration may reset them. Read
+[context/foundation/migrations-and-data.md](context/foundation/migrations-and-data.md) before writing or deploying any
+migration: it describes the planned one-time reset, and the day this line flips to **REAL** migrations only append
+(never delete, squash or rewrite an applied migration) and a VPS backup comes first.
+
 Full product spec: [context/foundation/prd.md](context/foundation/prd.md). Stack
 rationale: [context/foundation/tech-stack.md](context/foundation/tech-stack.md).
 
@@ -20,24 +27,41 @@ before touching money-splitting or account logic:
 
 - **Money is integer minor units** (cents), never floats. Two decimal places of
   presentation only.
-- **Interest split**: distribute proportionally to each goal's balance *at the
-  instant the entry is recorded*. Round each share **down**, and assign the leftover
+- **Interest split** (per place): distribute proportionally to the balance each goal holds in the
+  chosen active place *at the instant the entry is recorded*. Round each share **down**, and assign the leftover
   remainder to the goal with the **largest balance**, so shares always sum exactly to
   the entered amount.
-- **Fee split**: distribute proportionally to each goal's balance at the same instant.
-  Round each share **down**, then take the leftover remainder oldest goal first, each goal
+- **Fee split** (per place): distribute proportionally to each goal's balance in the chosen place at the same
+  instant. Round each share **down**, then take the leftover remainder oldest goal first, each goal
   giving up no more than its balance after its share, spilling to the next goal when one
   is full. The fee shares sum exactly to the fee entered and never drive a goal negative.
-- Reject an interest/fee entry if all goal balances are zero, or if a fee exceeds the
-  total across all goals — never clamp or approximate.
-- Deposits/withdrawals are per-goal only (no proportional split); a goal's starting
-  amount is recorded as its first deposit, not a bare opening balance.
-- Transactions are **append-only** — no editing/deleting past entries, no
-  saver-supplied or back-dated timestamps. A saver closes a zero-balance goal with
-  `ledger.goals.close_goal`: its transactions are kept, it is renamed with a "closed on <date>"
-  suffix, and closed goals are excluded from all active reads and splits. The one exception is
-  admin account deletion, which removes a saver together with all their goals and transactions,
-  regardless of balance (see `ledger/accounts.py:delete_saver_account`).
+- Reject an interest/fee entry if the place's total is zero, or if a fee exceeds the place's total —
+  never clamp or approximate. A retired place takes no entries.
+- Deposits/withdrawals name a goal and a place (no proportional split); a withdrawal is capped by the
+  goal's balance in that place. A goal is created with a name and a creation time and starts at zero:
+  there is no starting amount, money enters through a deposit.
+- Transactions are **append-only** — no editing/deleting past entries. **Every time is typed by the saver,
+  read as Polish local time (Europe/Warsaw), and none is defaulted** (no "blank means now"): every entry
+  (deposit, withdrawal, interest, fee), goal creation, goal closing, place creation, retiring and
+  reactivating refuses a blank time with a message on the field. A time cannot be in the future, and
+  back-dating is bounded by what the entry changes (`ledger.goals.checked_entry_time`), and every bound is
+  **strict, at least one minute later**, so two actions in one scope never share a minute: an entry for a
+  goal must be later than that goal's creation time (cut to the minute); a deposit/withdrawal for a goal
+  in a place must be later than that goal's latest entry in that place, and than the latest interest or fee
+  in that place; an interest/fee changes a whole place, so it must be later than the latest entry of any
+  goal in it; no entry in a place can be at or before the place's latest opened or reactivated time. Other
+  goals and other places stay free (a back-dated entry for goal 2 in place A is fine after goal 1's later
+  entry there, until an interest or fee lands in A). Entries of unrelated scopes can still share a minute;
+  their order is then the order of `Transaction.id`, which equals the entry order because every writer
+  locks the saver row first. Read transactions as `(occurred_at, id)`. Retiring a
+  place needs a typed time later than its last status event and its latest entry, and the
+  place must hold no money (the Places deposit lookup shows Retire disabled); reactivating needs a time later than
+  its last status event. Both happen on confirmation pages. A saver closes a zero-balance goal with
+  `ledger.goals.close_goal` at a typed time later than the goal's creation and latest entry: its
+  transactions are kept, it is renamed with a "closed on <date>" suffix, and closed goals are excluded from
+  all active reads and splits. The one exception is admin account deletion, which removes a saver together
+  with all their goals, transactions, places and place status log, regardless of balance (see
+  `ledger/accounts.py:delete_saver_account`).
 - Withdrawals and fee splits must never drive a goal balance negative.
 
 ## Access control model

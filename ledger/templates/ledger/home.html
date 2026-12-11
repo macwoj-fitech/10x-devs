@@ -10,13 +10,18 @@
 <div class="card">
 <table class="data-table">
   <thead>
-    <tr><th>Goal</th><th>Balance</th><th class="col-action">Close</th></tr>
+    <tr>
+      <th>Goal</th><th>Balance</th>
+      {% for name in place_names %}<th>{{ name }}</th>{% endfor %}
+      <th class="col-action">Close</th>
+    </tr>
   </thead>
   <tbody>
     {% for row in goal_rows %}
     <tr>
       <td>{{ row.name }}</td>
       <td>{{ row.balance }}</td>
+      {% for amount in row.place_balances %}<td>{{ amount }}</td>{% endfor %}
       <td>
         {% if row.closable %}<a class="btn" href="{% url 'goal_close' row.pk %}">Close</a>{% else %}<button type="button" class="btn" disabled>Close</button>{% endif %}
       </td>
@@ -31,16 +36,17 @@
 <p>Total: {{ total }}</p>
 
 <div class="actions">
-  <a class="btn" href="{% url 'goal_create' %}">Create a goal</a>
+  <a class="btn" href="{% url 'goal_place_create' %}">Add goal/place</a>
+  <a class="btn" href="{% url 'places_lookup' %}">Places deposit lookup</a>
   {% if goal_rows %}
   <a class="btn" href="{% url 'money_change' %}">Record money change</a>
   {% else %}
   <span class="btn is-disabled" aria-disabled="true">Record money change</span>
   {% endif %}
+  <a class="btn" href="{% url 'password_change' %}">Change password</a>
   <form method="post" action="{% url 'logout' %}">
     {% csrf_token %}
     <button type="submit" class="btn">Sign out</button>
   </form>
-  <a class="btn" href="{% url 'password_change' %}">Change password</a>
 </div>
 {% endblock %}

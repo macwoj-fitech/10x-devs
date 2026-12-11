@@ -1,13 +1,18 @@
 import random
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from ledger.goals import FeeRejected, apply_fee, apply_interest, create_goal, goals_with_balances
+from ledger import goals
+from ledger.goals import FeeRejected, goals_with_balances
 from ledger.models import Goal, Transaction
+from ledger.places import retire_place
+from ledger.tests.support import apply_fee, apply_interest, create_goal, fixture_now, make_place
 
 User = get_user_model()
+_JAN_1 = datetime(2001, 1, 1, tzinfo=UTC)
+_JAN_2 = datetime(2001, 1, 2, tzinfo=UTC)
 
 
 class FeeServiceTests(TestCase):
@@ -47,6 +52,22 @@ class FeeServiceTests(TestCase):
         }
         self.assertEqual(balances_by_name, {'Created first': 5, 'Created second': 4})
 
+    def test_the_fee_remainder_follows_the_entered_creation_time_not_the_recording_order(self):
+        create_goal(self.saver, 'Created 02.01', 5, created_at=_JAN_2)
+        earlier = create_goal(self.saver, 'Created 01.01', 5, created_at=_JAN_1)
+
+        apply_fee(self.saver, 1)
+
+        self.assertEqual(Transaction.objects.get(kind=Transaction.Kind.FEE).goal_id, earlier.pk)
+
+    def test_goals_created_at_the_same_time_take_the_fee_remainder_in_id_order(self):
+        first = create_goal(self.saver, 'First', 5, created_at=_JAN_1)
+        create_goal(self.saver, 'Second', 5, created_at=_JAN_1)
+
+        apply_fee(self.saver, 1)
+
+        self.assertEqual(Transaction.objects.get(kind=Transaction.Kind.FEE).goal_id, first.pk)
+
     def test_the_rows_of_one_fee_share_an_entry_id_and_are_negative(self):
         create_goal(self.saver, 'First', 1000)
         create_goal(self.saver, 'Second', 2000)
@@ -65,7 +86,8 @@ class FeeServiceTests(TestCase):
         with self.assertRaises(FeeRejected) as rejected:
             apply_fee(self.saver, 100)
 
-        self.assertEqual(str(rejected.exception), 'There is no balance to take a fee from.')
+        self.assertEqual(str(rejected.exception),
+                         'There is no balance in this place to take a fee from.')
         self.assertFalse(self.fee_rows().exists())
 
     def test_a_fee_equal_to_the_total_drains_every_goal_to_zero(self):
@@ -109,6 +131,36 @@ class FeeServiceTests(TestCase):
             apply_fee(self.saver, 801)
 
         self.assertEqual(str(rejected.exception),
-                         'The fee is more than the total across all goals.')
+                         'The fee is more than the money in this place.')
         self.assertEqual(self.balances(), [500, 300])
+        self.assertFalse(self.fee_rows().exists())
+
+
+class PlacedFeeTests(TestCase):
+    def setUp(self):
+        self.saver = User.objects.create_user(username='placed-fee', password='unused')
+        self.bank = make_place(self.saver, 'Bank')
+        self.cash = make_place(self.saver, 'Cash')
+
+    def fee_rows(self):
+        return Transaction.objects.filter(kind=Transaction.Kind.FEE)
+
+    def test_a_fee_above_the_place_total_is_refused_even_when_the_account_total_covers_it(self):
+        create_goal(self.saver, 'In bank', 100, place=self.bank)
+        create_goal(self.saver, 'In cash', 1000, place=self.cash)
+
+        with self.assertRaises(FeeRejected) as rejected:
+            goals.apply_fee(self.saver, self.bank.pk, 500, fixture_now())
+
+        self.assertEqual(str(rejected.exception), 'The fee is more than the money in this place.')
+        self.assertFalse(self.fee_rows().exists())
+
+    def test_a_retired_place_refuses_a_fee(self):
+        create_goal(self.saver, 'In cash', 1000, place=self.cash)
+        retire_place(self.saver, self.bank.pk, fixture_now())
+
+        with self.assertRaises(FeeRejected) as rejected:
+            goals.apply_fee(self.saver, self.bank.pk, 10, fixture_now())
+
+        self.assertEqual(str(rejected.exception), 'Bank is retired.')
         self.assertFalse(self.fee_rows().exists())

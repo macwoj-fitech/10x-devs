@@ -1,12 +1,22 @@
+from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
-from ledger.goals import InterestRejected, apply_interest, apply_movements, create_goal
+from ledger import goals
+from ledger.goals import EntryTimeTooEarly, InterestRejected
 from ledger.models import Transaction
+from ledger.tests.support import (
+    apply_interest,
+    apply_movements,
+    create_goal,
+    fixture_now,
+    make_place,
+)
 
 User = get_user_model()
 
@@ -147,3 +157,69 @@ class ApplyInterestTests(TestCase):
             if 'SUM(' in sql and 'ledger_transaction' in sql
         )
         self.assertLess(lock_index, sum_index)
+
+
+class PlacedInterestTests(TestCase):
+    def setUp(self):
+        self.saver = User.objects.create_user(username='placed-interest', password='unused')
+        self.bank = make_place(self.saver, 'Bank')
+        self.cash = make_place(self.saver, 'Cash')
+        self.spare = make_place(self.saver, 'Spare')
+        self.in_bank = create_goal(self.saver, 'In bank', 1000, place=self.bank)
+        self.in_cash = create_goal(self.saver, 'In cash', 3000, place=self.cash)
+
+    def test_interest_at_a_place_reaches_only_the_goals_holding_money_there(self):
+        goals.apply_interest(self.saver, self.bank.pk, 100, fixture_now())
+
+        self.assertEqual(
+            sum(Transaction.objects.filter(goal=self.in_bank, kind=Transaction.Kind.INTEREST)
+                .values_list('amount_minor', flat=True)),
+            100,
+        )
+        self.assertFalse(
+            Transaction.objects.filter(goal=self.in_cash, kind=Transaction.Kind.INTEREST).exists(),
+        )
+
+    def test_a_goal_in_two_places_is_weighted_by_its_balance_in_the_chosen_place(self):
+        both = create_goal(self.saver, 'Both', 300, place=self.bank)
+        goals.apply_movements(
+            self.saver, {both.pk: goals.Movement(self.cash.pk, 2000)}, {},
+            fixture_now(),
+        )
+
+        goals.apply_interest(self.saver, self.bank.pk, 100, fixture_now())
+
+        share = Transaction.objects.get(goal=both, kind=Transaction.Kind.INTEREST).amount_minor
+        self.assertEqual(share, 23)
+
+    def test_interest_at_a_place_with_no_money_is_rejected(self):
+        with self.assertRaises(InterestRejected) as rejected:
+            goals.apply_interest(self.saver, self.spare.pk, 100, fixture_now())
+
+        self.assertEqual(
+            str(rejected.exception), 'No goal has a balance in this place to receive interest.',
+        )
+        self.assertFalse(Transaction.objects.filter(kind=Transaction.Kind.INTEREST).exists())
+
+    def test_interest_and_fee_cannot_predate_the_opening_of_their_place(self):
+        now = timezone.now().replace(second=0, microsecond=0)
+        late = make_place(self.saver, 'Late', opened_at=now - timedelta(days=5))
+        late_goal = create_goal(
+            self.saver, 'Late goal', 0, created_at=now - timedelta(days=5),
+        )
+        goals.apply_movements(
+            self.saver, {late_goal.pk: goals.Movement(late.pk, 500)}, {},
+            now - timedelta(days=5) + timedelta(minutes=1),
+        )
+
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_interest(self.saver, late.pk, 10, occurred_at=now - timedelta(days=6))
+        with self.assertRaises(EntryTimeTooEarly):
+            goals.apply_fee(self.saver, late.pk, 10, occurred_at=now - timedelta(days=6))
+        goals.apply_interest(
+            self.saver, late.pk, 10, occurred_at=now - timedelta(days=5) + timedelta(minutes=2),
+        )
+
+        self.assertEqual(
+            Transaction.objects.filter(kind=Transaction.Kind.INTEREST, place=late).count(), 1,
+        )

@@ -1,0 +1,30 @@
+{% extends "ledger/base.html" %}
+
+{% block title %}{{ action_label }} place{% endblock %}
+
+{% block content %}
+<h1 class="page-header">{{ action_label }} place: {{ place.name }}</h1>
+<div class="card">
+<p>Balance: {{ balance }}</p>
+{% if can_change %}
+{% if retiring %}
+<p>The place leaves your active places and accepts no further entries until it is reactivated. Its history stays on record.</p>
+{% else %}
+<p>The place becomes active again and accepts entries from the time you enter.</p>
+{% endif %}
+<form method="post" action="{{ action_url }}">
+  {% csrf_token %}
+  <div class="field">
+    {{ form.occurred_at.label_tag }}
+    {{ form.occurred_at }}
+    <span class="muted">Times are Polish local time.</span>
+    {% for error in form.occurred_at.errors %}<span class="error">{{ error }}</span>{% endfor %}
+  </div>
+  <button type="submit" class="btn">{{ action_label }}</button>
+</form>
+{% else %}
+<p>This place still holds money, so it cannot be retired.</p>
+{% endif %}
+</div>
+<p><a class="btn" href="{% url 'places_lookup' %}">Back to places</a></p>
+{% endblock %}

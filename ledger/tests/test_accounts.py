@@ -1,11 +1,15 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from ledger.accounts import delete_saver_account
 from ledger.admin_identity import sync_admin_account
-from ledger.goals import apply_movements, create_goal
-from ledger.models import Goal, Transaction
+from ledger.models import Goal, Place, PlaceStatusEvent, Transaction
+from ledger.places import create_place, retire_place
+from ledger.tests.support import apply_movements, create_goal, make_entry, make_place
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
 
 User = get_user_model()
@@ -60,6 +64,30 @@ class DeleteSaverAccountTests(TestCase):
             list(Transaction.objects.filter(goal=kept).values_list('pk', flat=True)),
             kept_transactions,
         )
+
+    def test_removes_saver_places_including_ones_that_held_money(self):
+        place = make_place(self.saver, 'Bank')
+        kept = make_place(self.other_saver, 'Bank')
+        goal = create_goal(self.saver, 'Funded', 0)
+        make_entry(
+            goal=goal, place=place, kind=Transaction.Kind.DEPOSIT, amount_minor=500,
+        )
+
+        delete_saver_account(self.saver)
+
+        self.assertFalse(Place.objects.filter(pk=place.pk).exists())
+        self.assertTrue(Place.objects.filter(pk=kept.pk).exists())
+
+    def test_removes_the_status_events_of_the_saver_places_and_keeps_other_savers(self):
+        now = timezone.now()
+        place = create_place(self.saver, 'Bank', occurred_at=now - timedelta(days=3))
+        retire_place(self.saver, place.pk, occurred_at=now - timedelta(days=1))
+        kept = create_place(self.other_saver, 'Bank', occurred_at=now - timedelta(days=3))
+
+        delete_saver_account(self.saver)
+
+        self.assertFalse(PlaceStatusEvent.objects.filter(place_id=place.pk).exists())
+        self.assertEqual(PlaceStatusEvent.objects.filter(place=kept).count(), 1)
 
     def test_refuses_protected_admin_and_rolls_back_its_goal_deletion(self):
         admin_goal = create_goal(self.admin_user, 'Admin goal', 300)

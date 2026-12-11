@@ -47,7 +47,7 @@ class KitchenSinkTests(TestCase):
         content = response.content.decode()
         positions = [
             content.index(label)
-            for label in ("Create a goal", "Record money change", "Sign out", "Change password")
+            for label in ("Add goal/place", "Record money change", "Sign out", "Change password")
         ]
         self.assertEqual(positions, sorted(positions))
 
@@ -63,6 +63,18 @@ class KitchenSinkTests(TestCase):
             content.index("Add interest or fee"),
         ]
         self.assertEqual(positions, sorted(positions))
-        self.assertContains(response, "Starting amount")
+        self.assertContains(response, "Creation date and time")
         self.assertContains(response, "Goal created.")
         self.assertContains(response, "Create a goal before recording money changes.")
+
+    @override_settings(DEBUG=True)
+    def test_the_money_tables_show_a_place_column_and_an_interest_fee_row(self):
+        response = self.client.get(reverse("kitchen-sink"))
+
+        content = response.content.decode()
+        movements = content[content.index("Deposit or withdraw"):]
+        entry = content[content.index("Add interest or fee"):]
+        self.assertLess(movements.index("<th>Place</th>"), movements.index("<th>Amount</th>"))
+        labels = ("Interest/Fee", "Place", "Amount")
+        positions = [entry.index(f"<th>{label}</th>") for label in labels]
+        self.assertEqual(positions, sorted(positions))
