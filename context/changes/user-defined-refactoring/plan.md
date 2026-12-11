@@ -648,18 +648,18 @@ already archived, so `main` never sees the old plan's Phases 8–11.
 
 #### Automated
 
-- [x] 2.1 Goal creation tests pass: `scripts/test.sh ledger.tests.test_goal_creation ledger.tests.test_home_goals`
-- [x] 2.2 Time-rule and closing tests pass: `scripts/test.sh ledger.tests.test_movements ledger.tests.test_goal_closing ledger.tests.test_fee`
-- [x] 2.3 No pending model changes: `set -a; . ./.env; set +a; uv run python manage.py makemigrations --check --dry-run`
-- [x] 2.4 Full suite passes with re-aimed fixtures: `scripts/test.sh`
-- [x] 2.5 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 2.1 Goal creation tests pass: `scripts/test.sh ledger.tests.test_goal_creation ledger.tests.test_home_goals` — 945712f
+- [x] 2.2 Time-rule and closing tests pass: `scripts/test.sh ledger.tests.test_movements ledger.tests.test_goal_closing ledger.tests.test_fee` — 945712f
+- [x] 2.3 No pending model changes: `set -a; . ./.env; set +a; uv run python manage.py makemigrations --check --dry-run` — 945712f
+- [x] 2.4 Full suite passes with re-aimed fixtures: `scripts/test.sh` — 945712f
+- [x] 2.5 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 945712f
 
 #### Manual
 
-- [ ] 2.6 Create a goal with a typed creation time; a blank and a future time are refused on the time field, and the goal appears on home with a zero balance and no transaction
-- [ ] 2.7 Deposit into that goal with a time before its creation is refused with a message naming the goal, and a time at its creation is accepted
-- [ ] 2.8 Close that goal after a deposit and withdrawal back to zero: a time before its creation, before its last entry and in the future are refused with a message on the time field, a time at or after its last entry closes it
-- [ ] 2.9 Create two goals where the one recorded second has the earlier creation time; home lists it first
+- [x] 2.6 Create a goal with a typed creation time; a blank and a future time are refused on the time field, and the goal appears on home with a zero balance and no transaction — 945712f
+- [x] 2.7 Deposit into that goal with a time before its creation is refused with a message naming the goal, and a time at its creation is accepted — 945712f
+- [x] 2.8 Close that goal after a deposit and withdrawal back to zero: a time before its creation, before its last entry and in the future are refused with a message on the time field, a time at or after its last entry closes it — 945712f
+- [x] 2.9 Create two goals where the one recorded second has the earlier creation time; home lists it first — 945712f
 
 ### Phase 3: Money forms reshape
 
