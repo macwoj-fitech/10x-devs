@@ -49,13 +49,32 @@
 <form method="post" action="{% url 'entries' %}" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
   {% csrf_token %}
   {% for error in entry_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
-  {% for field in entry_form %}
+  <table class="data-table form-table">
+    <thead>
+      <tr><th>Interest/Fee</th><th>Place</th><th>Amount</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>
+          {{ entry_form.entry_type }}
+          {% for error in entry_form.entry_type.errors %}<span class="error">{{ error }}</span>{% endfor %}
+        </td>
+        <td>
+          {{ entry_form.place }}
+          {% for error in entry_form.place.errors %}<span class="error">{{ error }}</span>{% endfor %}
+        </td>
+        <td>
+          {{ entry_form.amount }}
+          {% for error in entry_form.amount.errors %}<span class="error">{{ error }}</span>{% endfor %}
+        </td>
+      </tr>
+    </tbody>
+  </table>
   <div class="field">
-    {{ field.label_tag }}
-    {{ field }}
-    {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    {{ entry_form.occurred_at.label_tag }}
+    {{ entry_form.occurred_at }}
+    {% for error in entry_form.occurred_at.errors %}<span class="error">{{ error }}</span>{% endfor %}
   </div>
-  {% endfor %}
   <button type="submit">Apply</button>
 </form>
 </div>

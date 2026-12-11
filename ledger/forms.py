@@ -23,7 +23,6 @@ NO_MOVEMENT = 'none'
 DEPOSIT = 'deposit'
 WITHDRAWAL = 'withdrawal'
 MIN_AMOUNT = Decimal('0.01')
-NO_PLACE_CHOICE = ('', '---------')
 # Disabled inputs are not submitted, so an amount or place on a `-` row never reaches the server.
 TOGGLE_AMOUNT = (
     f"const row = this.closest('tr'); const off = this.value === '{NO_MOVEMENT}';"
@@ -139,7 +138,11 @@ def occurred_at_field(label: str = DEPOSIT_TIME_LABEL) -> DepositTimeField:
 
 
 def place_choices(places: list[Place]) -> list[tuple[str, str]]:
-    return [NO_PLACE_CHOICE, *((place.pk, place.name) for place in places)]
+    return [(place.pk, place.name) for place in places]
+
+
+def first_place_id(places: list[Place]) -> int | None:
+    return places[0].pk if places else None
 
 
 class MovementsForm(forms.Form):
@@ -151,6 +154,7 @@ class MovementsForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.goal_ids = [goal.pk for goal in goals]
         choices = place_choices(places)
+        default_place_id = first_place_id(places)
         for goal in goals:
             action_name = f'action_{goal.pk}'
             amount_name = f'amount_{goal.pk}'
@@ -181,6 +185,7 @@ class MovementsForm(forms.Form):
                 coerce=int,
                 empty_value=None,
                 required=False,
+                initial=default_place_id,
                 widget=forms.Select(attrs={
                     'aria-label': f'Place for {goal.name}',
                     'disabled': selected == NO_MOVEMENT,
@@ -256,26 +261,31 @@ ENTRY_TYPE_CHOICES = [('interest', 'Interest'), ('fee', 'Fee')]
 
 class EntryForm(forms.Form):
     entry_type = forms.ChoiceField(
-        label='Entry type', choices=ENTRY_TYPE_CHOICES, initial='interest',
+        label='Interest/Fee', choices=ENTRY_TYPE_CHOICES, initial='interest',
+        widget=forms.Select(attrs={'aria-label': 'Interest/Fee'}),
     )
     amount = forms.DecimalField(
         label='Amount', max_digits=14, decimal_places=2, min_value=MIN_AMOUNT,
         error_messages={'min_value': 'Amount must be at least 0.01.'},
+        widget=forms.NumberInput(attrs={'aria-label': 'Amount'}),
     )
     occurred_at = occurred_at_field(
-        label='Interest or fee date and time',
+        label='Interest/fee date and time',
     )
 
     def __init__(self, *args, places: list[Place] | None = None, **kwargs):
         super().__init__(*args, **kwargs)
+        places = places or []
         self.fields['place'] = forms.TypedChoiceField(
             label='Place',
-            choices=place_choices(places or []),
+            choices=place_choices(places),
             coerce=int,
             empty_value=None,
+            initial=first_place_id(places),
             error_messages={'required': 'Choose a place.'},
+            widget=forms.Select(attrs={'aria-label': 'Place'}),
         )
-        self.order_fields(['entry_type', 'amount', 'place', 'occurred_at'])
+        self.order_fields(['entry_type', 'place', 'amount', 'occurred_at'])
 
     def amount_minor(self) -> int:
         return from_decimal(self.cleaned_data['amount'])

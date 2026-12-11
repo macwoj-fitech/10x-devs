@@ -47,6 +47,15 @@ class HomeFeeTests(TestCase):
         self.assertContains(money, 'Add interest or fee')
         self.assertContains(money, f'action="{reverse("entries")}"')
 
+    def test_the_entry_type_select_offers_interest_and_fee_only(self):
+        create_goal(self.saver, 'Holiday', 1000)
+
+        form = self.client.get(reverse('money_change')).context['entry_form']
+
+        self.assertEqual(
+            [label for _, label in form.fields['entry_type'].choices], ['Interest', 'Fee'],
+        )
+
     def test_a_fee_post_redirects_and_takes_the_fee_across_the_goals(self):
         create_goal(self.saver, 'First', 500)
         create_goal(self.saver, 'Second', 500)

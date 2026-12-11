@@ -36,6 +36,16 @@ class InterestFormTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertEqual(form.errors['place'], ['Choose a place.'])
 
+    def test_the_place_select_has_no_empty_choice_and_preselects_the_first_place(self):
+        other = make_place(self.saver, 'Cash')
+        form = EntryForm(places=[self.bank, other])
+
+        self.assertEqual([value for value, _ in form.fields['place'].choices], [
+            self.bank.pk, other.pk,
+        ])
+        self.assertEqual(form['place'].value(), self.bank.pk)
+        self.assertIsNone(EntryForm(places=[])['place'].value())
+
     def test_zero_negative_and_over_two_decimals_are_rejected(self):
         for amount in ('0', '0.00', '-1.00', '1.001'):
             with self.subTest(amount=amount):
@@ -194,6 +204,24 @@ class HomeInterestTests(TestCase):
         matrix = content.index(f'action="{reverse("movements")}"')
         interest = content.index(f'action="{reverse("entries")}"')
         self.assertLess(matrix, interest)
+
+    def test_the_interest_fee_form_lists_interest_fee_place_and_amount_in_order(self):
+        create_goal(self.saver, 'Holiday', 1000)
+
+        response = self.client.get(reverse('money_change'))
+
+        content = response.content.decode()
+        entry_form = content[content.index(f'action="{reverse("entries")}"'):]
+        positions = [
+            entry_form.index(f'<th>{label}</th>') for label in ('Interest/Fee', 'Place', 'Amount')
+        ]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(
+            list(response.context['entry_form'].fields),
+            ['entry_type', 'place', 'amount', 'occurred_at'],
+        )
+        self.assertEqual(response.context['entry_form']['entry_type'].value(), 'interest')
+        self.assertLess(entry_form.index('<th>Amount</th>'), entry_form.index('date and time'))
 
     def test_the_interest_form_carries_the_double_submit_handler(self):
         create_goal(self.saver, 'Holiday', 1000)

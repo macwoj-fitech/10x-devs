@@ -9,7 +9,7 @@ from django.utils import timezone
 from ledger.admin_identity import sync_admin_account
 from ledger.forms import ENTRY_TIME_ZONE, DepositTimeField
 from ledger.goals import goals_with_balances
-from ledger.models import Transaction
+from ledger.models import Place, Transaction
 from ledger.tests.support import create_goal, fixture_now, make_place
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
@@ -323,6 +323,25 @@ class HomeMovementsTests(TestCase):
         self.assertContains(response, 'Deposit/withdraw date and time')
         self.assertContains(response, 'Times are Polish local time.')
         self.assertNotContains(response, 'blank')
+
+    def test_no_place_select_offers_an_empty_choice_and_the_first_place_is_preselected(self):
+        make_place(self.saver, 'Cash')
+
+        response = self.client.get(reverse('money_change'))
+
+        self.assertNotContains(response, '---------')
+        first_place = response.context['movement_rows'][0]['place']
+        self.assertEqual([value for value, _ in first_place.field.choices], [
+            place.pk for place in Place.objects.filter(saver=self.saver)
+        ])
+        self.assertEqual(first_place.value(), self.bank.pk)
+        self.assertEqual(response.context['entry_form']['place'].value(), self.bank.pk)
+
+    def test_the_time_fields_have_no_prefilled_value(self):
+        response = self.client.get(reverse('money_change'))
+
+        for form in (response.context['movements_form'], response.context['entry_form']):
+            self.assertNotIn('value=', str(form['occurred_at']))
 
     def test_with_no_active_place_the_money_page_redirects_to_places_with_a_notice(self):
         newcomer = User.objects.create_user(username='no-place-saver', password='unused')

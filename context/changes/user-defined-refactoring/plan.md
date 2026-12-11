@@ -665,14 +665,14 @@ already archived, so `main` never sees the old plan's Phases 8–11.
 
 #### Automated
 
-- [ ] 3.1 Money form tests pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_home_fee`
-- [ ] 3.2 Kitchen sink test passes: `scripts/test.sh ledger.tests.test_kitchen_sink`
-- [ ] 3.3 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 3.1 Money form tests pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_home_fee`
+- [x] 3.2 Kitchen sink test passes: `scripts/test.sh ledger.tests.test_kitchen_sink`
+- [x] 3.3 All gates pass: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 3.4 Desktop-width screenshot of the Record money change page: both tables use the same styled selects and inputs, Interest/Fee is one row, no `---------` anywhere, and both time fields are empty
-- [ ] 3.5 `/ui/kitchen-sink/` shows the table controls in all seven states
+- [x] 3.4 Desktop-width screenshot of the Record money change page: both tables use the same styled selects and inputs, Interest/Fee is one row, no `---------` anywhere, and both time fields are empty
+- [x] 3.5 `/ui/kitchen-sink/` shows the table controls in all seven states
 
 ### Phase 4: Add goal/place page and retire/reactivate confirmation pages
 
