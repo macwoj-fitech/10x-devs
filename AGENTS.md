@@ -2,12 +2,11 @@
 
 ## Project state
 
-This is a freshly bootstrapped Django project — only `django-admin startproject` has
-run (see [context/changes/bootstrap-verification/verification.md](context/changes/bootstrap-verification/verification.md)).
-There are **no apps, models, views, or tests yet**. `money_allocation/` currently holds
-only the default `settings.py` / `urls.py` / `asgi.py` / `wsgi.py`. Before adding
-features, create a Django app (e.g. `uv run python manage.py startapp ledger`) rather
-than putting domain code directly in the project package.
+A Django project (`money_allocation/`) with one app, `ledger/`, which holds the models, the money/place
+services (`goals.py`, `places.py`, `money.py`, `accounts.py`), forms, views, admin integration and the test
+suite. The project package carries only settings, URL wiring, `/healthz` and the safe test runner (see
+[context/changes/bootstrap-verification/verification.md](context/changes/bootstrap-verification/verification.md)
+for the original bootstrap). Put domain code in `ledger/`, not in the project package.
 
 ## Data status
 
