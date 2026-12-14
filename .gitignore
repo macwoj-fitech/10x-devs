@@ -4,3 +4,11 @@ __pycache__/
 db.sqlite3
 .env
 staticfiles/
+.github/skills/
+.github/prompts/
+.agents/skills/
+.10x-cli.json
+skills-lock.json
+.github/.10x-cli-manifest.json
+.github/copilot-instructions.md
+.vscode
