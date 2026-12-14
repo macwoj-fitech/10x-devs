@@ -12,3 +12,4 @@ skills-lock.json
 .github/.10x-cli-manifest.json
 .github/copilot-instructions.md
 .vscode
+.claude
