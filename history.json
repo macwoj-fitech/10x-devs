@@ -1,0 +1,51 @@
+[
+    {"date (dd-mm-yyyy)": [
+        {"time (hh-mm)": 
+            {"Money change": 
+                {"goal 1": {
+                    "place A": {"deposit": {"100.00": "Deposit for some reason"}}
+                }}
+            }},
+        {"time (hh-mm)": 
+            {"Money change": 
+                {"goal 1": {
+                    "place B": {"interest": {"<value calculated>": "Interest rate 5%"}}
+                }}
+            }}, 
+        {"time (hh-mm)": 
+            {"Money change": 
+                {"goal 2": {
+                    "place B": {"interest": {"<value calculated>": "Interest rate 5%"}}
+                }}
+            }}, 
+        {"time (hh-mm)": 
+            {"Goal action": 
+                {"goal 3": {"close": "Goal achieved, money withdrawn on some date"}}
+            }},
+        {"time (hh-mm)": 
+            {"Place action":
+                {"place C": {"retire": "Promotional interest rate finnished"}}
+            }},
+        {"Goals balance summary": [
+            {"goal 1": [
+                {"place A": 1100.00},
+                {"place B": 505.00},
+                {"Total": 1605.00}
+            ]},
+            {"goal 2": [
+                {"place A": 100.00},
+                {"place B": 300.50},
+                {"Total": 400.50}
+            ]},
+            {"goal 3": [
+                {"Total": 0.00}
+            ]}
+        ]},
+        {"Places balance summary": [
+            {"place A": 1200.00},
+            {"place B": 805.50}, 
+            {"place C": 0.00}, 
+            {"Total": 2005.50}
+        ]}
+    ]}
+]
