@@ -7,6 +7,7 @@ from django.contrib.auth.models import AbstractBaseUser
 
 from ledger.admin_identity import is_protected_admin
 from ledger.goals import ENTRY_TIME_ZONE, Movement
+from ledger.history import GoalMode, HistoryFilter, PlaceMode
 from ledger.models import Goal, Place
 from ledger.money import from_decimal, to_decimal
 from ledger.places import polish_today
@@ -136,8 +137,11 @@ class PlacesLookupForm(forms.Form):
 
     def clean_date(self):
         day = self.cleaned_data['date']
-        if day > polish_today():
-            raise forms.ValidationError('The date cannot be in the future.', code='future')
+        today = polish_today()
+        if day > today:
+            raise forms.ValidationError(
+                f'The date cannot be in the future. Today is {today:%d-%m-%Y}.', code='future',
+            )
         return day
 
 
@@ -147,6 +151,17 @@ DEPOSIT_TIME_LABEL = 'Deposit/withdraw date and time'
 def occurred_at_field(label: str = DEPOSIT_TIME_LABEL) -> DepositTimeField:
     return DepositTimeField(
         label=label, required=True, error_messages={'required': 'Enter the date and time.'},
+    )
+
+
+MESSAGE_MAX_LENGTH = 200
+
+
+def message_field() -> forms.CharField:
+    """The optional note stored on the journal entry of an action."""
+    return forms.CharField(
+        label='Message', max_length=MESSAGE_MAX_LENGTH, required=False,
+        widget=forms.TextInput(attrs={'aria-label': 'Message'}),
     )
 
 
@@ -176,6 +191,7 @@ class MovementsForm(forms.Form):
         widget=forms.NumberInput(attrs={'aria-label': 'Amount'}),
     )
     occurred_at = occurred_at_field()
+    message = message_field()
 
     def __init__(self, *args, goals: list[Goal], places: list[Place], **kwargs):
         super().__init__(*args, **kwargs)
@@ -201,7 +217,7 @@ class MovementsForm(forms.Form):
             error_messages={'required': 'Choose a place.'},
             widget=forms.Select(attrs={'aria-label': 'Place'}),
         )
-        self.order_fields(['goal', 'action', 'place', 'amount', 'occurred_at'])
+        self.order_fields(['goal', 'action', 'place', 'amount', 'occurred_at', 'message'])
 
     def movements(self) -> tuple[dict[int, Movement], dict[int, Movement], datetime]:
         movement = Movement(
@@ -217,6 +233,7 @@ class MovementsForm(forms.Form):
 class GoalForm(forms.Form):
     name = forms.CharField(max_length=100)
     created_at = occurred_at_field(label='Creation date and time')
+    message = message_field()
 
     def __init__(self, *args, saver: AbstractBaseUser, **kwargs):
         super().__init__(*args, **kwargs)
@@ -232,6 +249,7 @@ class GoalForm(forms.Form):
 class PlaceForm(forms.Form):
     name = forms.CharField(max_length=100)
     occurred_at = occurred_at_field(label='Creation date and time')
+    message = message_field()
 
     def __init__(self, *args, saver: AbstractBaseUser, **kwargs):
         super().__init__(*args, **kwargs)
@@ -261,6 +279,7 @@ class EntryForm(forms.Form):
     occurred_at = occurred_at_field(
         label='Interest/fee date and time',
     )
+    message = message_field()
 
     def __init__(self, *args, places: list[Place] | None = None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -274,7 +293,7 @@ class EntryForm(forms.Form):
             error_messages={'required': 'Choose a place.'},
             widget=forms.Select(attrs={'aria-label': 'Place'}),
         )
-        self.order_fields(['entry_type', 'place', 'amount', 'occurred_at'])
+        self.order_fields(['entry_type', 'place', 'amount', 'occurred_at', 'message'])
 
     def amount_minor(self) -> int:
         return from_decimal(self.cleaned_data['amount'])
@@ -282,11 +301,179 @@ class EntryForm(forms.Form):
 
 class GoalCloseForm(forms.Form):
     occurred_at = occurred_at_field(label='Closing date and time')
+    message = message_field()
 
 
 class PlaceRetireForm(forms.Form):
     occurred_at = occurred_at_field(label='Retiring date and time')
+    message = message_field()
 
 
 class PlaceReactivateForm(forms.Form):
     occurred_at = occurred_at_field(label='Reactivating date and time')
+    message = message_field()
+
+
+PLACE_MODE_CHOICES = [
+    ('all', 'All'),
+    ('all_active', 'All active'),
+    ('all_retired', 'All retired'),
+    ('select_active', 'Select active'),
+    ('select_retired', 'Select retired'),
+]
+GOAL_MODE_CHOICES = [
+    ('all', 'All'),
+    ('all_open', 'All open'),
+    ('all_closed', 'All closed'),
+    ('select_open', 'Select open'),
+    ('select_closed', 'Select closed'),
+]
+ACTIVE_PLACE_MODES = ('all_active', 'select_active')
+CATEGORY_FIELDS = ('place_actions', 'goal_actions', 'money_changes')
+
+
+class StatusSelect(forms.Select):
+    """A select whose options carry `data-status`, so the page script can rebuild the list."""
+
+    statuses: dict[str, str] = {}
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        status = self.statuses.get(str(value))
+        if status:
+            option['attrs']['data-status'] = status
+        return option
+
+
+class ModeSelect(forms.Select):
+    """The "Show places" / "Show goals" select. Options in `disabled_values` are greyed out."""
+
+    disabled_values: frozenset[str] = frozenset()
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        if str(value) in self.disabled_values:
+            option['attrs']['disabled'] = True
+        return option
+
+
+class HistoryFilterForm(forms.Form):
+    """The History filter grid. Read from GET, validated here so the page works without script.
+
+    Row 1 holds the three drop-downs/dates, row 2 the id lists, row 3 the category boxes. The id
+    list is disabled for the "All ..." modes, where it shows the same label as the mode list, and
+    the fourth box is disabled (and ignored) unless the places mode is an active one. A "Select ..."
+    mode with no place or goal of that status stays in its list, greyed out.
+    """
+
+    places = forms.ChoiceField(
+        label='Show places', choices=PLACE_MODE_CHOICES, initial='all', widget=ModeSelect,
+        error_messages={'required': 'Choose which places to show.'},
+    )
+    place = forms.TypedChoiceField(
+        label='Place', required=False, coerce=int, empty_value=None, choices=[],
+        widget=StatusSelect(attrs={'aria-label': 'Place'}),
+    )
+    goals = forms.ChoiceField(
+        label='Show goals', choices=GOAL_MODE_CHOICES, initial='all', widget=ModeSelect,
+        error_messages={'required': 'Choose which goals to show.'},
+    )
+    goal = forms.TypedChoiceField(
+        label='Goal', required=False, coerce=int, empty_value=None, choices=[],
+        widget=StatusSelect(attrs={'aria-label': 'Goal'}),
+    )
+    date_from = DateOnlyField(label='Date from', required=False)
+    date_to = DateOnlyField(label='Date to', required=False)
+    place_actions = forms.BooleanField(label='Places actions', required=False, initial=True)
+    goal_actions = forms.BooleanField(label='Goals actions', required=False, initial=True)
+    money_changes = forms.BooleanField(label='Money change', required=False, initial=True)
+    include_earlier_active_history = forms.BooleanField(
+        label='Include earlier history of active places', required=False, initial=False,
+    )
+
+    def __init__(self, *args, saver: AbstractBaseUser, **kwargs):
+        super().__init__(*args, **kwargs)
+        places = list(Place.objects.filter(saver=saver))
+        goals = list(Goal.objects.filter(saver=saver))
+        self._place_status = {
+            place.pk: 'retired' if place.retired_at else 'active' for place in places
+        }
+        self._goal_status = {
+            goal.pk: 'closed' if goal.closed_at else 'open' for goal in goals
+        }
+        for field_name, rows, statuses in (
+            ('place', places, self._place_status), ('goal', goals, self._goal_status),
+        ):
+            field = self.fields[field_name]
+            field.choices = [(row.pk, row.name) for row in rows]
+            field.widget.statuses = {str(pk): status for pk, status in statuses.items()}
+
+        # The same rules the page script applies live; the server renders them on every load.
+        place_mode = self.data.get('places', 'all') if self.is_bound else 'all'
+        goal_mode = self.data.get('goals', 'all') if self.is_bound else 'all'
+        for field_name, mode, mode_field, mode_choices, statuses in (
+            ('place', place_mode, 'places', PLACE_MODE_CHOICES, self._place_status),
+            ('goal', goal_mode, 'goals', GOAL_MODE_CHOICES, self._goal_status),
+        ):
+            field = self.fields[field_name]
+            field.disabled = not mode.startswith('select_')
+            if field.disabled:
+                # Greyed out, it shows the same label as the mode list above it.
+                field.choices = [('', dict(mode_choices).get(mode, 'All')), *field.choices]
+            present = set(statuses.values())
+            self.fields[mode_field].widget.disabled_values = frozenset(
+                value for value, _ in mode_choices
+                if value.startswith('select_') and value.removeprefix('select_') not in present
+            )
+        self.fields['include_earlier_active_history'].disabled = (
+            place_mode not in ACTIVE_PLACE_MODES
+        )
+
+    def any_category_ticked(self) -> bool:
+        return any(self[name].value() for name in CATEGORY_FIELDS)
+
+    def _check_selection(
+        self, cleaned: dict, mode_key: str, id_key: str, statuses: dict, noun: str,
+    ):
+        mode = cleaned.get(mode_key)
+        if not mode or not mode.startswith('select_') or id_key in self.errors:
+            return
+        chosen = cleaned.get(id_key)
+        wanted = mode.removeprefix('select_')
+        if chosen is None:
+            self.add_error(id_key, f'Choose a {noun}.')
+        elif statuses.get(chosen) != wanted:
+            article = 'an' if wanted[0] in 'aeiou' else 'a'
+            self.add_error(id_key, f'Choose {article} {wanted} {noun}.')
+
+    def clean(self):
+        cleaned = super().clean()
+        self._check_selection(cleaned, 'places', 'place', self._place_status, 'place')
+        self._check_selection(cleaned, 'goals', 'goal', self._goal_status, 'goal')
+        if not any(cleaned.get(name) for name in CATEGORY_FIELDS):
+            self.add_error(
+                None, 'Tick at least one of Places actions, Goals actions or Money change.',
+            )
+        date_from, date_to = cleaned.get('date_from'), cleaned.get('date_to')
+        if date_from and date_to and date_from > date_to:
+            self.add_error('date_to', 'Date to cannot be before date from.')
+        return cleaned
+
+    def to_filter(self) -> HistoryFilter:
+        cleaned = self.cleaned_data
+        place_mode: PlaceMode = cleaned['places']
+        goal_mode: GoalMode = cleaned['goals']
+        return HistoryFilter(
+            place_mode=place_mode,
+            place_id=cleaned.get('place'),
+            goal_mode=goal_mode,
+            goal_id=cleaned.get('goal'),
+            date_from=cleaned.get('date_from'),
+            date_to=cleaned.get('date_to'),
+            place_actions=cleaned['place_actions'],
+            goal_actions=cleaned['goal_actions'],
+            money_changes=cleaned['money_changes'],
+            include_earlier_active_history=(
+                place_mode in ACTIVE_PLACE_MODES and cleaned['include_earlier_active_history']
+            ),
+        )

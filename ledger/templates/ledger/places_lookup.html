@@ -4,30 +4,32 @@
 
 {% block content %}
 <h1 class="page-header">Places deposit lookup</h1>
-<p>Times are Polish local time. Shows each place's largest balance on the chosen day and its status at the end of that day.</p>
+<p>Times are Polish local time. Today shows each place's current balance; a past day shows its largest balance on that day. The status is the one in force at the end of the chosen day.</p>
 
 <div class="card">
-<form method="get" action="{% url 'places_lookup' %}">
-  <input type="hidden" name="status" value="{{ status }}">
+<form id="places-lookup-form" method="get" action="{% url 'places_lookup' %}">
   {% for error in form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
-  <div class="field">
-    {{ form.date.label_tag }}
-    {{ form.date }}
-    {% for error in form.date.errors %}<span class="error">{{ error }}</span>{% endfor %}
+  <div class="field-pair">
+    <div class="field">
+      {{ form.date.label_tag }}
+      {{ form.date }}
+      {% for error in form.date.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.status.label_tag }}
+      {{ form.status }}
+      {% for error in form.status.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    </div>
   </div>
   <div class="actions">
-    <button type="submit">Show places</button>
     <a class="btn" href="{{ today_url }}">Set to today</a>
   </div>
 </form>
 </div>
 
 <div class="actions is-spaced">
-  {% for link in switch %}
-  <a class="btn" href="{{ link.url }}"{% if link.current %} aria-current="true"{% endif %}>{{ link.label }}</a>
-  {% endfor %}
+  <button type="submit" class="btn" form="places-lookup-form">Show places</button>
 </div>
-{% for error in form.status.errors %}<p class="error">{{ error }}</p>{% endfor %}
 
 {% if valid %}
 {% if rows %}
@@ -35,8 +37,8 @@
 <table class="data-table">
   <thead>
     <tr>
-      <th>Place</th><th>Date largest balance</th>
-      {% if is_today %}<th>Current balance</th>{% endif %}
+      <th>Place</th>
+      {% if is_today %}<th>Current balance</th>{% else %}<th>Date largest balance</th>{% endif %}
       <th>Status</th>
       {% if is_today %}<th class="col-action">Retire</th>{% endif %}
     </tr>
@@ -45,8 +47,11 @@
     {% for row in rows %}
     <tr>
       <td>{{ row.name }}</td>
-      <td>{% if row.largest is None %}—{% else %}{{ row.largest }}{% endif %}</td>
-      {% if is_today %}<td>{{ row.balance }}</td>{% endif %}
+      {% if is_today %}
+      <td>{{ row.balance }}</td>
+      {% else %}
+      <td>{{ row.largest }}</td>
+      {% endif %}
       <td>{% if row.retired %}Inactive{% else %}Active{% endif %}</td>
       {% if is_today %}
       <td>

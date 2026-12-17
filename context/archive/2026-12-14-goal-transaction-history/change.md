@@ -1,10 +1,10 @@
 ---
 change_id: goal-transaction-history
 title: Goal transaction history
-status: new
+status: archived
 created: 2026-12-14
-updated: 2026-12-14
-archived_at: null
+updated: 2026-12-17
+archived_at: 2026-12-17T13:31:14Z
 ---
 
 ## Notes

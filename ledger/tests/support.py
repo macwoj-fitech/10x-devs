@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from ledger import goals
 from ledger.forms import ENTRY_TIME_ZONE
-from ledger.models import Goal, Place, Transaction
+from ledger.models import Entry, Goal, Place, Transaction
 from ledger.places import create_place
 
 DEFAULT_PLACE_NAME = 'Default place'
@@ -84,11 +84,20 @@ def apply_movements(
     deposits: dict[int, int],
     withdrawals: dict[int, int],
     occurred_at: datetime | None = None,
+    deposit_place: Place | None = None,
 ) -> None:
+    """Withdrawals come from the default place; deposits go there too unless `deposit_place`.
+
+    A deposit and a withdrawal in one place cannot share a minute, so a batch that holds both
+    kinds needs a `deposit_place`.
+    """
     place_id = default_place(saver).pk
     goals.apply_movements(
         saver,
-        {goal_id: goals.Movement(place_id, amount) for goal_id, amount in deposits.items()},
+        {
+            goal_id: goals.Movement(deposit_place.pk if deposit_place else place_id, amount)
+            for goal_id, amount in deposits.items()
+        },
         {goal_id: goals.Movement(place_id, amount) for goal_id, amount in withdrawals.items()},
         occurred_at or next_minute(),
     )
@@ -107,7 +116,24 @@ def apply_fee(saver: AbstractBaseUser, amount_minor: int, occurred_at=None):
 
 
 def make_entry(**fields) -> Transaction:
-    """Insert a transaction stamped at next_minute(), in the default place unless given."""
-    if 'place' not in fields:
-        fields['place'] = default_place(fields['goal'].saver)
-    return Transaction.objects.create(occurred_at=next_minute(), **fields)
+    """Insert a transaction with its journal entry, stamped at next_minute().
+
+    The place is the saver's default place unless given. Pass `entry=` to add a row to an existing
+    entry (the rows of one interest or fee entry); the row then takes that entry's place and time.
+    Otherwise an entry of the transaction's kind is created: a deposit or withdrawal names the goal,
+    an interest or fee names only the place.
+    """
+    goal = fields['goal']
+    entry = fields.pop('entry', None)
+    if entry is None:
+        kind = fields['kind']
+        place = fields.get('place') or default_place(goal.saver)
+        entry = Entry.objects.create(
+            saver=goal.saver,
+            kind=kind,
+            occurred_at=next_minute(),
+            place=place,
+            goal=goal if kind in (Entry.Kind.DEPOSIT, Entry.Kind.WITHDRAWAL) else None,
+        )
+    fields['place'] = entry.place
+    return Transaction.objects.create(entry=entry, occurred_at=entry.occurred_at, **fields)

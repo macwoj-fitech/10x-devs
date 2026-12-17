@@ -9,13 +9,12 @@
 <form method="post" action="{% url 'goal_place_create' %}">
   {% csrf_token %}
   {% for error in goal_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
-  {% for field in goal_form %}
   <div class="field">
-    {{ field.label_tag }}
-    {{ field }}
-    {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    {{ goal_form.name.label_tag }}
+    {{ goal_form.name }}
+    {% for error in goal_form.name.errors %}<span class="error">{{ error }}</span>{% endfor %}
   </div>
-  {% endfor %}
+  {% include "ledger/includes/time_message.html" with time_field=goal_form.created_at message_field=goal_form.message %}
   <button type="submit" class="btn">Create goal</button>
 </form>
 </div>
@@ -24,13 +23,12 @@
 <form method="post" action="{% url 'goal_place_create' %}">
   {% csrf_token %}
   {% for error in place_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
-  {% for field in place_form %}
   <div class="field">
-    {{ field.label_tag }}
-    {{ field }}
-    {% for error in field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    {{ place_form.name.label_tag }}
+    {{ place_form.name }}
+    {% for error in place_form.name.errors %}<span class="error">{{ error }}</span>{% endfor %}
   </div>
-  {% endfor %}
+  {% include "ledger/includes/time_message.html" with time_field=place_form.occurred_at message_field=place_form.message %}
   <button type="submit" name="add_place" value="1" class="btn">Add place</button>
 </form>
 </div>

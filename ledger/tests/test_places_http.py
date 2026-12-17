@@ -5,6 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from ledger import goals
+from ledger.goals import format_local_time
 from ledger.models import Place, Transaction
 from ledger.places import retire_place
 from ledger.tests.support import create_goal, fixture_now, make_entry, make_place, time_fields
@@ -149,9 +150,10 @@ class PlaceStatusPagesTests(TestCase):
 
         for response in responses:
             self.assertEqual(response.status_code, 200)
-            self.assertEqual(
-                response.context['form'].errors['occurred_at'],
-                ['The time cannot be in the future.'],
+            (message,) = response.context['form'].errors['occurred_at']
+            self.assertRegex(
+                message,
+                r'^The time cannot be in the future\. It is now \d{2}-\d{2}-\d{4} \d{2}:\d{2}\.$',
             )
         place.refresh_from_db()
         retired.refresh_from_db()
@@ -168,11 +170,14 @@ class PlaceStatusPagesTests(TestCase):
 
         self.assertEqual(
             retire.context['form'].errors['occurred_at'],
-            ['The time must be later than Cash was opened or reactivated.'],
+            [f'Enter a time after {format_local_time(opened)}: Cash was opened then.'],
         )
         self.assertEqual(
             reactivate.context['form'].errors['occurred_at'],
-            ['The time must be later than the last status change of Old.'],
+            [
+                f'Enter a time after {format_local_time(days_ago(2))}: '
+                'the last status change of Old is then.',
+            ],
         )
         place.refresh_from_db()
         self.assertIsNone(place.retired_at)
@@ -192,7 +197,10 @@ class PlaceStatusPagesTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.context['form'].errors['occurred_at'],
-            ['The time must be later than the latest entry in Wallet.'],
+            [
+                f'Enter a time after {format_local_time(days_ago(7))}: '
+                'the latest entry in Wallet is then.',
+            ],
         )
         place.refresh_from_db()
         self.assertIsNone(place.retired_at)

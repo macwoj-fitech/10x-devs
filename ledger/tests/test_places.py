@@ -75,7 +75,7 @@ class PlaceServiceTests(TestCase):
             goal=goal, place=place, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-100,
         )
 
-        retired = retire_place(self.saver, place.pk, fixture_now())
+        retired = retire_place(self.saver, place.pk, fixture_now() - timedelta(minutes=1))
 
         self.assertIsNotNone(retired.retired_at)
         with self.assertRaises(PlaceNotFound):
@@ -118,7 +118,8 @@ class PlaceServiceTests(TestCase):
 
         with self.assertRaises(EntryTimeTooEarly) as ctx:
             retire_place(self.saver, place.pk, occurred_at=minutes_ago(3))
-        self.assertIn('Bank', str(ctx.exception))
+        self.assertEqual(ctx.exception.bound, minutes_ago(3))
+        self.assertIn('Bank', ctx.exception.reason)
         retire_place(self.saver, place.pk, occurred_at=minutes_ago(2))
 
         with self.assertRaises(EntryTimeTooEarly):
@@ -159,7 +160,8 @@ class PlaceServiceTests(TestCase):
         for too_early in (minutes_ago(9), minutes_ago(7)):
             with self.assertRaises(EntryTimeTooEarly) as ctx:
                 retire_place(self.saver, place.pk, occurred_at=too_early)
-            self.assertIn('Wallet', str(ctx.exception))
+            self.assertEqual(ctx.exception.bound, minutes_ago(7))
+            self.assertEqual(ctx.exception.reason, 'the latest entry in Wallet is then')
         place.refresh_from_db()
         self.assertIsNone(place.retired_at)
 

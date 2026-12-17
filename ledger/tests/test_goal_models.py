@@ -1,5 +1,3 @@
-import uuid
-
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
@@ -7,8 +5,8 @@ from django.test import TestCase
 from django.utils import timezone
 
 from ledger.goals import goals_with_balances
-from ledger.models import Goal, Transaction
-from ledger.tests.support import FIXTURE_OPENED_AT, default_place, make_entry
+from ledger.models import Entry, Goal, Transaction
+from ledger.tests.support import FIXTURE_OPENED_AT, default_place, make_entry, next_minute
 
 User = get_user_model()
 
@@ -43,15 +41,21 @@ class GoalModelTests(TestCase):
     def test_an_entry_needs_a_place_and_a_time(self):
         goal = Goal.objects.create(saver=self.saver, name='Holiday', created_at=FIXTURE_OPENED_AT)
 
+        place = default_place(self.saver)
+        entry = Entry.objects.create(
+            saver=self.saver, kind=Entry.Kind.DEPOSIT, occurred_at=next_minute(),
+            goal=goal, place=place,
+        )
+
         with self.assertRaises(IntegrityError), transaction.atomic():
             Transaction.objects.create(
-                goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=1,
+                entry=entry, goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=1,
                 occurred_at=timezone.now(),
             )
         with self.assertRaises(IntegrityError), transaction.atomic():
             Transaction.objects.create(
-                goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=1,
-                place=default_place(self.saver),
+                entry=entry, goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=1,
+                place=place,
             )
 
     def test_deposit_with_positive_amount_is_allowed(self):
@@ -132,31 +136,38 @@ class GoalModelTests(TestCase):
                         goal=goal, kind=Transaction.Kind.INTEREST, amount_minor=amount,
                     )
 
-    def test_rows_of_one_interest_entry_share_an_entry_id(self):
+    def test_rows_of_one_interest_entry_share_one_entry(self):
         first_goal = Goal.objects.create(
             saver=self.saver, name='Holiday', created_at=FIXTURE_OPENED_AT,
         )
         second_goal = Goal.objects.create(
             saver=self.saver, name='Car', created_at=FIXTURE_OPENED_AT,
         )
-        entry_id = uuid.uuid4()
+        entry = Entry.objects.create(
+            saver=self.saver, kind=Entry.Kind.INTEREST, occurred_at=next_minute(),
+            place=default_place(self.saver),
+        )
 
         for goal, amount in ((first_goal, 60), (second_goal, 40)):
             make_entry(
-                goal=goal, kind=Transaction.Kind.INTEREST, amount_minor=amount,
-                entry_id=entry_id,
+                goal=goal, kind=Transaction.Kind.INTEREST, amount_minor=amount, entry=entry,
             )
 
         self.assertEqual(
-            set(Transaction.objects.filter(entry_id=entry_id).values_list('goal_id', flat=True)),
+            set(entry.transactions.values_list('goal_id', flat=True)),
             {first_goal.id, second_goal.id},
         )
+        self.assertIsNone(entry.goal)
 
-    def test_deposits_and_withdrawals_have_no_entry_id(self):
+    def test_each_deposit_and_withdrawal_has_its_own_entry_of_its_kind(self):
         goal = Goal.objects.create(saver=self.saver, name='Holiday', created_at=FIXTURE_OPENED_AT)
         make_entry(goal=goal, kind=Transaction.Kind.DEPOSIT, amount_minor=100)
         make_entry(goal=goal, kind=Transaction.Kind.WITHDRAWAL, amount_minor=-10)
 
+        entries = [row.entry for row in goal.transactions.select_related('entry').order_by('pk')]
+
         self.assertEqual(
-            list(goal.transactions.values_list('entry_id', flat=True)), [None, None],
+            [entry.kind for entry in entries], [Entry.Kind.DEPOSIT, Entry.Kind.WITHDRAWAL],
         )
+        self.assertEqual(len({entry.pk for entry in entries}), 2)
+        self.assertEqual([entry.goal for entry in entries], [goal, goal])

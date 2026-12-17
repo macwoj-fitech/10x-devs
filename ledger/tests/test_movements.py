@@ -34,6 +34,8 @@ class ApplyMovementsTests(TestCase):
         self.other = User.objects.create_user(username='move-other', password='unused')
         self.goal = create_goal(self.saver, 'Holiday', 1000)
         self.empty = create_goal(self.saver, 'Empty', 0)
+        # A batch with both kinds must deposit elsewhere than it withdraws.
+        self.savings = make_place(self.saver, 'Savings')
 
     def amounts_of(self, goal):
         return Transaction.objects.filter(goal=goal).values_list(
@@ -71,6 +73,7 @@ class ApplyMovementsTests(TestCase):
                 self.saver,
                 {self.empty.pk: 100},
                 {self.empty.pk: 100},
+                deposit_place=self.savings,
             )
 
         self.assertEqual(Transaction.objects.filter(goal=self.empty).count(), 0)
@@ -80,6 +83,7 @@ class ApplyMovementsTests(TestCase):
             self.saver,
             {self.goal.pk: 500},
             {self.goal.pk: 1000},
+            deposit_place=self.savings,
         )
         self.assertEqual(self.total_of(self.goal), 500)
 
@@ -88,6 +92,7 @@ class ApplyMovementsTests(TestCase):
                 self.saver,
                 {self.goal.pk: 500},
                 {self.goal.pk: 1000},
+                deposit_place=self.savings,
             )
 
         self.assertEqual(self.total_of(self.goal), 500)
@@ -97,6 +102,7 @@ class ApplyMovementsTests(TestCase):
             self.saver,
             {self.empty.pk: 300},
             {self.goal.pk: 250},
+            deposit_place=self.savings,
         )
 
         self.assertEqual(list(self.amounts_of(self.empty)), [300])
@@ -109,6 +115,7 @@ class ApplyMovementsTests(TestCase):
                 self.saver,
                 {self.empty.pk: 50},
                 {self.goal.pk: 5000},
+                deposit_place=self.savings,
             )
 
         self.assertEqual(list(ctx.exception.errors), [self.goal.pk])
@@ -123,6 +130,7 @@ class ApplyMovementsTests(TestCase):
                 self.saver,
                 {self.empty.pk: 10},
                 {foreign.pk: 100},
+                deposit_place=self.savings,
             )
 
         self.assertEqual(ctx.exception.errors, {foreign.pk: 'Unknown goal.'})
@@ -217,7 +225,7 @@ class PlacedMovementsTests(TestCase):
         with self.assertRaises(MovementRejected) as ctx:
             goals.apply_movements(
                 self.saver,
-                {self.goal.pk: goals.Movement(self.cash.pk, 100)},
+                {self.goal.pk: goals.Movement(self.bank.pk, 100)},
                 {self.goal.pk: goals.Movement(self.cash.pk, 100)},
                 fixture_now(),
             )
@@ -338,9 +346,8 @@ class PlacedMovementsTests(TestCase):
                     args = (batch, {}) if movement == 'deposit' else ({}, batch)
                     with self.assertRaises(EntryTimeTooEarly) as ctx:
                         goals.apply_movements(self.saver, *args, occurred_at=too_early)
-                    self.assertEqual(
-                        str(ctx.exception), 'The time must be later than New was created.',
-                    )
+                    self.assertEqual(ctx.exception.bound, created)
+                    self.assertEqual(ctx.exception.reason, 'New was created then')
         self.assertFalse(Transaction.objects.filter(goal=goal).exists())
 
         goals.apply_movements(
@@ -529,10 +536,8 @@ class PlaceOpeningBoundTests(TestCase):
                         {},
                         occurred_at=too_early,
                     )
-                self.assertEqual(
-                    str(ctx.exception),
-                    'The time must be later than Bank was opened or reactivated.',
-                )
+                self.assertEqual(ctx.exception.bound, self.now - timedelta(days=5))
+                self.assertEqual(ctx.exception.reason, 'Bank was opened then')
         self.assertFalse(Transaction.objects.exists())
 
         goals.apply_movements(

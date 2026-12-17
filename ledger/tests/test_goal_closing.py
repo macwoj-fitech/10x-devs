@@ -111,14 +111,16 @@ class CloseGoalTests(TestCase):
         goal = create_goal(self.saver, 'Newborn', 0)
         _set_created_at(goal, datetime(2025, 5, 10, 12, 0, tzinfo=ENTRY_TIME_ZONE))
 
-        with self.assertRaisesMessage(
-            EntryTimeTooEarly, 'The time must be later than Newborn was created.',
-        ):
+        with self.assertRaises(EntryTimeTooEarly) as refused:
             close_goal(
                 self.saver,
                 goal.pk,
                 occurred_at=datetime(2025, 5, 10, 11, 59, tzinfo=ENTRY_TIME_ZONE),
             )
+        self.assertEqual(
+            refused.exception.bound, datetime(2025, 5, 10, 12, 0, tzinfo=ENTRY_TIME_ZONE),
+        )
+        self.assertEqual(refused.exception.reason, 'Newborn was created then')
 
         goal.refresh_from_db()
         self.assertIsNone(goal.closed_at)
@@ -290,11 +292,9 @@ class CloseGoalTests(TestCase):
         closed = create_goal(self.saver, 'Closing', 0)
         close_goal(self.saver, closed.pk, fixture_now())
 
-        entry_id = apply_interest(self.saver, 300)
+        entry = apply_interest(self.saver, 300)
 
-        rows = dict(
-            Transaction.objects.filter(entry_id=entry_id).values_list('goal_id', 'amount_minor'),
-        )
+        rows = dict(entry.transactions.values_list('goal_id', 'amount_minor'))
         self.assertEqual(rows, {first.pk: 100, second.pk: 200})
 
     def test_fee_split_skips_closed_goal_and_sums_exactly(self):
@@ -303,11 +303,9 @@ class CloseGoalTests(TestCase):
         closed = create_goal(self.saver, 'Closing', 0)
         close_goal(self.saver, closed.pk, fixture_now())
 
-        entry_id = apply_fee(self.saver, 300)
+        entry = apply_fee(self.saver, 300)
 
-        rows = dict(
-            Transaction.objects.filter(entry_id=entry_id).values_list('goal_id', 'amount_minor'),
-        )
+        rows = dict(entry.transactions.values_list('goal_id', 'amount_minor'))
         self.assertEqual(rows, {first.pk: -100, second.pk: -200})
 
     def test_closed_goal_is_removed_with_its_saver(self):
@@ -429,7 +427,9 @@ class CloseGoalViewTests(TestCase):
             self._url(goal.pk), _time_parts(datetime(2025, 5, 10, 11, 59, tzinfo=ENTRY_TIME_ZONE)),
         )
 
-        self.assertContains(response, 'The time must be later than Newborn was created.')
+        self.assertContains(
+            response, 'Enter a time after 10-05-2025 12:00: Newborn was created then.',
+        )
         self.assertIsNone(Goal.objects.get(pk=goal.pk).closed_at)
 
     def test_a_future_closing_time_is_refused_on_the_time_field_and_closes_nothing(self):
@@ -439,7 +439,7 @@ class CloseGoalViewTests(TestCase):
         response = self.client.post(self._url(goal.pk), _time_parts(later))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'The time cannot be in the future.')
+        self.assertContains(response, 'The time cannot be in the future. It is now ')
         self.assertContains(response, '>Close</button>')
         self.assertIsNone(Goal.objects.get(pk=goal.pk).closed_at)
 
@@ -464,7 +464,8 @@ class CloseGoalViewTests(TestCase):
         )
 
         self.assertContains(
-            response, 'The time must be later than the latest entry of Holiday.',
+            response,
+            'Enter a time after 06-01-2025 10:00: the latest entry of Holiday is then.',
         )
         self.assertIsNone(Goal.objects.get(pk=goal.pk).closed_at)
 

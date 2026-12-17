@@ -68,15 +68,15 @@ class FeeServiceTests(TestCase):
 
         self.assertEqual(Transaction.objects.get(kind=Transaction.Kind.FEE).goal_id, first.pk)
 
-    def test_the_rows_of_one_fee_share_an_entry_id_and_are_negative(self):
+    def test_the_rows_of_one_fee_share_one_entry_and_are_negative(self):
         create_goal(self.saver, 'First', 1000)
         create_goal(self.saver, 'Second', 2000)
 
-        entry_id = apply_fee(self.saver, 300)
+        entry = apply_fee(self.saver, 300)
 
         rows = self.fee_rows()
         self.assertEqual(rows.count(), 2)
-        self.assertEqual({row.entry_id for row in rows}, {entry_id})
+        self.assertEqual({row.entry for row in rows}, {entry})
         self.assertTrue(all(row.amount_minor < 0 for row in rows))
         self.assertEqual(sum(row.amount_minor for row in rows), -300)
 

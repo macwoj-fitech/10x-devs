@@ -1,8 +1,10 @@
+import re
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, PasswordChangeDoneView, PasswordChangeView
 from django.db import IntegrityError
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import urlencode
@@ -15,6 +17,7 @@ from ledger.forms import (
     EntryForm,
     GoalCloseForm,
     GoalForm,
+    HistoryFilterForm,
     MovementsForm,
     PlaceForm,
     PlaceReactivateForm,
@@ -23,7 +26,9 @@ from ledger.forms import (
     SaverAuthenticationForm,
 )
 from ledger.goals import (
+    ENTRY_TIME_ZONE,
     DepositTimeInFuture,
+    EntryTimeTaken,
     EntryTimeTooEarly,
     FeeRejected,
     GoalNotEmpty,
@@ -35,10 +40,12 @@ from ledger.goals import (
     apply_movements,
     close_goal,
     create_goal,
+    format_local_time,
     goal_for_closing,
     goals_with_balances,
 )
-from ledger.money import to_decimal
+from ledger.history import HistoryDay, build_history, history_json
+from ledger.money import format_minor, to_decimal
 from ledger.places import (
     PlaceNotEmpty,
     PlaceNotFound,
@@ -76,7 +83,31 @@ def kitchen_sink(request):
         {"name": "Holiday", "balance": "1450.00", "closable": False},
         {"name": "Car", "balance": "0.00", "closable": True},
     ]
-    return render(request, "ledger/kitchen_sink.html", {"goals": goals})
+    history_day = {
+        "date": "11-12-2026",
+        "lines": [
+            {"time": "09:30", "type": "Money change", "goal": "Holiday", "place": "Bank",
+             "action": "interest", "amount": "5.00", "message": "Interest rate 5%"},
+            {"time": "09:00", "type": "Money change", "goal": "Holiday", "place": "Bank",
+             "action": "deposit", "amount": "100.00", "message": "Pay slip"},
+            {"time": "08:30", "type": "Place action", "goal": NOT_APPLICABLE, "place": "Old card",
+             "action": "retire", "amount": NOT_APPLICABLE, "message": "Rate ended"},
+            {"time": "08:00", "type": "Goal action", "goal": "Car", "place": NOT_APPLICABLE,
+             "action": "close", "amount": NOT_APPLICABLE, "message": ""},
+        ],
+        "goal_rows": [
+            {"goal": "Holiday", "place": "Bank", "amount": "1105.00"},
+            {"goal": "", "place": "Total", "amount": "1105.00", "is_total": True},
+            {"goal": "Car", "place": "Total", "amount": "0.00", "is_total": True},
+        ],
+        "place_rows": [
+            {"place": "Bank", "amount": "1105.00"},
+            {"place": "Total", "amount": "1105.00", "is_total": True},
+        ],
+    }
+    return render(
+        request, "ledger/kitchen_sink.html", {"goals": goals, "history_day": history_day},
+    )
 
 
 NO_GOALS_NOTICE = "Create a goal before recording money changes."
@@ -109,9 +140,22 @@ def _redirect_without_places(request):
     return redirect("goal_place_create")
 
 
+TIME_REFUSALS = (DepositTimeInFuture, EntryTimeTooEarly, EntryTimeTaken)
+
+
 def _time_error_message(error: Exception) -> str:
+    """Tell the saver which time would be accepted, in the widget's dd-mm-yyyy hh:mm format."""
     if isinstance(error, DepositTimeInFuture):
-        return "The time cannot be in the future."
+        return f"The time cannot be in the future. It is now {format_local_time(error.now)}."
+    if isinstance(error, EntryTimeTooEarly):
+        return f"Enter a time after {format_local_time(error.bound)}: {error.reason}."
+    if isinstance(error, EntryTimeTaken):
+        direction = "from" if error.existing_kind == "withdrawal" else "into"
+        return (
+            f"A {error.existing_kind} {direction} {error.place_name} is already recorded at "
+            f"{format_local_time(error.at)}. A deposit and a withdrawal in one place need "
+            "different minutes."
+        )
     return str(error)
 
 
@@ -140,6 +184,8 @@ class HomeView(SaverRequiredMixin, TemplateView):
                 for goal in goals
             ],
             "total": to_decimal(sum(goal.balance_minor for goal in goals)),
+            # MoneyChangeView still redirects when either is missing.
+            "can_record_money": bool(goals) and bool(places),
         })
         return context
 
@@ -163,7 +209,12 @@ class GoalPlaceCreateView(SaverRequiredMixin, View):
         if not form.is_valid():
             return self._render(request, goal_form=form)
         try:
-            create_goal(request.user, form.cleaned_data["name"], form.cleaned_data["created_at"])
+            create_goal(
+                request.user,
+                form.cleaned_data["name"],
+                form.cleaned_data["created_at"],
+                message=form.cleaned_data["message"],
+            )
         except DepositTimeInFuture as error:
             form.add_error("created_at", _time_error_message(error))
             return self._render(request, goal_form=form)
@@ -181,7 +232,12 @@ class GoalPlaceCreateView(SaverRequiredMixin, View):
         if not form.is_valid():
             return self._render(request, place_form=form)
         try:
-            create_place(request.user, form.cleaned_data["name"], form.cleaned_data["occurred_at"])
+            create_place(
+                request.user,
+                form.cleaned_data["name"],
+                form.cleaned_data["occurred_at"],
+                message=form.cleaned_data["message"],
+            )
         except DepositTimeInFuture as error:
             form.add_error("occurred_at", _time_error_message(error))
             return self._render(request, place_form=form)
@@ -231,8 +287,11 @@ class MovementsView(SaverRequiredMixin, View):
             return _render_money(request, goals, places, movements_form=form)
         deposits, withdrawals, occurred_at = form.movements()
         try:
-            apply_movements(request.user, deposits, withdrawals, occurred_at=occurred_at)
-        except (DepositTimeInFuture, EntryTimeTooEarly) as error:
+            apply_movements(
+                request.user, deposits, withdrawals, occurred_at=occurred_at,
+                message=form.cleaned_data["message"],
+            )
+        except TIME_REFUSALS as error:
             form.add_error("occurred_at", _time_error_message(error))
             return _render_money(request, goals, places, movements_form=form)
         except MovementRejected as rejected:
@@ -259,15 +318,20 @@ class EntryView(SaverRequiredMixin, View):
         amount_minor = form.amount_minor()
         place_id = form.cleaned_data["place"]
         occurred_at = form.cleaned_data["occurred_at"]
+        message = form.cleaned_data["message"]
         try:
             if form.cleaned_data["entry_type"] == "fee":
-                apply_fee(request.user, place_id, amount_minor, occurred_at=occurred_at)
+                apply_fee(
+                    request.user, place_id, amount_minor, occurred_at=occurred_at, message=message,
+                )
             else:
-                apply_interest(request.user, place_id, amount_minor, occurred_at=occurred_at)
+                apply_interest(
+                    request.user, place_id, amount_minor, occurred_at=occurred_at, message=message,
+                )
         except (InterestRejected, FeeRejected) as rejected:
             form.add_error(None, str(rejected))
             return _render_money(request, goals, places, entry_form=form)
-        except (DepositTimeInFuture, EntryTimeTooEarly) as error:
+        except TIME_REFUSALS as error:
             form.add_error("occurred_at", _time_error_message(error))
             return _render_money(request, goals, places, entry_form=form)
         messages.success(request, "Money change recorded.")
@@ -285,13 +349,16 @@ class GoalCloseView(SaverRequiredMixin, View):
         if not form.is_valid():
             return self._render_confirmation(request, pk, form)
         try:
-            close_goal(request.user, pk, occurred_at=form.cleaned_data["occurred_at"])
+            close_goal(
+                request.user, pk, occurred_at=form.cleaned_data["occurred_at"],
+                message=form.cleaned_data["message"],
+            )
         except GoalNotFound:
             raise Http404 from None
         except GoalNotEmpty:
             # Re-read so the refusal reflects the balance now stored, not the one the page showed.
             return self._render_confirmation(request, pk)
-        except (DepositTimeInFuture, EntryTimeTooEarly) as error:
+        except TIME_REFUSALS as error:
             form.add_error("occurred_at", _time_error_message(error))
             return self._render_confirmation(request, pk, form)
         messages.success(request, "Goal closed.")
@@ -337,8 +404,7 @@ class PlacesLookupView(SaverRequiredMixin, View):
                 {
                     "pk": row["pk"],
                     "name": row["name"],
-                    "largest": None if row["largest_minor"] is None
-                    else to_decimal(row["largest_minor"]),
+                    "largest": to_decimal(row["largest_minor"]),
                     "balance": to_decimal(row["balance_minor"]),
                     "retired": row["retired"],
                     "retirable": row["balance_minor"] == 0,
@@ -353,23 +419,8 @@ class PlacesLookupView(SaverRequiredMixin, View):
             "status": status,
             "rows": rows,
             "has_places": saver_has_places,
-            "switch": [
-                {
-                    "label": label,
-                    "url": f"{reverse('places_lookup')}?{self._query(day, value)}",
-                    "current": value == status,
-                }
-                for value, label in PlacesLookupForm.base_fields["status"].choices
-            ],
             "today_url": f"{reverse('places_lookup')}?{urlencode({'status': status})}",
         })
-
-    @staticmethod
-    def _query(day, status):
-        params = {"status": status}
-        if day is not None:
-            params.update(date_0=day.day, date_1=day.month, date_2=day.year)
-        return urlencode(params)
 
 
 class PlaceStatusChangeView(SaverRequiredMixin, View):
@@ -382,7 +433,7 @@ class PlaceStatusChangeView(SaverRequiredMixin, View):
     action_label: str
     success_message: str
 
-    def change_place(self, saver, pk, occurred_at):
+    def change_place(self, saver, pk, occurred_at, message):
         raise NotImplementedError
 
     def get(self, request, pk, *args, **kwargs):
@@ -393,13 +444,15 @@ class PlaceStatusChangeView(SaverRequiredMixin, View):
         if not form.is_valid():
             return self._render_confirmation(request, pk, form)
         try:
-            self.change_place(request.user, pk, form.cleaned_data["occurred_at"])
+            self.change_place(
+                request.user, pk, form.cleaned_data["occurred_at"], form.cleaned_data["message"],
+            )
         except PlaceNotFound:
             raise Http404 from None
         except PlaceNotEmpty:
             # Re-read so the refusal reflects the balance now stored, not the one the page showed.
             return self._render_confirmation(request, pk)
-        except (DepositTimeInFuture, EntryTimeTooEarly) as error:
+        except TIME_REFUSALS as error:
             form.add_error("occurred_at", _time_error_message(error))
             return self._render_confirmation(request, pk, form)
         messages.success(request, self.success_message)
@@ -429,8 +482,8 @@ class PlaceRetireView(PlaceStatusChangeView):
     action_label = "Retire"
     success_message = "Place retired."
 
-    def change_place(self, saver, pk, occurred_at):
-        retire_place(saver, pk, occurred_at)
+    def change_place(self, saver, pk, occurred_at, message):
+        retire_place(saver, pk, occurred_at, message=message)
 
 
 class PlaceReactivateView(PlaceStatusChangeView):
@@ -440,7 +493,102 @@ class PlaceReactivateView(PlaceStatusChangeView):
     action_label = "Reactivate"
     success_message = "Place reactivated."
 
-    def change_place(self, saver, pk, occurred_at):
-        reactivate_place(saver, pk, occurred_at)
+    def change_place(self, saver, pk, occurred_at, message):
+        reactivate_place(saver, pk, occurred_at, message=message)
 
 
+
+
+# What a History line shows for a column its action does not have (a goal action has no place).
+NOT_APPLICABLE = "\u2014"
+
+
+def history_day_context(day: HistoryDay) -> dict:
+    """One History day as display rows: Polish-local times, two-decimal amounts, flat summaries."""
+    lines = [
+        {
+            "time": f"{line.occurred_at.astimezone(ENTRY_TIME_ZONE):%H:%M}",
+            "type": line.category,
+            "goal": line.goal_name or NOT_APPLICABLE,
+            "place": line.place_name or NOT_APPLICABLE,
+            "action": line.action,
+            "amount": (
+                format_minor(line.amount_minor) if line.amount_minor is not None else NOT_APPLICABLE
+            ),
+            "message": line.message,
+        }
+        for line in day.lines
+    ]
+    goal_rows: list[list[dict[str, str | bool]]] = []
+    for goal_row in day.goal_summary:
+        rows: list[dict[str, str | bool]] = [
+            {"goal": "", "place": balance.place_name, "amount": format_minor(balance.amount_minor)}
+            for balance in goal_row.places
+        ]
+        if goal_row.total_minor is not None:
+            rows.append(
+                {"goal": "", "place": "Total", "amount": format_minor(goal_row.total_minor),
+                 "is_total": True},
+            )
+        if rows:
+            rows[0]["goal"] = goal_row.goal_name
+        goal_rows.append(rows)
+    place_rows: list[dict[str, str | bool]] = [
+        {"place": balance.place_name, "amount": format_minor(balance.amount_minor)}
+        for balance in day.place_summary.rows
+    ]
+    if day.place_summary.total_minor is not None:
+        place_rows.append(
+            {"place": "Total", "amount": format_minor(day.place_summary.total_minor),
+             "is_total": True},
+        )
+    return {
+        "date": f"{day.day:%d-%m-%Y}",
+        "lines": lines,
+        "goal_rows": [row for rows in goal_rows for row in rows],
+        "place_rows": place_rows,
+    }
+
+
+class HistoryView(SaverRequiredMixin, View):
+    """The filter grid; with a valid query it also shows the days. The filter lives in the URL."""
+
+    http_method_names = ["get"]
+
+    def get(self, request, *args, **kwargs):
+        # No query at all is the first visit: an unbound form with every category ticked.
+        form = HistoryFilterForm(request.GET or None, saver=request.user)
+        return self._render(request, form)
+
+    def _render(self, request, form):
+        days = None
+        if form.is_valid():
+            days = [
+                history_day_context(day) for day in build_history(request.user, form.to_filter())
+            ]
+        return render(request, "ledger/history.html", {
+            "form": form,
+            "days": days,
+            "can_submit": form.any_category_ticked(),
+        })
+
+
+def _ascii_file_part(text: str) -> str:
+    """A username as part of a download name: ASCII letters, digits, `.`, `_` and `-` only."""
+    return re.sub(r"[^A-Za-z0-9._-]", "_", text)
+
+
+class HistoryDownloadView(HistoryView):
+    """The same query as the page, as an attachment. An invalid or missing query shows the page."""
+
+    def get(self, request, *args, **kwargs):
+        form = HistoryFilterForm(request.GET or None, saver=request.user)
+        if not form.is_valid():
+            return self._render(request, form)
+        body = history_json(build_history(request.user, form.to_filter()))
+        response = HttpResponse(body, content_type="application/json; charset=utf-8")
+        response["Content-Disposition"] = (
+            f'attachment; filename="{_ascii_file_part(request.user.get_username())}'
+            f'-history-{polish_today():%d-%m-%Y}.json"'
+        )
+        return response

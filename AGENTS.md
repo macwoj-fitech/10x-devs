@@ -50,9 +50,14 @@ before touching money-splitting or account logic:
   in that place; an interest/fee changes a whole place, so it must be later than the latest entry of any
   goal in it; no entry in a place can be at or before the place's latest opened or reactivated time. Other
   goals and other places stay free (a back-dated entry for goal 2 in place A is fine after goal 1's later
-  entry there, until an interest or fee lands in A). Entries of unrelated scopes can still share a minute;
-  their order is then the order of `Transaction.id`, which equals the entry order because every writer
-  locks the saver row first. Read transactions as `(occurred_at, id)`. Retiring a
+  entry there, until an interest or fee lands in A). A deposit and a withdrawal in one place never share a
+  minute (`EntryTimeTaken`), in either order and within one request, while two deposits or two withdrawals
+  can. Every time error names the time that would be accepted, taken from the binding (latest) bound, and a
+  future time names the current time. Entries of unrelated scopes can still share a minute;
+  their order is then the order of `Entry.id`, which equals the recording order across every kind of action
+  because every writer creates its `Entry` after locking the saver row first. Read history as
+  `(occurred_at, Entry.id)`, then `Transaction.id`. Every time-stamping action takes an optional message of at
+  most 200 characters (one per interest or fee entry); it never reaches the split arithmetic. Retiring a
   place needs a typed time later than its last status event and its latest entry, and the
   place must hold no money (the Places deposit lookup shows Retire disabled); reactivating needs a time later than
   its last status event. Both happen on confirmation pages. A saver closes a zero-balance goal with
@@ -167,7 +172,9 @@ changing the script means the operator must re-install it on the server (see the
 
 ## UI
 
-Styling is plain CSS with no build step or JavaScript dependency. Design tokens (colours, spacing,
+Styling is plain CSS with no build step or JavaScript dependency. The one allowed script is the small
+page-specific vanilla file `ledger/static/ledger/history.js` (loaded only by the History page, no library, the page
+works without it because the server re-validates); don't add another without a decision. Design tokens (colours, spacing,
 radius, font) live in [ledger/static/ledger/theme.css](ledger/static/ledger/theme.css) and component
 classes in [ledger/static/ledger/components.css](ledger/static/ledger/components.css). Use those:
 never add `style=` attributes or per-page colours, and add a token or a component class instead of an

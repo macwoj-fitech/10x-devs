@@ -3,7 +3,7 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-12-11
+updated: 2026-12-17
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -36,7 +36,7 @@ milestone_status: open
   MS-05 below.
 - **Done when:** every `F-NN` and `S-NN` below is `done`, and the PRD's primary Success Criterion
   runs end-to-end against `https://frog03-20541.wykr.es` in one session.
-- **Scope anchors:** FR-001 through FR-017 (all must-have) and US-01, plus anchors distilled
+- **Scope anchors:** FR-001 through FR-021 (all must-have) and US-01, plus anchors distilled
   from the deployment sources and the 2026-11-26 description:
   - MS-01: Promote the validated manual SSH deploy to an automated deploy on merge to `main`,
     gated on the CI test and type/lint run — `deployment-plan.md` "Phase 2",
@@ -101,8 +101,8 @@ milestone matters if it does not work.
 | S-13 | `close-goal-instead-of-delete`     | Saver closes a goal whose balance is zero, and its transactions stay on record  | S-08              | FR-007, MS-02                   | done |
 | S-07 | `add-place-and-time-where-money-is-deposited` | Saver manages places, deposits and withdraws per place with a saver-entered deposit and withdrawal time, records interest or a fee against one place, and checks the min and max deposited per place on a date | S-06, S-13 | FR-010 to FR-013, MS-02, MS-05 | done |
 | S-15 | `user-defined-refactoring`         | Saver types every entry time (none is defaulted), creates goals and places with a typed creation time, retires and reactivates places on confirmation pages, and checks each place's largest balance and status on a date with an All / Active / Inactive switch | S-07 | FR-006, FR-007, FR-010 to FR-017, MS-02, MS-06 | done |
-| S-11 | `goal-transaction-history`         | Saver can check a single or all (account global) goal history in order - present and past | S-15 | FR-009, MS-03          | proposed |
-| S-12 | `transaction-message`              | Saver attaches a message to every starting amount, deposit, withdrawal, fee and interest entry | S-11       | MS-04       | proposed |
+| S-11 | `goal-transaction-history`         | Saver reads the account history across every action (money changes, goal and place actions) on a filtered History page with end-of-day summaries and a JSON download, and attaches an optional message to every time-stamped action (folds in S-12) | S-15 | FR-009, FR-014, FR-017 to FR-021, MS-03, MS-04 | done |
+| S-12 | `transaction-message`              | (folded into `goal-transaction-history` / S-11) Saver attaches an optional message to every time-stamped action | S-11       | FR-018, MS-04       | proposed |
 
 ## Streams
 
@@ -113,7 +113,7 @@ the dependency graph below; this table is the proposed reading order across para
 | ------ | --------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | A      | Identity & access                 | `F-02` → `S-01` → `S-02` → `S-09`                  | The only path to a real saver account, so it gates Stream B. `S-09` also waits on `S-04` from Stream B.            |
 | B      | Ledger core & the proportional split | `F-01` → `S-03` → `S-04` → `S-05` → `S-06`      | Holds the north star. `F-01` can start immediately, in parallel with all of Stream A; `S-03` joins after `S-02`.   |
-| C      | Places, history & messages        | `S-07` → `S-15` → `S-11` → `S-12`                  | Joins Stream D at `S-13` (closing comes first). `S-07` also re-scopes the delivered split from Stream B to a place (it absorbed the former `S-14`). `S-15` reshapes what `S-07` delivered (typed times, goal/place creation, place status pages, lookup) and is the only item open to start. All four edit the home view and entry forms, so they run in this order, not in parallel. |
+| C      | Places, history & messages        | `S-07` → `S-15` → `S-11` (with `S-12` folded in)   | Joins Stream D at `S-13` (closing comes first). `S-07` also re-scopes the delivered split from Stream B to a place (it absorbed the former `S-14`). `S-15` reshapes what `S-07` delivered (typed times, goal/place creation, place status pages, lookup) and is delivered. `S-11` (`goal-transaction-history`) is the only item open and also delivers the messages of `S-12`, which was folded into it on 2026-12-17. The slices edit the home view and entry forms, so they run in this order, not in parallel. |
 | D      | Goal cleanup & closing            | `S-08` → `S-13`                                    | `S-08` branches off `S-03` and is delivered; `S-13` turns its delete into a close. The smallest slice left, and `S-07` waits on it. |
 | E      | Delivery automation               | `S-10`                                             | Branches off `F-01`'s CI gate; touches no ledger code, so it never contends with Streams B–D.                       |
 
@@ -461,49 +461,57 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   Business Logic time rule) and the AGENTS.md domain rules change with it.
 - **Status:** done
 
-### S-11: Saver can check one goal's or all goals' history, present and past
+### S-11: Saver can check the account history across every action, present and past
 
-- **Outcome:** Saver can check a single or all (account global) goal history in order - present and
-  past.
+- **Outcome:** Saver reads the account history, present and past, across every action (money changes,
+  goal openings and closings, place openings, retirings and reactivations) on a History page filtered by
+  places, goals, date range and action category. Days run newest first, each ending with Goals and Places
+  end-of-day summaries, and the same data downloads as a JSON file. Every time-stamped action carries an
+  optional message (S-12, folded in on 2026-12-17). The Places deposit lookup shows one balance column and a
+  status drop-down, "Record money change" is enabled only when it can succeed, a deposit and a withdrawal
+  in one place can no longer share a minute, and every time error names the time that would be accepted.
 - **Change ID:** `goal-transaction-history`
-- **PRD refs:** FR-009, MS-03
+- **PRD refs:** FR-009, FR-014, FR-017 to FR-021, MS-03, MS-04
 - **Prerequisites:** S-15
 - **Parallel with:** —
 - **Blockers:** —
-- **Unknowns:**
-  - In what order is history shown — by the saver-supplied deposit date, or by the order entries
-    were recorded? The two differ once S-07 allows back-dated deposits, and only the recording order
-    reproduces the balances the interest and fee splits used. — Owner: user. Block: no.
-  - Does "present and past" cover closed goals only, or also retired places? — Owner: user.
-    Block: no.
+- **Unknowns:** resolved in planning; none block.
+  - Order: days newest first, lines latest first; a tie in one minute goes to the later recorded entry
+    (`Entry.id`, then `Transaction.id`). Decided in planning: the typed time is the sort key and the
+    recording order breaks ties, which needs one `Entry` journal across all kinds of action.
+  - "Present and past" covers closed goals and retired places: the goal and place filters offer All, All
+    active/open, All retired/closed and Select modes by the status now. The option "Include earlier history of
+    active places" narrows an active place's lines to its latest opening or reactivation.
 - **Risk:** Hangs off S-07 (through S-15, which settles the typed times and goal creation time the history
   orders by) because closed goals and place data only exist after it, and history of a
   closed goal is the reason closing replaced deletion. Expect the all-goals view to read noisier than
   deposits alone would suggest, since interest and fee entries fan out across every goal; the PRD
-  accepted that rather than filtering it. Each entry should show its place once S-07 exists. The
-  archived `goals-with-balances` and `delete-empty-goal` records keep describing the home-page
+  accepted that rather than filtering it. Each entry should show its place once S-07 exists. This slice
+  regenerates the single migration under a new name (`0001_ledger_journal_schema`), so the VPS app tables must
+  be dropped before the merge to `main` (`context/foundation/migrations-and-data.md`). The archived `goals-with-balances` and `delete-empty-goal` records keep describing the home-page
   goal form and stay unchanged. (Goal creation lives on its own page; S-15 turns it into the shared
   Add goal/place page.)
-- **Status:** proposed
+- **Status:** done
 
 ### S-12: Saver attaches a message to every ledger entry
 
-- **Outcome:** Saver attaches a message, like a bank transfer title, to every starting amount,
-  deposit, withdrawal, fee and interest entry, and sees it in the history.
-- **Change ID:** `transaction-message`
-- **PRD refs:** MS-04
+- **Outcome:** Folded into `goal-transaction-history` (S-11) on 2026-12-17, which delivers it. Saver
+  attaches an optional message, like a bank transfer title, to every time-stamped action (deposit,
+  withdrawal, fee, interest, goal and place opening, closing, retiring and reactivating), and sees it in the
+  history and in the download.
+- **Change ID:** `transaction-message` (planned and built under `goal-transaction-history`)
+- **PRD refs:** FR-018, MS-04
 - **Prerequisites:** S-11
 - **Parallel with:** —
 - **Blockers:** —
-- **Unknowns:**
-  - Is the message required or optional, and what is its length limit? — Owner: user. Block: no.
-  - For an interest or fee split across goals, is the message copied onto each per-goal row or kept
-    once on the entry? — Owner: user. Block: no.
-- **Risk:** Promoted from the Parked list, so it has no FR behind it; the PRD needs one before
-  planning. It touches every entry form, including the interest and fee forms S-07 reshapes, so it
-  runs after S-07 and S-11 rather than beside them, and it follows S-11 so the message has a
-  history to appear in. Messages are free text in a ledger whose other columns are integers, so they
-  must never reach the split arithmetic.
+- **Unknowns:** resolved in planning; none block.
+  - The message is optional and at most 200 characters.
+  - An interest or fee split across goals keeps one message on its single `Entry`; each per-goal history line
+    shows it.
+- **Risk:** Promoted from the Parked list; the PRD now carries FR-018 for it. It touches every
+  entry form, including the interest and fee forms S-07 reshapes, and was folded into S-11 so the message
+  and the history that shows it land in one change. Messages are free text in a ledger whose other columns
+  are integers, so they must never reach the split arithmetic.
 - **Status:** proposed
 
 ## Backlog Handoff
@@ -524,8 +532,8 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 | S-13       | `close-goal-instead-of-delete`      | Close a zero-balance goal instead of deleting it; keep its transactions | yes               | Run `/10x-plan close-goal-instead-of-delete`; replaces S-08's delete |
 | S-07       | `add-place-and-time-where-money-is-deposited` | Places, placed deposits/withdrawals, saver-supplied deposit and withdrawal time, place-scoped interest and fee, per-date min/max lookup (absorbs former S-14) | no | Waits on S-06 and S-13; planned (6 phases); resets existing data incl. saver accounts |
 | S-15       | `user-defined-refactoring`          | Typed times everywhere, goal creation time, place status pages, Places deposit lookup | yes   | Planned (6 phases); in progress, the only open item; Phases 1–5 built, Phase 6 is docs, the migration reset and verification |
-| S-11       | `goal-transaction-history`          | History of one goal or all goals, including closed goals            | no                    | Waits on S-15                                         |
-| S-12       | `transaction-message`               | Message on every starting amount, deposit, withdrawal, fee and interest | no                | Waits on S-11; needs a PRD FR first                   |
+| S-11       | `goal-transaction-history`          | Account history page with filters, day summaries and JSON download, plus an optional message on every action | yes | Planned (6 phases); all phases built and reviewed, the merge and the VPS deploy are still open; also delivers S-12 |
+| S-12       | `transaction-message`               | (Folded into S-11) Optional message on every time-stamped action    | no                    | Folded into `goal-transaction-history`; FR-018 exists; no separate change |
 
 ## Open Roadmap Questions
 
@@ -611,3 +619,4 @@ PRD non-goal means revising the PRD first.
 - **S-13: Saver closes a goal whose balance is zero; the goal leaves the active list, accepts no new entries, and its transactions stay on record.** — Archived 2026-11-30 → `context/archive/2026-11-30-close-goal-instead-of-delete/`. Lesson: —.
 - **S-07: Saver keeps a list of places; every deposit (including a starting amount) and withdrawal names one, every entry carries a saver-entered date and time, and a withdrawal is capped by the goal's balance in that place. Interest and fees are recorded against one active place and split only across the goals holding money there, in proportion to each goal's balance in that place. Saver can check the min and max of money deposited on any day at any current and past place. (Absorbs the former S-14, folded in on 2026-12-02.)** — Archived 2026-12-10 → `context/archive/2026-11-30-add-place-and-time-where-money-is-deposited/`. Lesson: —.
 - **S-15: Every action that stamps a date and time takes one typed by the saver in Polish local time, and a blank is refused on the field (deposits, withdrawals, interest, fees, goal and place creation, goal closing, place retiring and reactivating). A goal is created with a name and a creation time and starts at zero; its entries and its closing are never dated before it. Places are added on the same page with their own creation time and retired or reactivated on confirmation pages that require a time. The Places deposit lookup shows, per place on a date, its largest balance, its status as of that date and, for today, its current balance, with an All / Active / Inactive switch.** — Archived 2026-12-11 → `context/archive/2026-12-10-user-defined-refactoring/`. Lesson: —.
+- **S-11: Saver reads the account history across every action (money changes, goal and place actions) on a filtered History page with end-of-day summaries and a JSON download, and attaches an optional message to every time-stamped action (folds in S-12).** — Archived 2026-12-17 → `context/archive/2026-12-14-goal-transaction-history/`. Lesson: —.

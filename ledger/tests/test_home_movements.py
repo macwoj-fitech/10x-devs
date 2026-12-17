@@ -255,9 +255,10 @@ class HomeMovementsTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            response.context['movements_form'].errors['occurred_at'],
-            ['The time cannot be in the future.'],
+        (message,) = response.context['movements_form'].errors['occurred_at']
+        self.assertRegex(
+            message,
+            r'^The time cannot be in the future\. It is now \d{2}-\d{2}-\d{4} \d{2}:\d{2}\.$',
         )
         self.assertEqual(Transaction.objects.count(), 2)
 

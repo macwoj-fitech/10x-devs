@@ -2,12 +2,12 @@ from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.db.models import Max, Sum, Value
+from django.db.models import Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from ledger.goals import ENTRY_TIME_ZONE, EntryTimeTooEarly, checked_entry_time
-from ledger.models import Goal, Place, PlaceStatusEvent, Transaction
+from ledger.goals import ENTRY_TIME_ZONE, checked_entry_time
+from ledger.models import Entry, Goal, Place, PlaceStatusEvent, Transaction
 
 
 class PlaceNotFound(Exception):
@@ -20,22 +20,18 @@ class PlaceNotEmpty(Exception):
         self.total_minor = total_minor
 
 
-def _require_after_last_event(place: Place, occurred_at: datetime) -> None:
-    latest = PlaceStatusEvent.objects.filter(place=place).aggregate(
-        latest=Max('occurred_at'),
-    )['latest']
-    if latest is not None and occurred_at <= latest:
-        raise EntryTimeTooEarly(
-            f'The time must be later than the last status change of {place.name}.',
-        )
-
-
-def create_place(saver: AbstractBaseUser, name: str, occurred_at: datetime) -> Place:
+def create_place(
+    saver: AbstractBaseUser, name: str, occurred_at: datetime, *, message: str = '',
+) -> Place:
     with transaction.atomic():
         entry_time = checked_entry_time(saver, {}, occurred_at)
         place = Place.objects.create(saver=saver, name=name)
+        entry = Entry.objects.create(
+            saver=saver, kind=Entry.Kind.PLACE_OPENED, occurred_at=entry_time, message=message,
+            place=place,
+        )
         PlaceStatusEvent.objects.create(
-            place=place, kind=PlaceStatusEvent.Kind.OPENED, occurred_at=entry_time,
+            entry=entry, place=place, kind=PlaceStatusEvent.Kind.OPENED, occurred_at=entry_time,
         )
     return place
 
@@ -97,8 +93,9 @@ def places_on_date(saver: AbstractBaseUser, start: datetime, end: datetime) -> l
     """Every place opened before `end`, with its largest balance during [start, end).
 
     `largest_minor` is the maximum of the balance carried in before `start` and each running
-    balance after replaying the day's entries (occurred_at, id); None when the place has no entry
-    that day. All entry kinds and closed goals count. `retired` is the status as of `end`;
+    balance after replaying the day's entries (occurred_at, id). A place with no entry that day
+    held what was carried in, so that is its largest balance (0 when it held nothing). All entry
+    kinds and closed goals count. `retired` is the status as of `end`;
     `balance_minor` is the balance now.
     """
     opened: set[int] = set()
@@ -136,7 +133,7 @@ def places_on_date(saver: AbstractBaseUser, start: datetime, end: datetime) -> l
         {
             'pk': place.pk,
             'name': place.name,
-            'largest_minor': largest.get(place.pk),
+            'largest_minor': largest.get(place.pk, carried_in.get(place.pk, 0)),
             'balance_minor': place.total_minor,
             'retired': retired[place.pk],
         }
@@ -145,12 +142,16 @@ def places_on_date(saver: AbstractBaseUser, start: datetime, end: datetime) -> l
     ]
 
 
-def retire_place(saver: AbstractBaseUser, place_id: int, occurred_at: datetime) -> Place:
+def retire_place(
+    saver: AbstractBaseUser, place_id: int, occurred_at: datetime, *, message: str = '',
+) -> Place:
     with transaction.atomic():
         # The saver lock comes first (see checked_entry_time), then the goals in pk order and the
         # place, the same order the money writers take them in, so the retire-at-zero check cannot
         # race a concurrent deposit under REPEATABLE-READ.
-        entry_time = checked_entry_time(saver, {place_id: None}, occurred_at)
+        entry_time = checked_entry_time(
+            saver, {place_id: None}, occurred_at, status_place_id=place_id,
+        )
         list(
             Goal.objects.select_for_update().filter(
                 saver=saver, closed_at__isnull=True,
@@ -166,27 +167,36 @@ def retire_place(saver: AbstractBaseUser, place_id: int, occurred_at: datetime) 
         )['total']
         if total != 0:
             raise PlaceNotEmpty(total)
-        _require_after_last_event(place, entry_time)
         place.retired_at = entry_time
         place.save(update_fields=['retired_at'])
+        entry = Entry.objects.create(
+            saver=saver, kind=Entry.Kind.PLACE_RETIRED, occurred_at=entry_time, message=message,
+            place=place,
+        )
         PlaceStatusEvent.objects.create(
-            place=place, kind=PlaceStatusEvent.Kind.RETIRED, occurred_at=entry_time,
+            entry=entry, place=place, kind=PlaceStatusEvent.Kind.RETIRED, occurred_at=entry_time,
         )
     return place
 
 
-def reactivate_place(saver: AbstractBaseUser, place_id: int, occurred_at: datetime) -> Place:
+def reactivate_place(
+    saver: AbstractBaseUser, place_id: int, occurred_at: datetime, *, message: str = '',
+) -> Place:
     with transaction.atomic():
-        entry_time = checked_entry_time(saver, {}, occurred_at)
+        entry_time = checked_entry_time(saver, {}, occurred_at, status_place_id=place_id)
         place = Place.objects.select_for_update().filter(
             saver=saver, pk=place_id, retired_at__isnull=False,
         ).first()
         if place is None:
             raise PlaceNotFound
-        _require_after_last_event(place, entry_time)
         place.retired_at = None
         place.save(update_fields=['retired_at'])
+        entry = Entry.objects.create(
+            saver=saver, kind=Entry.Kind.PLACE_REACTIVATED, occurred_at=entry_time,
+            message=message, place=place,
+        )
         PlaceStatusEvent.objects.create(
-            place=place, kind=PlaceStatusEvent.Kind.REACTIVATED, occurred_at=entry_time,
+            entry=entry, place=place, kind=PlaceStatusEvent.Kind.REACTIVATED,
+            occurred_at=entry_time,
         )
     return place
