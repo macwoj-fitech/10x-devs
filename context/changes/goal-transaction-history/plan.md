@@ -891,11 +891,11 @@ needs the same wipe again.
 
 #### Automated
 
-- [x] 6.1 Full gate passes
-- [x] 6.2 No doc still claims exports are a non-goal
-- [x] 6.3 No stale reference to the UUID
+- [x] 6.1 Full gate passes — 406f921
+- [x] 6.2 No doc still claims exports are a non-goal — 406f921
+- [x] 6.3 No stale reference to the UUID — 406f921
 
 #### Manual
 
-- [x] 6.4 PRD, AGENTS.md and roadmap read consistently with the agreed history rules (spot-check FR-009, the new FRs and S-11/S-12)
+- [x] 6.4 PRD, AGENTS.md and roadmap read consistently with the agreed history rules (spot-check FR-009, the new FRs and S-11/S-12) — 406f921
 - [x] 6.5 VPS app tables dropped before the merge
