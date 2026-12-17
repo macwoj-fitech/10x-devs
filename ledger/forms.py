@@ -136,8 +136,11 @@ class PlacesLookupForm(forms.Form):
 
     def clean_date(self):
         day = self.cleaned_data['date']
-        if day > polish_today():
-            raise forms.ValidationError('The date cannot be in the future.', code='future')
+        today = polish_today()
+        if day > today:
+            raise forms.ValidationError(
+                f'The date cannot be in the future. Today is {today:%d-%m-%Y}.', code='future',
+            )
         return day
 
 

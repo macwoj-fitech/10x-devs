@@ -84,11 +84,20 @@ def apply_movements(
     deposits: dict[int, int],
     withdrawals: dict[int, int],
     occurred_at: datetime | None = None,
+    deposit_place: Place | None = None,
 ) -> None:
+    """Withdrawals come from the default place; deposits go there too unless `deposit_place`.
+
+    A deposit and a withdrawal in one place cannot share a minute, so a batch that holds both
+    kinds needs a `deposit_place`.
+    """
     place_id = default_place(saver).pk
     goals.apply_movements(
         saver,
-        {goal_id: goals.Movement(place_id, amount) for goal_id, amount in deposits.items()},
+        {
+            goal_id: goals.Movement(deposit_place.pk if deposit_place else place_id, amount)
+            for goal_id, amount in deposits.items()
+        },
         {goal_id: goals.Movement(place_id, amount) for goal_id, amount in withdrawals.items()},
         occurred_at or next_minute(),
     )

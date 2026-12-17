@@ -2,11 +2,11 @@ from datetime import date, datetime, time, timedelta
 
 from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.db.models import Max, Sum, Value
+from django.db.models import Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from ledger.goals import ENTRY_TIME_ZONE, EntryTimeTooEarly, checked_entry_time
+from ledger.goals import ENTRY_TIME_ZONE, checked_entry_time
 from ledger.models import Entry, Goal, Place, PlaceStatusEvent, Transaction
 
 
@@ -18,16 +18,6 @@ class PlaceNotEmpty(Exception):
     def __init__(self, total_minor: int) -> None:
         super().__init__(total_minor)
         self.total_minor = total_minor
-
-
-def _require_after_last_event(place: Place, occurred_at: datetime) -> None:
-    latest = PlaceStatusEvent.objects.filter(place=place).aggregate(
-        latest=Max('occurred_at'),
-    )['latest']
-    if latest is not None and occurred_at <= latest:
-        raise EntryTimeTooEarly(
-            f'The time must be later than the last status change of {place.name}.',
-        )
 
 
 def create_place(
@@ -158,7 +148,9 @@ def retire_place(
         # The saver lock comes first (see checked_entry_time), then the goals in pk order and the
         # place, the same order the money writers take them in, so the retire-at-zero check cannot
         # race a concurrent deposit under REPEATABLE-READ.
-        entry_time = checked_entry_time(saver, {place_id: None}, occurred_at)
+        entry_time = checked_entry_time(
+            saver, {place_id: None}, occurred_at, status_place_id=place_id,
+        )
         list(
             Goal.objects.select_for_update().filter(
                 saver=saver, closed_at__isnull=True,
@@ -174,7 +166,6 @@ def retire_place(
         )['total']
         if total != 0:
             raise PlaceNotEmpty(total)
-        _require_after_last_event(place, entry_time)
         place.retired_at = entry_time
         place.save(update_fields=['retired_at'])
         entry = Entry.objects.create(
@@ -191,13 +182,12 @@ def reactivate_place(
     saver: AbstractBaseUser, place_id: int, occurred_at: datetime, *, message: str = '',
 ) -> Place:
     with transaction.atomic():
-        entry_time = checked_entry_time(saver, {}, occurred_at)
+        entry_time = checked_entry_time(saver, {}, occurred_at, status_place_id=place_id)
         place = Place.objects.select_for_update().filter(
             saver=saver, pk=place_id, retired_at__isnull=False,
         ).first()
         if place is None:
             raise PlaceNotFound
-        _require_after_last_event(place, entry_time)
         place.retired_at = None
         place.save(update_fields=['retired_at'])
         entry = Entry.objects.create(

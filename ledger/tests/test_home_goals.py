@@ -142,8 +142,10 @@ class HomeGoalsTests(TestCase):
         self.assertEqual(
             blank.context['goal_form'].errors['created_at'], ['Enter the date and time.'],
         )
-        self.assertEqual(
-            future.context['goal_form'].errors['created_at'], ['The time cannot be in the future.'],
+        (message,) = future.context['goal_form'].errors['created_at']
+        self.assertRegex(
+            message,
+            r'^The time cannot be in the future\. It is now \d{2}-\d{2}-\d{4} \d{2}:\d{2}\.$',
         )
         self.assertFalse(Goal.objects.filter(saver=self.saver).exists())
 

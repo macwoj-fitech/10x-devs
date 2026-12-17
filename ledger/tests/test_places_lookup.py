@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from ledger import goals
 from ledger.forms import ENTRY_TIME_ZONE
+from ledger.goals import EntryTimeTaken
 from ledger.places import (
     places_on_date,
     polish_day_bounds,
@@ -69,17 +70,19 @@ class PlacesOnDateTests(PlacesLookupTestCase):
         self.assertEqual(rows['Bank']['largest_minor'], 5000)
         self.assertEqual(rows['Cash']['largest_minor'], 4000)
 
-    def test_a_deposit_and_a_withdrawal_in_the_same_minute_replay_the_deposit_first(self):
+    def test_a_deposit_and_a_withdrawal_cannot_share_a_minute_in_one_place(self):
+        # The replay order of such a pair would depend on recording order, so it is refused.
         self._deposit(self.holiday, self.bank, 4000, polish(1, 9))
 
-        goals.apply_movements(
-            self.saver,
-            {self.car.pk: goals.Movement(self.bank.pk, 1000)},
-            {self.holiday.pk: goals.Movement(self.bank.pk, 2000)},
-            occurred_at=polish(2, 10),
-        )
+        with self.assertRaises(EntryTimeTaken):
+            goals.apply_movements(
+                self.saver,
+                {self.car.pk: goals.Movement(self.bank.pk, 1000)},
+                {self.holiday.pk: goals.Movement(self.bank.pk, 2000)},
+                occurred_at=polish(2, 10),
+            )
 
-        self.assertEqual(self._on(2)['Bank']['largest_minor'], 5000)
+        self.assertIsNone(self._on(2)['Bank']['largest_minor'])
 
     def test_interest_and_fees_count_toward_the_balance(self):
         self._deposit(self.holiday, self.bank, 4000, polish(1, 9))
@@ -215,7 +218,9 @@ class PlacesLookupPageTests(PlacesLookupTestCase):
             date_0=tomorrow.day, date_1=tomorrow.month, date_2=tomorrow.year,
         )
 
-        self.assertContains(response, 'The date cannot be in the future.')
+        self.assertContains(
+            response, f'The date cannot be in the future. Today is {polish_today():%d-%m-%Y}.',
+        )
         self.assertNotContains(response, 'Date largest balance')
 
     def test_an_incomplete_or_unreal_date_is_refused_with_no_table(self):

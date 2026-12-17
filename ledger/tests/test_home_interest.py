@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from ledger.admin_identity import sync_admin_account
 from ledger.forms import EntryForm
-from ledger.goals import goals_with_balances
+from ledger.goals import format_local_time, goals_with_balances
 from ledger.models import Transaction
 from ledger.tests.support import create_goal, default_place, make_place, time_fields
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
@@ -179,9 +179,13 @@ class HomeInterestTests(TestCase):
         })
 
         self.assertEqual(response.status_code, 200)
+        latest = Transaction.objects.order_by('-occurred_at').first().occurred_at
         self.assertEqual(
             response.context['entry_form'].errors['occurred_at'],
-            ['The time must be later than the latest entry in Default place.'],
+            [
+                f'Enter a time after {format_local_time(latest)}: '
+                'the latest entry in Default place is then.',
+            ],
         )
         self.assertFalse(self.interest_rows().exists())
 

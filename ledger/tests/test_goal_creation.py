@@ -178,9 +178,10 @@ class GoalPlacePageTests(TestCase):
         self.assertEqual(
             blank.context['place_form'].errors['occurred_at'], ['Enter the date and time.'],
         )
-        self.assertEqual(
-            future.context['place_form'].errors['occurred_at'],
-            ['The time cannot be in the future.'],
+        (message,) = future.context['place_form'].errors['occurred_at']
+        self.assertRegex(
+            message,
+            r'^The time cannot be in the future\. It is now \d{2}-\d{2}-\d{4} \d{2}:\d{2}\.$',
         )
         self.assertFalse(Place.objects.filter(saver=self.saver).exists())
 
