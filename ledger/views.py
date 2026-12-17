@@ -163,7 +163,12 @@ class GoalPlaceCreateView(SaverRequiredMixin, View):
         if not form.is_valid():
             return self._render(request, goal_form=form)
         try:
-            create_goal(request.user, form.cleaned_data["name"], form.cleaned_data["created_at"])
+            create_goal(
+                request.user,
+                form.cleaned_data["name"],
+                form.cleaned_data["created_at"],
+                message=form.cleaned_data["message"],
+            )
         except DepositTimeInFuture as error:
             form.add_error("created_at", _time_error_message(error))
             return self._render(request, goal_form=form)
@@ -181,7 +186,12 @@ class GoalPlaceCreateView(SaverRequiredMixin, View):
         if not form.is_valid():
             return self._render(request, place_form=form)
         try:
-            create_place(request.user, form.cleaned_data["name"], form.cleaned_data["occurred_at"])
+            create_place(
+                request.user,
+                form.cleaned_data["name"],
+                form.cleaned_data["occurred_at"],
+                message=form.cleaned_data["message"],
+            )
         except DepositTimeInFuture as error:
             form.add_error("occurred_at", _time_error_message(error))
             return self._render(request, place_form=form)
@@ -231,7 +241,10 @@ class MovementsView(SaverRequiredMixin, View):
             return _render_money(request, goals, places, movements_form=form)
         deposits, withdrawals, occurred_at = form.movements()
         try:
-            apply_movements(request.user, deposits, withdrawals, occurred_at=occurred_at)
+            apply_movements(
+                request.user, deposits, withdrawals, occurred_at=occurred_at,
+                message=form.cleaned_data["message"],
+            )
         except (DepositTimeInFuture, EntryTimeTooEarly) as error:
             form.add_error("occurred_at", _time_error_message(error))
             return _render_money(request, goals, places, movements_form=form)
@@ -259,11 +272,16 @@ class EntryView(SaverRequiredMixin, View):
         amount_minor = form.amount_minor()
         place_id = form.cleaned_data["place"]
         occurred_at = form.cleaned_data["occurred_at"]
+        message = form.cleaned_data["message"]
         try:
             if form.cleaned_data["entry_type"] == "fee":
-                apply_fee(request.user, place_id, amount_minor, occurred_at=occurred_at)
+                apply_fee(
+                    request.user, place_id, amount_minor, occurred_at=occurred_at, message=message,
+                )
             else:
-                apply_interest(request.user, place_id, amount_minor, occurred_at=occurred_at)
+                apply_interest(
+                    request.user, place_id, amount_minor, occurred_at=occurred_at, message=message,
+                )
         except (InterestRejected, FeeRejected) as rejected:
             form.add_error(None, str(rejected))
             return _render_money(request, goals, places, entry_form=form)
@@ -285,7 +303,10 @@ class GoalCloseView(SaverRequiredMixin, View):
         if not form.is_valid():
             return self._render_confirmation(request, pk, form)
         try:
-            close_goal(request.user, pk, occurred_at=form.cleaned_data["occurred_at"])
+            close_goal(
+                request.user, pk, occurred_at=form.cleaned_data["occurred_at"],
+                message=form.cleaned_data["message"],
+            )
         except GoalNotFound:
             raise Http404 from None
         except GoalNotEmpty:
@@ -382,7 +403,7 @@ class PlaceStatusChangeView(SaverRequiredMixin, View):
     action_label: str
     success_message: str
 
-    def change_place(self, saver, pk, occurred_at):
+    def change_place(self, saver, pk, occurred_at, message):
         raise NotImplementedError
 
     def get(self, request, pk, *args, **kwargs):
@@ -393,7 +414,9 @@ class PlaceStatusChangeView(SaverRequiredMixin, View):
         if not form.is_valid():
             return self._render_confirmation(request, pk, form)
         try:
-            self.change_place(request.user, pk, form.cleaned_data["occurred_at"])
+            self.change_place(
+                request.user, pk, form.cleaned_data["occurred_at"], form.cleaned_data["message"],
+            )
         except PlaceNotFound:
             raise Http404 from None
         except PlaceNotEmpty:
@@ -429,8 +452,8 @@ class PlaceRetireView(PlaceStatusChangeView):
     action_label = "Retire"
     success_message = "Place retired."
 
-    def change_place(self, saver, pk, occurred_at):
-        retire_place(saver, pk, occurred_at)
+    def change_place(self, saver, pk, occurred_at, message):
+        retire_place(saver, pk, occurred_at, message=message)
 
 
 class PlaceReactivateView(PlaceStatusChangeView):
@@ -440,7 +463,7 @@ class PlaceReactivateView(PlaceStatusChangeView):
     action_label = "Reactivate"
     success_message = "Place reactivated."
 
-    def change_place(self, saver, pk, occurred_at):
-        reactivate_place(saver, pk, occurred_at)
+    def change_place(self, saver, pk, occurred_at, message):
+        reactivate_place(saver, pk, occurred_at, message=message)
 
 

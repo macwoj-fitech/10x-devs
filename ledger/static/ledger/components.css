@@ -72,6 +72,19 @@
   padding: var(--space-1) var(--space-2);
 }
 
+/* A time field and its message field side by side; the message takes the remaining width. */
+.field-pair {
+  align-items: start;
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: auto 1fr;
+  margin-bottom: var(--space-2);
+}
+
+.field-pair .field {
+  margin-bottom: 0;
+}
+
 .date-parts {
   align-items: center;
   display: inline-flex;

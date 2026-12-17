@@ -156,7 +156,7 @@ class HomeGoalsTests(TestCase):
         self.assertFalse(Goal.objects.filter(saver=self.saver).exists())
 
     def test_a_name_that_races_past_the_pre_check_shows_the_duplicate_error(self):
-        def concurrent_winner(saver, name, created_at):
+        def concurrent_winner(saver, name, created_at, message=''):
             Goal.objects.create(saver=saver, name=name, created_at=FIXTURE_OPENED_AT)
             return create_goal(saver, name)
 

@@ -3,7 +3,7 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-12-16
+updated: 2026-12-17
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
@@ -101,7 +101,7 @@ milestone matters if it does not work.
 | S-13 | `close-goal-instead-of-delete`     | Saver closes a goal whose balance is zero, and its transactions stay on record  | S-08              | FR-007, MS-02                   | done |
 | S-07 | `add-place-and-time-where-money-is-deposited` | Saver manages places, deposits and withdraws per place with a saver-entered deposit and withdrawal time, records interest or a fee against one place, and checks the min and max deposited per place on a date | S-06, S-13 | FR-010 to FR-013, MS-02, MS-05 | done |
 | S-15 | `user-defined-refactoring`         | Saver types every entry time (none is defaulted), creates goals and places with a typed creation time, retires and reactivates places on confirmation pages, and checks each place's largest balance and status on a date with an All / Active / Inactive switch | S-07 | FR-006, FR-007, FR-010 to FR-017, MS-02, MS-06 | done |
-| S-11 | `goal-transaction-history`         | Saver can check a single or all (account global) goal history in order - present and past | S-15 | FR-009, MS-03          | planning |
+| S-11 | `goal-transaction-history`         | Saver can check a single or all (account global) goal history in order - present and past | S-15 | FR-009, MS-03          | in-progress |
 | S-12 | `transaction-message`              | Saver attaches a message to every starting amount, deposit, withdrawal, fee and interest entry | S-11       | MS-04       | proposed |
 
 ## Streams
@@ -484,7 +484,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   archived `goals-with-balances` and `delete-empty-goal` records keep describing the home-page
   goal form and stay unchanged. (Goal creation lives on its own page; S-15 turns it into the shared
   Add goal/place page.)
-- **Status:** planning
+- **Status:** in-progress
 
 ### S-12: Saver attaches a message to every ledger entry
 

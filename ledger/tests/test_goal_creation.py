@@ -24,8 +24,8 @@ class GoalFormTests(TestCase):
         data = {'name': name, **(time_fields(field='created_at') if with_time else {})}
         return GoalForm(data, saver=self.saver)
 
-    def test_the_form_has_a_name_and_a_creation_time_only(self):
-        self.assertEqual(list(self._form().fields), ['name', 'created_at'])
+    def test_the_form_has_a_name_a_creation_time_and_an_optional_message_only(self):
+        self.assertEqual(list(self._form().fields), ['name', 'created_at', 'message'])
 
     def test_blank_and_whitespace_only_names_are_rejected(self):
         for name in ('', '   '):

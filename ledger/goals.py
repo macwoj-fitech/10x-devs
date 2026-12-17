@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 from datetime import datetime
-from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
@@ -10,7 +9,7 @@ from django.db.models import Count, Max, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from ledger.models import Goal, Place, PlaceStatusEvent, Transaction
+from ledger.models import Entry, Goal, Place, PlaceStatusEvent, Transaction
 from ledger.money import split_fee_oldest_first, split_proportionally
 
 # Typed entry times are Polish local time; the stored values are UTC instants.
@@ -109,10 +108,17 @@ def _place_balances(place: Place, goals: list[Goal]) -> list[int]:
     return [totals.get(goal.pk, 0) for goal in goals]
 
 
-def create_goal(saver: AbstractBaseUser, name: str, created_at: datetime) -> Goal:
+def create_goal(
+    saver: AbstractBaseUser, name: str, created_at: datetime, *, message: str = '',
+) -> Goal:
     with transaction.atomic():
         created = checked_entry_time(saver, {}, created_at)
-        return Goal.objects.create(saver=saver, name=name, created_at=created)
+        goal = Goal.objects.create(saver=saver, name=name, created_at=created)
+        Entry.objects.create(
+            saver=saver, kind=Entry.Kind.GOAL_OPENED, occurred_at=created, message=message,
+            goal=goal,
+        )
+        return goal
 
 
 def goals_with_balances(saver: AbstractBaseUser) -> list[Goal]:
@@ -166,7 +172,9 @@ def _free_closed_name(saver: AbstractBaseUser, base: str) -> str:
     return candidate
 
 
-def close_goal(saver: AbstractBaseUser, goal_id: int, occurred_at: datetime) -> Goal:
+def close_goal(
+    saver: AbstractBaseUser, goal_id: int, occurred_at: datetime, *, message: str = '',
+) -> Goal:
     with transaction.atomic():
         # Saver lock first (see checked_entry_time), then the goal, as the money writers do.
         closed_at = checked_entry_time(saver, {}, occurred_at)
@@ -197,6 +205,10 @@ def close_goal(saver: AbstractBaseUser, goal_id: int, occurred_at: datetime) -> 
         goal.name = _free_closed_name(saver, base)
         goal.closed_at = closed_at
         goal.save(update_fields=['name', 'closed_at'])
+        Entry.objects.create(
+            saver=saver, kind=Entry.Kind.GOAL_CLOSED, occurred_at=closed_at, message=message,
+            goal=goal,
+        )
     return goal
 
 
@@ -205,6 +217,8 @@ def apply_movements(
     deposits: dict[int, Movement],
     withdrawals: dict[int, Movement],
     occurred_at: datetime,
+    *,
+    message: str = '',
 ) -> None:
     requested = set(deposits) | set(withdrawals)
     place_ids = {movement.place_id for movement in (*deposits.values(), *withdrawals.values())}
@@ -257,28 +271,29 @@ def apply_movements(
         if errors:
             raise MovementRejected(errors)
 
-        Transaction.objects.bulk_create(
-            [
-                Transaction(
-                    goal_id=goal_id,
-                    kind=Transaction.Kind.DEPOSIT,
-                    amount_minor=movement.amount_minor,
-                    place_id=movement.place_id,
-                    occurred_at=entry_time,
+        # One entry per movement. Each is created on its own (bulk_create does not reliably
+        # return ids on MariaDB), after the saver lock, so entry ids follow the recording order.
+        rows = []
+        for kind, movements, sign in (
+            (Entry.Kind.DEPOSIT, deposits, 1),
+            (Entry.Kind.WITHDRAWAL, withdrawals, -1),
+        ):
+            for goal_id, movement in movements.items():
+                entry = Entry.objects.create(
+                    saver=saver, kind=kind, occurred_at=entry_time, message=message,
+                    goal_id=goal_id, place_id=movement.place_id,
                 )
-                for goal_id, movement in deposits.items()
-            ]
-            + [
-                Transaction(
-                    goal_id=goal_id,
-                    kind=Transaction.Kind.WITHDRAWAL,
-                    amount_minor=-movement.amount_minor,
-                    place_id=movement.place_id,
-                    occurred_at=entry_time,
+                rows.append(
+                    Transaction(
+                        entry=entry,
+                        goal_id=goal_id,
+                        kind=kind,
+                        amount_minor=sign * movement.amount_minor,
+                        place_id=movement.place_id,
+                        occurred_at=entry_time,
+                    ),
                 )
-                for goal_id, movement in withdrawals.items()
-            ],
-        )
+        Transaction.objects.bulk_create(rows)
 
 
 class InterestRejected(Exception):
@@ -287,7 +302,8 @@ class InterestRejected(Exception):
 
 def apply_interest(
     saver: AbstractBaseUser, place_id: int, amount_minor: int, occurred_at: datetime,
-) -> UUID:
+    *, message: str = '',
+) -> Entry:
     if amount_minor <= 0:
         raise InterestRejected('Interest must be positive.')
     with transaction.atomic():
@@ -305,14 +321,17 @@ def apply_interest(
             raise InterestRejected('No goal has a balance in this place to receive interest.')
 
         shares = split_proportionally(amount_minor, balances)
-        entry_id = uuid4()
+        entry = Entry.objects.create(
+            saver=saver, kind=Entry.Kind.INTEREST, occurred_at=entry_time, message=message,
+            place=place,
+        )
         Transaction.objects.bulk_create(
             [
                 Transaction(
+                    entry=entry,
                     goal_id=goal.pk,
                     kind=Transaction.Kind.INTEREST,
                     amount_minor=share,
-                    entry_id=entry_id,
                     place=place,
                     occurred_at=entry_time,
                 )
@@ -320,7 +339,7 @@ def apply_interest(
                 if share > 0
             ],
         )
-    return entry_id
+    return entry
 
 
 class FeeRejected(Exception):
@@ -329,7 +348,8 @@ class FeeRejected(Exception):
 
 def apply_fee(
     saver: AbstractBaseUser, place_id: int, amount_minor: int, occurred_at: datetime,
-) -> UUID:
+    *, message: str = '',
+) -> Entry:
     if amount_minor <= 0:
         raise FeeRejected('Fee must be positive.')
     with transaction.atomic():
@@ -349,14 +369,17 @@ def apply_fee(
             raise FeeRejected('The fee is more than the money in this place.')
 
         takes = split_fee_oldest_first(amount_minor, balances)
-        entry_id = uuid4()
+        entry = Entry.objects.create(
+            saver=saver, kind=Entry.Kind.FEE, occurred_at=entry_time, message=message,
+            place=place,
+        )
         Transaction.objects.bulk_create(
             [
                 Transaction(
+                    entry=entry,
                     goal_id=goal.pk,
                     kind=Transaction.Kind.FEE,
                     amount_minor=-take,
-                    entry_id=entry_id,
                     place=place,
                     occurred_at=entry_time,
                 )
@@ -364,4 +387,4 @@ def apply_fee(
                 if take > 0
             ],
         )
-    return entry_id
+    return entry

@@ -37,9 +37,15 @@
   <label>Name:</label>
   <input type="text" value="Holiday">
 </div>
-<div class="field">
-  <label>Creation date and time:</label>
-  <input type="text" value="11-12-2026 09:00">
+<div class="field-pair">
+  <div class="field">
+    <label>Creation date and time:</label>
+    <input type="text" value="11-12-2026 09:00">
+  </div>
+  <div class="field">
+    <label>Message:</label>
+    <input type="text" value="Holiday fund">
+  </div>
 </div>
 <button type="button">Create goal</button>
 </div>
@@ -59,6 +65,16 @@
     </tr>
   </tbody>
 </table>
+<div class="field-pair">
+  <div class="field">
+    <label>Deposit/withdraw date and time:</label>
+    <input type="text" value="11-12-2026 09:00">
+  </div>
+  <div class="field">
+    <label>Message:</label>
+    <input type="text" value="Pay slip">
+  </div>
+</div>
 <button type="button">Apply</button>
 </div>
 
@@ -76,6 +92,16 @@
     </tr>
   </tbody>
 </table>
+<div class="field-pair">
+  <div class="field">
+    <label>Interest/fee date and time:</label>
+    <input type="text" value="11-12-2026 09:00">
+  </div>
+  <div class="field">
+    <label>Message:</label>
+    <input type="text">
+  </div>
+</div>
 <button type="button">Apply</button>
 </div>
 
@@ -95,6 +121,16 @@
 <div class="field">
   <label>Amount:</label>
   <input type="text" class="is-focus">
+</div>
+<div class="field-pair">
+  <div class="field">
+    <label>Deposit/withdraw date and time:</label>
+    <input type="text" value="11-12-2026 09:00">
+  </div>
+  <div class="field">
+    <label>Message:</label>
+    <input type="text" class="is-focus">
+  </div>
 </div>
 <table class="data-table form-table">
   <thead>
@@ -116,6 +152,16 @@
 <div class="field">
   <label>Amount:</label>
   <input type="text" class="is-disabled">
+</div>
+<div class="field-pair">
+  <div class="field">
+    <label>Deposit/withdraw date and time:</label>
+    <input type="text" class="is-disabled" value="11-12-2026 09:00" disabled>
+  </div>
+  <div class="field">
+    <label>Message:</label>
+    <input type="text" class="is-disabled" disabled>
+  </div>
 </div>
 <table class="data-table form-table">
   <tbody>
@@ -154,6 +200,18 @@
   <input type="text" value="0">
   <span class="error">Amount must be at least 0.01.</span>
 </div>
+<div class="field-pair">
+  <div class="field">
+    <label>Deposit/withdraw date and time:</label>
+    <input type="text">
+    <span class="error">Enter the date and time.</span>
+  </div>
+  <div class="field">
+    <label>Message:</label>
+    <input type="text">
+    <span class="error">Ensure this value has at most 200 characters (it has 201).</span>
+  </div>
+</div>
 </div>
 
 <div class="card">
@@ -161,6 +219,16 @@
 <p>You have no goals yet.</p>
 <p class="notice">Create a goal before recording money changes.</p>
 <p class="notice">Goal created.</p>
+<div class="field-pair">
+  <div class="field">
+    <label>Deposit/withdraw date and time:</label>
+    <input type="text">
+  </div>
+  <div class="field">
+    <label>Message:</label>
+    <input type="text" placeholder="Optional">
+  </div>
+</div>
 </div>
 
 <div class="card">

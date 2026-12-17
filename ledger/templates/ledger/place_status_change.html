@@ -14,12 +14,7 @@
 {% endif %}
 <form method="post" action="{{ action_url }}">
   {% csrf_token %}
-  <div class="field">
-    {{ form.occurred_at.label_tag }}
-    {{ form.occurred_at }}
-    <span class="muted">Times are Polish local time.</span>
-    {% for error in form.occurred_at.errors %}<span class="error">{{ error }}</span>{% endfor %}
-  </div>
+  {% include "ledger/includes/time_message.html" with time_field=form.occurred_at message_field=form.message note=True %}
   <button type="submit" class="btn">{{ action_label }}</button>
 </form>
 {% else %}

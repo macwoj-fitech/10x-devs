@@ -150,6 +150,17 @@ def occurred_at_field(label: str = DEPOSIT_TIME_LABEL) -> DepositTimeField:
     )
 
 
+MESSAGE_MAX_LENGTH = 200
+
+
+def message_field() -> forms.CharField:
+    """The optional note stored on the journal entry of an action."""
+    return forms.CharField(
+        label='Message', max_length=MESSAGE_MAX_LENGTH, required=False,
+        widget=forms.TextInput(attrs={'aria-label': 'Message'}),
+    )
+
+
 def place_choices(places: list[Place]) -> list[tuple[str, str]]:
     return [(place.pk, place.name) for place in places]
 
@@ -176,6 +187,7 @@ class MovementsForm(forms.Form):
         widget=forms.NumberInput(attrs={'aria-label': 'Amount'}),
     )
     occurred_at = occurred_at_field()
+    message = message_field()
 
     def __init__(self, *args, goals: list[Goal], places: list[Place], **kwargs):
         super().__init__(*args, **kwargs)
@@ -201,7 +213,7 @@ class MovementsForm(forms.Form):
             error_messages={'required': 'Choose a place.'},
             widget=forms.Select(attrs={'aria-label': 'Place'}),
         )
-        self.order_fields(['goal', 'action', 'place', 'amount', 'occurred_at'])
+        self.order_fields(['goal', 'action', 'place', 'amount', 'occurred_at', 'message'])
 
     def movements(self) -> tuple[dict[int, Movement], dict[int, Movement], datetime]:
         movement = Movement(
@@ -217,6 +229,7 @@ class MovementsForm(forms.Form):
 class GoalForm(forms.Form):
     name = forms.CharField(max_length=100)
     created_at = occurred_at_field(label='Creation date and time')
+    message = message_field()
 
     def __init__(self, *args, saver: AbstractBaseUser, **kwargs):
         super().__init__(*args, **kwargs)
@@ -232,6 +245,7 @@ class GoalForm(forms.Form):
 class PlaceForm(forms.Form):
     name = forms.CharField(max_length=100)
     occurred_at = occurred_at_field(label='Creation date and time')
+    message = message_field()
 
     def __init__(self, *args, saver: AbstractBaseUser, **kwargs):
         super().__init__(*args, **kwargs)
@@ -261,6 +275,7 @@ class EntryForm(forms.Form):
     occurred_at = occurred_at_field(
         label='Interest/fee date and time',
     )
+    message = message_field()
 
     def __init__(self, *args, places: list[Place] | None = None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -274,7 +289,7 @@ class EntryForm(forms.Form):
             error_messages={'required': 'Choose a place.'},
             widget=forms.Select(attrs={'aria-label': 'Place'}),
         )
-        self.order_fields(['entry_type', 'place', 'amount', 'occurred_at'])
+        self.order_fields(['entry_type', 'place', 'amount', 'occurred_at', 'message'])
 
     def amount_minor(self) -> int:
         return from_decimal(self.cleaned_data['amount'])
@@ -282,11 +297,14 @@ class EntryForm(forms.Form):
 
 class GoalCloseForm(forms.Form):
     occurred_at = occurred_at_field(label='Closing date and time')
+    message = message_field()
 
 
 class PlaceRetireForm(forms.Form):
     occurred_at = occurred_at_field(label='Retiring date and time')
+    message = message_field()
 
 
 class PlaceReactivateForm(forms.Form):
     occurred_at = occurred_at_field(label='Reactivating date and time')
+    message = message_field()

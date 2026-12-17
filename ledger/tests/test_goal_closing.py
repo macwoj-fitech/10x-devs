@@ -290,11 +290,9 @@ class CloseGoalTests(TestCase):
         closed = create_goal(self.saver, 'Closing', 0)
         close_goal(self.saver, closed.pk, fixture_now())
 
-        entry_id = apply_interest(self.saver, 300)
+        entry = apply_interest(self.saver, 300)
 
-        rows = dict(
-            Transaction.objects.filter(entry_id=entry_id).values_list('goal_id', 'amount_minor'),
-        )
+        rows = dict(entry.transactions.values_list('goal_id', 'amount_minor'))
         self.assertEqual(rows, {first.pk: 100, second.pk: 200})
 
     def test_fee_split_skips_closed_goal_and_sums_exactly(self):
@@ -303,11 +301,9 @@ class CloseGoalTests(TestCase):
         closed = create_goal(self.saver, 'Closing', 0)
         close_goal(self.saver, closed.pk, fixture_now())
 
-        entry_id = apply_fee(self.saver, 300)
+        entry = apply_fee(self.saver, 300)
 
-        rows = dict(
-            Transaction.objects.filter(entry_id=entry_id).values_list('goal_id', 'amount_minor'),
-        )
+        rows = dict(entry.transactions.values_list('goal_id', 'amount_minor'))
         self.assertEqual(rows, {first.pk: -100, second.pk: -200})
 
     def test_closed_goal_is_removed_with_its_saver(self):

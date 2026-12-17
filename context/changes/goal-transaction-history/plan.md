@@ -807,15 +807,15 @@ needs the same wipe again.
 
 #### Automated
 
-- [ ] 1.1 Local database wiped and the new migration applies
-- [ ] 1.2 No destructive operation in migrations
-- [ ] 1.3 Journal tests pass
-- [ ] 1.4 Full gate passes
+- [x] 1.1 Local database wiped and the new migration applies
+- [x] 1.2 No destructive operation in migrations
+- [x] 1.3 Journal tests pass
+- [x] 1.4 Full gate passes
 
 #### Manual
 
-- [ ] 1.5 Each of the 7 forms shows an optional Message box next to its date and time, and an action submitted with and without a message succeeds
-- [ ] 1.6 Kitchen sink shows the time + message row in its states
+- [x] 1.5 Each of the 7 forms shows an optional Message box next to its date and time, and an action submitted with and without a message succeeds
+- [x] 1.6 Kitchen sink shows the time + message row in its states
 
 ### Phase 2: Time rules (mixed-kind minute, binding-time errors)
 

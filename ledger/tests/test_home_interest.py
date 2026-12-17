@@ -218,7 +218,7 @@ class HomeInterestTests(TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertEqual(
             list(response.context['entry_form'].fields),
-            ['entry_type', 'place', 'amount', 'occurred_at'],
+            ['entry_type', 'place', 'amount', 'occurred_at', 'message'],
         )
         self.assertEqual(response.context['entry_form']['entry_type'].value(), 'interest')
         self.assertLess(entry_form.index('<th>Amount</th>'), entry_form.index('date and time'))

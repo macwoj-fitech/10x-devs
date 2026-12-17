@@ -1,0 +1,13 @@
+<div class="field-pair">
+  <div class="field">
+    {{ time_field.label_tag }}
+    {{ time_field }}
+    {% if note %}<span class="muted">Times are Polish local time.</span>{% endif %}
+    {% for error in time_field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field">
+    {{ message_field.label_tag }}
+    {{ message_field }}
+    {% for error in message_field.errors %}<span class="error">{{ error }}</span>{% endfor %}
+  </div>
+</div>
