@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
@@ -82,7 +83,8 @@ class PlacesOnDateTests(PlacesLookupTestCase):
                 occurred_at=polish(2, 10),
             )
 
-        self.assertIsNone(self._on(2)['Bank']['largest_minor'])
+        # Nothing was recorded on day 2, so the place held what day 1 left in it.
+        self.assertEqual(self._on(2)['Bank']['largest_minor'], 4000)
 
     def test_interest_and_fees_count_toward_the_balance(self):
         self._deposit(self.holiday, self.bank, 4000, polish(1, 9))
@@ -98,13 +100,13 @@ class PlacesOnDateTests(PlacesLookupTestCase):
 
         self.assertEqual(self._on(1)['Bank']['largest_minor'], 2000)
 
-    def test_a_day_without_an_entry_has_no_largest_balance(self):
+    def test_a_day_without_an_entry_has_the_balance_carried_in(self):
         self._deposit(self.holiday, self.bank, 4000, polish(1, 9))
 
         rows = self._on(2)
 
-        self.assertIsNone(rows['Bank']['largest_minor'])
-        self.assertIsNone(rows['Cash']['largest_minor'])
+        self.assertEqual(rows['Bank']['largest_minor'], 4000)
+        self.assertEqual(rows['Cash']['largest_minor'], 0)
 
     def test_the_largest_balance_follows_polish_midnights(self):
         self._deposit(self.holiday, self.bank, 1100, polish(1, 23, 59))
@@ -113,7 +115,7 @@ class PlacesOnDateTests(PlacesLookupTestCase):
 
         self.assertEqual(self._on(1)['Bank']['largest_minor'], 1100)
         self.assertEqual(self._on(2)['Bank']['largest_minor'], 6600)
-        self.assertIsNone(self._on(3)['Bank']['largest_minor'])
+        self.assertEqual(self._on(3)['Bank']['largest_minor'], 6600)
 
     def test_the_current_balance_is_the_balance_now_whatever_the_day(self):
         self._deposit(self.holiday, self.bank, 4000, polish(1, 9))
@@ -174,7 +176,7 @@ class PlacesLookupPageTests(PlacesLookupTestCase):
         reactivate_place(self.saver, cash.pk, polish(10, 12))
         return cash, bank
 
-    def test_today_shows_all_five_columns_in_order(self):
+    def test_today_shows_the_current_balance_and_not_the_largest_in_order(self):
         place = make_place(self.saver, 'Bank')
         self._deposit(create_goal(self.saver, 'Holiday'), place, 1250, fixture_now())
 
@@ -183,14 +185,30 @@ class PlacesLookupPageTests(PlacesLookupTestCase):
         content = response.content.decode()
         table = content[content.index('<table'):]
         positions = [
-            table.index(label)
-            for label in ('Place', 'Date largest balance', 'Current balance', 'Status', 'Retire')
+            table.index(label) for label in ('Place', 'Current balance', 'Status', 'Retire')
         ]
         self.assertEqual(positions, sorted(positions))
-        self.assertEqual(response.context['rows'][0]['largest'], Decimal('12.50'))
+        self.assertNotContains(response, 'Date largest balance')
+        self.assertIn('12.50', table)
         self.assertEqual(response.context['rows'][0]['balance'], Decimal('12.50'))
 
-    def test_a_past_date_hides_the_current_balance_and_the_actions(self):
+    def test_a_past_date_shows_the_largest_balance_and_not_the_current_one(self):
+        place = make_place(self.saver, 'Bank')
+        goal = create_goal(self.saver, 'Holiday')
+        self._deposit(goal, place, 1250, polish(3, 9))
+        self._withdraw(goal, place, 250, polish(4, 9))
+
+        response = self._lookup(**date_params(3))
+
+        content = response.content.decode()
+        table = content[content.index('<table'):]
+        positions = [table.index(label) for label in ('Place', 'Date largest balance', 'Status')]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotContains(response, 'Current balance')
+        self.assertIn('12.50', table)
+        self.assertEqual(response.context['rows'][0]['largest'], Decimal('12.50'))
+
+    def test_a_past_date_hides_the_actions(self):
         make_place(self.saver, 'Bank')
         retired = make_place(self.saver, 'Old')
         retire_place(self.saver, retired.pk, polish(2, 9))
@@ -199,16 +217,19 @@ class PlacesLookupPageTests(PlacesLookupTestCase):
 
         self.assertContains(response, 'Date largest balance')
         self.assertContains(response, 'Status')
-        self.assertNotContains(response, 'Current balance')
         self.assertNotContains(response, 'Retire')
         self.assertNotContains(response, 'Reactivate')
 
-    def test_a_day_without_an_entry_shows_a_dash(self):
-        make_place(self.saver, 'Bank')
+    def test_a_day_without_an_entry_shows_the_balance_the_place_held(self):
+        bank = make_place(self.saver, 'Bank')
+        make_place(self.saver, 'Cash')
+        self._deposit(create_goal(self.saver, 'Holiday'), bank, 4000, polish(1, 9))
 
         response = self._lookup(**date_params(3))
 
-        self.assertContains(response, '—')
+        rows = {row['name']: row['largest'] for row in response.context['rows']}
+        self.assertEqual(rows, {'Bank': Decimal('40.00'), 'Cash': Decimal('0.00')})
+        self.assertNotContains(response, '—')
 
     def test_a_future_date_is_refused_with_no_table(self):
         make_place(self.saver, 'Bank')
@@ -273,24 +294,50 @@ class PlacesLookupPageTests(PlacesLookupTestCase):
 
         self.assertEqual(self._names(response), ['Cash', 'Bank'])
 
-    def test_the_switch_keeps_the_date_and_marks_the_current_choice(self):
-        self._status_history()
-
+    def test_the_status_is_a_drop_down_to_the_right_of_the_date_with_three_options(self):
         response = self._lookup(**date_params(7), status='active')
 
-        switch = response.context['switch']
-        self.assertEqual([link['label'] for link in switch], ['All', 'Active', 'Inactive'])
-        self.assertEqual([link['current'] for link in switch], [False, True, False])
-        for link in switch:
-            self.assertIn('date_0=7&date_1=1&date_2=2025', link['url'])
-        self.assertContains(response, 'aria-current', count=1)
+        content = response.content.decode()
+        form = content[content.index('<form'):content.index('</form>')]
+        self.assertLess(form.index('Date (Polish time)'), form.index('Status'))
+        self.assertLess(form.index('name="date_2"'), form.index('name="status"'))
+        options = form[form.index('name="status"'):]
+        self.assertEqual(
+            [options.index(label) for label in ('All', 'Active', 'Inactive')],
+            sorted(options.index(label) for label in ('All', 'Active', 'Inactive')),
+        )
+        self.assertContains(response, '<option value="active" selected>Active</option>', html=True)
 
-    def test_the_switch_keeps_today_when_the_request_has_no_date(self):
-        response = self._lookup(status='active')
+    def test_the_status_links_are_gone_and_the_buttons_trade_places(self):
+        response = self._lookup()
 
-        for link in response.context['switch']:
-            self.assertIn('date_0=', link['url'])
-        self.assertTrue(response.context['is_today'])
+        content = response.content.decode()
+        self.assertNotIn('aria-current', content)
+        self.assertNotIn('status=active', content)
+        self.assertNotIn('status=inactive', content)
+        self.assertNotIn('type="hidden"', content[content.index('<form'):content.index('</form>')])
+        # "Set to today" is in the card, "Show places" follows the card.
+        self.assertLess(content.index('Set to today'), content.index('</form>'))
+        self.assertGreater(content.index('Show places'), content.index('</form>'))
+        self.assertNotIn('switch', response.context)
+
+    def test_show_places_submits_the_lookup_form_from_outside_it(self):
+        response = self._lookup()
+
+        form_id = re.search(r'<form id="([^"]+)" method="get"', response.content.decode())[1]
+        self.assertRegex(
+            response.content.decode(),
+            rf'<button[^>]*type="submit"[^>]*form="{form_id}"[^>]*>\s*Show places',
+        )
+
+    def test_the_old_query_with_date_and_status_still_filters(self):
+        self._status_history()
+
+        response = self.client.get(
+            f'{reverse("places_lookup")}?status=active&date_0=7&date_1=1&date_2=2025',
+        )
+
+        self.assertEqual(self._names(response), ['Bank'])
 
     def test_a_saver_without_places_is_told_so_with_a_link_to_add_one(self):
         response = self._lookup()

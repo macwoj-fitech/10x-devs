@@ -155,6 +155,8 @@ class HomeView(SaverRequiredMixin, TemplateView):
                 for goal in goals
             ],
             "total": to_decimal(sum(goal.balance_minor for goal in goals)),
+            # MoneyChangeView still redirects when either is missing.
+            "can_record_money": bool(goals) and bool(places),
         })
         return context
 
@@ -373,8 +375,7 @@ class PlacesLookupView(SaverRequiredMixin, View):
                 {
                     "pk": row["pk"],
                     "name": row["name"],
-                    "largest": None if row["largest_minor"] is None
-                    else to_decimal(row["largest_minor"]),
+                    "largest": to_decimal(row["largest_minor"]),
                     "balance": to_decimal(row["balance_minor"]),
                     "retired": row["retired"],
                     "retirable": row["balance_minor"] == 0,
@@ -389,23 +390,8 @@ class PlacesLookupView(SaverRequiredMixin, View):
             "status": status,
             "rows": rows,
             "has_places": saver_has_places,
-            "switch": [
-                {
-                    "label": label,
-                    "url": f"{reverse('places_lookup')}?{self._query(day, value)}",
-                    "current": value == status,
-                }
-                for value, label in PlacesLookupForm.base_fields["status"].choices
-            ],
             "today_url": f"{reverse('places_lookup')}?{urlencode({'status': status})}",
         })
-
-    @staticmethod
-    def _query(day, status):
-        params = {"status": status}
-        if day is not None:
-            params.update(date_0=day.day, date_1=day.month, date_2=day.year)
-        return urlencode(params)
 
 
 class PlaceStatusChangeView(SaverRequiredMixin, View):

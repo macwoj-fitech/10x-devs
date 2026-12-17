@@ -93,8 +93,9 @@ def places_on_date(saver: AbstractBaseUser, start: datetime, end: datetime) -> l
     """Every place opened before `end`, with its largest balance during [start, end).
 
     `largest_minor` is the maximum of the balance carried in before `start` and each running
-    balance after replaying the day's entries (occurred_at, id); None when the place has no entry
-    that day. All entry kinds and closed goals count. `retired` is the status as of `end`;
+    balance after replaying the day's entries (occurred_at, id). A place with no entry that day
+    held what was carried in, so that is its largest balance (0 when it held nothing). All entry
+    kinds and closed goals count. `retired` is the status as of `end`;
     `balance_minor` is the balance now.
     """
     opened: set[int] = set()
@@ -132,7 +133,7 @@ def places_on_date(saver: AbstractBaseUser, start: datetime, end: datetime) -> l
         {
             'pk': place.pk,
             'name': place.name,
-            'largest_minor': largest.get(place.pk),
+            'largest_minor': largest.get(place.pk, carried_in.get(place.pk, 0)),
             'balance_minor': place.total_minor,
             'retired': retired[place.pk],
         }

@@ -223,14 +223,42 @@ class HomeGoalsTests(TestCase):
         ]
         self.assertEqual(positions, sorted(positions))
 
+    def _money_change_state(self):
+        response = self.client.get(reverse('home'))
+        self.assertContains(response, 'Record money change')
+        return f'href="{reverse("money_change")}"' in response.content.decode(), response
+
     def test_record_money_change_is_disabled_without_goals(self):
         newcomer = User.objects.create_user(username='newcomer', password='unused')
         self.client.force_login(newcomer)
 
-        response = self.client.get(reverse('home'))
+        enabled, response = self._money_change_state()
 
-        self.assertContains(response, 'Record money change')
-        self.assertNotContains(response, f'href="{reverse("money_change")}"')
+        self.assertFalse(enabled)
+        self.assertFalse(response.context['can_record_money'])
+
+    def test_record_money_change_is_disabled_with_goals_but_no_active_place(self):
+        create_goal(self.saver, 'Holiday')
+        retire_place(self.saver, self.bank.pk, fixture_now())
+
+        enabled, response = self._money_change_state()
+
+        self.assertFalse(enabled)
+        self.assertFalse(response.context['can_record_money'])
+
+    def test_record_money_change_is_disabled_with_an_active_place_but_no_goals(self):
+        enabled, response = self._money_change_state()
+
+        self.assertFalse(enabled)
+        self.assertFalse(response.context['can_record_money'])
+
+    def test_record_money_change_is_a_link_with_a_goal_and_an_active_place(self):
+        create_goal(self.saver, 'Holiday')
+
+        enabled, response = self._money_change_state()
+
+        self.assertTrue(enabled)
+        self.assertTrue(response.context['can_record_money'])
 
     def test_closing_the_last_goal_returns_the_saver_to_the_empty_state(self):
         goal = create_goal(self.saver, 'Empty', 0)

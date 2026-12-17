@@ -821,25 +821,25 @@ needs the same wipe again.
 
 #### Automated
 
-- [x] 2.1 Time-rule tests pass
-- [x] 2.2 Full gate passes
+- [x] 2.1 Time-rule tests pass — d659a26
+- [x] 2.2 Full gate passes — d659a26
 
 #### Manual
 
-- [x] 2.3 On Record money change, a deposit typed at the minute of an existing withdrawal in the same place shows the "different minutes" error; the next minute is accepted
-- [x] 2.4 A back-dated close, retire and deposit each show the accepted time from the latest bound, and a future time shows the current time
+- [x] 2.3 On Record money change, a deposit typed at the minute of an existing withdrawal in the same place shows the "different minutes" error; the next minute is accepted — d659a26
+- [x] 2.4 A back-dated close, retire and deposit each show the accepted time from the latest bound, and a future time shows the current time — d659a26
 
 ### Phase 3: Lookup and home tweaks (points 5, 6, 8)
 
 #### Automated
 
-- [ ] 3.1 Lookup and home tests pass
-- [ ] 3.2 Full gate passes
+- [x] 3.1 Lookup and home tests pass
+- [x] 3.2 Full gate passes
 
 #### Manual
 
-- [ ] 3.3 Lookup layout matches point 6: Show places at the former "All" position, Set to today at the former "Show places" position, status drop-down to the right of the date
-- [ ] 3.4 Home: retiring the only active place greys out "Record money change"
+- [x] 3.3 Lookup layout matches point 6: Show places at the former "All" position, Set to today at the former "Show places" position, status drop-down to the right of the date
+- [x] 3.4 Home: retiring the only active place greys out "Record money change"
 
 ### Phase 4: History builder and JSON serializer
 

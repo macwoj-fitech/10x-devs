@@ -38,7 +38,7 @@
 <div class="actions">
   <a class="btn" href="{% url 'goal_place_create' %}">Add goal/place</a>
   <a class="btn" href="{% url 'places_lookup' %}">Places deposit lookup</a>
-  {% if goal_rows %}
+  {% if can_record_money %}
   <a class="btn" href="{% url 'money_change' %}">Record money change</a>
   {% else %}
   <span class="btn is-disabled" aria-disabled="true">Record money change</span>
