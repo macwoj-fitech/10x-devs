@@ -461,7 +461,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   Business Logic time rule) and the AGENTS.md domain rules change with it.
 - **Status:** done
 
-### S-11: Saver can check one goal's or all goals' history, present and past
+### S-11: Saver can check the account history across every action, present and past
 
 - **Outcome:** Saver reads the account history, present and past, across every action (money changes,
   goal openings and closings, place openings, retirings and reactivations) on a History page filtered by
@@ -532,7 +532,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 | S-13       | `close-goal-instead-of-delete`      | Close a zero-balance goal instead of deleting it; keep its transactions | yes               | Run `/10x-plan close-goal-instead-of-delete`; replaces S-08's delete |
 | S-07       | `add-place-and-time-where-money-is-deposited` | Places, placed deposits/withdrawals, saver-supplied deposit and withdrawal time, place-scoped interest and fee, per-date min/max lookup (absorbs former S-14) | no | Waits on S-06 and S-13; planned (6 phases); resets existing data incl. saver accounts |
 | S-15       | `user-defined-refactoring`          | Typed times everywhere, goal creation time, place status pages, Places deposit lookup | yes   | Planned (6 phases); in progress, the only open item; Phases 1–5 built, Phase 6 is docs, the migration reset and verification |
-| S-11       | `goal-transaction-history`          | Account history page with filters, day summaries and JSON download, plus an optional message on every action | yes | Planned (6 phases); in progress, phases 1 to 5 built, Phase 6 is docs and the VPS data reset; also delivers S-12 |
+| S-11       | `goal-transaction-history`          | Account history page with filters, day summaries and JSON download, plus an optional message on every action | yes | Planned (6 phases); all phases built and reviewed, the merge and the VPS deploy are still open; also delivers S-12 |
 | S-12       | `transaction-message`               | (Folded into S-11) Optional message on every time-stamped action    | no                    | Folded into `goal-transaction-history`; FR-018 exists; no separate change |
 
 ## Open Roadmap Questions

@@ -330,10 +330,16 @@ class HistoryDownloadTests(HistoryHttpTestCase):
         response = self.get('history_download', **SHOW_ALL)
 
         body = response.content.decode('utf-8')
-        json.loads(body)
+        parsed = json.loads(body)
         self.assertEqual(body, history_json(build_history(self.saver, HistoryFilter())))
         self.assertIn('Wypłata Łódź', body)
         self.assertIn('100.50', body)
+        # One literal key, so the check does not rest on the serializer agreeing with itself.
+        day = next(entry['02-01-2025'] for entry in parsed if '02-01-2025' in entry)
+        money_change = next(line['10-00'] for line in day if '10-00' in line)['Money change']
+        self.assertEqual(
+            money_change['Holiday']['Bank']['deposit'], {'100.50': 'Wypłata Łódź'}
+        )
 
     def test_download_follows_the_same_filters_as_show(self):
         query = {**SHOW_ALL, **date_parts('date_from', 3, 1, 2025)}

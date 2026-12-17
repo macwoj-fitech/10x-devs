@@ -408,7 +408,9 @@ rearrange the buttons, and grey out "Record money change" until it can succeed.
 **Intent**: A past date shows only "Date largest balance". Today shows only "Current balance" (plus the
 Retire/Reactivate column), because today's largest balance is only final the next day.
 
-**Contract**: The column choice depends on `is_today`. `places_on_date` is unchanged.
+**Contract**: The column choice depends on `is_today`. `places_on_date` keeps its signature, but a place
+with no entry on the chosen day now reports the balance it carried in (0.00 when it held nothing)
+instead of a dash (see Phase 6 item 1, FR-017).
 
 #### 2. Status drop-down and button layout
 
@@ -608,7 +610,8 @@ active"; for other modes it is ignored.
 **Contract**:
 - `GET /history/` (`history`) renders the form. When bound and valid it also renders the days.
 - `GET /history/download/` (`history_download`) on a valid form returns `application/json;
-  charset=utf-8` with `Content-Disposition: attachment; filename="history-<dd-mm-yyyy of today>.json"`.
+  charset=utf-8` with `Content-Disposition: attachment; filename="<username>-history-<dd-mm-yyyy of today>.json"`, where the username is reduced to ASCII
+  (`[^A-Za-z0-9._-]` becomes `_`) so the header stays safe (PRD FR-021).
   On an invalid form it re-renders the page with errors.
 - Show and Download are two submit buttons of one GET form. Download uses `formaction` pointing at
   the download URL, so it needs no script.
