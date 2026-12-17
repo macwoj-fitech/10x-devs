@@ -25,6 +25,13 @@ def to_decimal(minor_units: int) -> Decimal:
     return (Decimal(minor_units) / MINOR_UNITS_PER_UNIT).quantize(_TWO_PLACES)
 
 
+def format_minor(minor_units: int) -> str:
+    """Minor units as exact two-decimal text, e.g. 110000 -> '1100.00', with no float involved."""
+    sign = '-' if minor_units < 0 else ''
+    units, cents = divmod(abs(minor_units), MINOR_UNITS_PER_UNIT)
+    return f'{sign}{units}.{cents:02d}'
+
+
 def split_proportionally(amount_minor: int, balances_minor: list[int]) -> list[int]:
     """Split amount_minor across balances in proportion, rounding each share down.
 

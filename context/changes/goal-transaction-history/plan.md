@@ -85,7 +85,8 @@ From the frame's Hypothesis Investigation, confirmed against the code:
 - No editing or deleting of entries or messages: the journal stays append-only.
 - No multi-select of goals or places. A filter picks exactly one, or one of the "All …" options.
 - No status-as-of-the-range filtering. "All open / closed / active / retired" and the R2 lists use the
-  status **now**.
+  status **now**. The one refinement is the `include_earlier_active_history` box (see the agreed
+  decisions), which narrows an active place's lines, not its status.
 - No balance snapshots for days without a shown line, and no other export formats (CSV, PDF).
 - No JS library, bundler or build step: one small static vanilla script, and the page works without
   it because the server re-validates.
@@ -115,7 +116,15 @@ Agreed decisions on the history rules (kept verbatim as the contract for Phases 
 
 - **Filters are independent axes.** Goal actions follow only the goal filter, place actions only the
   place filter, and money changes follow both. A goal opening is never hidden by a place filter.
-- **Status filters use the status now.**
+- **Status filters use the status now.** A place retired now is never shown under "All active" or
+  "Select active", and a place active now is never shown under the retired modes. One refinement
+  (decided after Phase 4 was built): the filter field `include_earlier_active_history`, default
+  unticked, applies **only** to "All active" and "Select active". Unticked, each active place shows
+  only the lines from its latest opened or reactivated time on, and the Goals and Places summaries
+  count that place on day D only when D ends after that time (so the summaries agree with the lines).
+  Ticked, an active place shows its whole history. The box is greyed out and ignored for "All",
+  "All retired" and "Select retired", which stay status-now with full history. It is not one of the
+  three category boxes, so it never counts toward "at least one box must be ticked".
 - **An interest or fee appears once per receiving goal**, with that goal's share and the entry's single
   message. With a goal filter, only that goal's share line appears.
 - **Days**: only days with at least one shown line get a group. Each group has its lines and both
@@ -473,7 +482,8 @@ and serialize it to the `history.json` shape. This phase has no page yet; it is 
 - `HistoryFilter`: `place_mode ∈ {all, all_active, all_retired, select_active, select_retired}`,
   `place_id`, `goal_mode ∈ {all, all_open, all_closed, select_open, select_closed}`, `goal_id`,
   `date_from: date | None`, `date_to: date | None` (inclusive Polish-local days, `None` = no limit),
-  `place_actions`, `goal_actions`, `money_changes` (bools).
+  `place_actions`, `goal_actions`, `money_changes` (bools), and `include_earlier_active_history`
+  (bool, default False; only read when `place_mode` is `all_active` or `select_active`).
 - `HistoryDay(day, lines, goal_summary, place_summary)`.
 - `HistoryLine(occurred_at, category, goal_name | None, place_name | None, action, amount_minor |
   None, message)`. Its `action` is one of `deposit, withdrawal, interest, fee, open, close, retire,
@@ -524,6 +534,10 @@ names stay readable.
 - independent axes: place A plus all goals still shows a goal closing for a goal that only used B,
   and a goal opening with no money;
 - status-now filters;
+- the `include_earlier_active_history` box: unticked, a reactivated active place loses its lines (and
+  its summary rows on days) before the latest reactivation; ticked, it keeps them; a place never
+  retired is unaffected; a place retired now is never shown under an active mode either way; the box is
+  ignored for `all`, `all_retired` and `select_retired`;
 - an interest split as one line per goal sharing one message, and only one line under a goal filter;
 - a same-minute tie across kinds (goal 1 / place A and goal 2 / place B), with the later id on top;
 - only days that have lines;
@@ -570,14 +584,19 @@ the attachment download, plus the small script for the live filter behaviour.
 - `goals` (R1C2, "Show goals": All / All open / All closed / Select open / Select closed) and
   `goal` (R2C2);
 - `date_from` (R1C3) and `date_to` (R2C3), each a `DateOnlyField` that is not required;
-- `place_actions` (R3C1), `goal_actions` (R3C2) and `money_changes` (R3C3), all checkboxes.
+- `place_actions` (R3C1), `goal_actions` (R3C2) and `money_changes` (R3C3), all checkboxes;
+- `include_earlier_active_history`, a fourth checkbox labelled "Include earlier history of active
+  places", default unticked, placed **below the 3×3 grid** (not in the R3 category row) and set apart so
+  it stands out a little; the exact styling is tuned after a manual look.
 
 `clean()`:
 - a "Select …" mode needs an id from the saver's places or goals with the matching status *now*;
-- at least one box must be ticked;
+- at least one of the three category boxes must be ticked (the fourth box does not count);
 - `date_from` must not be after `date_to`.
 
-`to_filter() -> HistoryFilter`. An unbound first visit has all three boxes ticked and no dates.
+`to_filter() -> HistoryFilter`. An unbound first visit has all three category boxes ticked, the
+fourth box unticked and no dates. The fourth box is only passed on for "All active" and "Select
+active"; for other modes it is ignored.
 
 #### 2. Views and routes
 
@@ -625,7 +644,9 @@ greyed out with no box ticked.
   page loads, the script keeps a copy of all of them. For "All …" modes it disables R2. Otherwise it
   enables R2, rebuilds the list from the copy with only the options whose status matches, and
   selects the first. It never hides individual options.
-- The script toggles `disabled` on Show and Download from the three checkboxes.
+- The script toggles `disabled` on Show and Download from the three category checkboxes only.
+- The script greys out `include_earlier_active_history` unless R1C1 is "All active" or "Select
+  active".
 - The server stays authoritative.
 
 #### 5. Tests
@@ -637,7 +658,9 @@ greyed out with no box ticked.
 **Contract**:
 - anonymous → login; protected admin → 403;
 - another saver's place or goal id is refused;
-- no box ticked → an error and no results;
+- no category box ticked → an error and no results, even with the fourth box ticked;
+- the fourth box is ignored (not passed on) for "All", "All retired" and "Select retired", and is
+  greyed out by the server on first render unless R1C1 is "All active" or "Select active";
 - `date_from` after `date_to` → an error;
 - Show renders the day, the lines and the summaries in the right order;
 - Download returns the attachment headers with an ASCII filename, and a body that `json.loads`
@@ -683,8 +706,10 @@ run the one-time data reset the regenerated migration requires on the VPS.
 - FR-009 is rewritten as account history (money changes, goal actions, place actions) on a History
   page with filters, newest first, with ties in recording order.
 - New FRs: an optional message (≤200 characters) on every time-stamping action; end-of-day summaries
-  following the agreed rules; the JSON download.
-- FR-017 is updated: one balance column picked by the date, and a status drop-down.
+  following the agreed rules; the "Include earlier history of active places" option; the JSON
+  download.
+- FR-017 is updated: one balance column picked by the date, and a status drop-down. A place with no
+  entry on the chosen day shows the balance it carried in (0.00 when it held nothing), not a dash.
 - FR-014 / Business Logic gain the mixed-kind same-minute rule and the "errors name the accepted
   time" rule. Remove the duplicated last sentence of the Business Logic time section.
 - Open Questions: "no export" is updated.
@@ -833,20 +858,20 @@ needs the same wipe again.
 
 #### Automated
 
-- [x] 3.1 Lookup and home tests pass
-- [x] 3.2 Full gate passes
+- [x] 3.1 Lookup and home tests pass — cd013f7
+- [x] 3.2 Full gate passes — cd013f7
 
 #### Manual
 
-- [x] 3.3 Lookup layout matches point 6: Show places at the former "All" position, Set to today at the former "Show places" position, status drop-down to the right of the date
-- [x] 3.4 Home: retiring the only active place greys out "Record money change"
+- [x] 3.3 Lookup layout matches point 6: Show places at the former "All" position, Set to today at the former "Show places" position, status drop-down to the right of the date — cd013f7
+- [x] 3.4 Home: retiring the only active place greys out "Record money change" — cd013f7
 
 ### Phase 4: History builder and JSON serializer
 
 #### Automated
 
-- [ ] 4.1 History builder tests pass
-- [ ] 4.2 Full gate passes (including mypy on the new module)
+- [x] 4.1 History builder tests pass
+- [x] 4.2 Full gate passes (including mypy on the new module)
 
 ### Phase 5: History page, download and filter script
 
