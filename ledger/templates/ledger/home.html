@@ -43,6 +43,7 @@
   {% else %}
   <span class="btn is-disabled" aria-disabled="true">Record money change</span>
   {% endif %}
+  <a class="btn" href="{% url 'history' %}">History</a>
   <a class="btn" href="{% url 'password_change' %}">Change password</a>
   <form method="post" action="{% url 'logout' %}">
     {% csrf_token %}

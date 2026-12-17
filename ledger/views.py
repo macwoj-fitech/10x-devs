@@ -1,8 +1,10 @@
+import re
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, PasswordChangeDoneView, PasswordChangeView
 from django.db import IntegrityError
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import urlencode
@@ -15,6 +17,7 @@ from ledger.forms import (
     EntryForm,
     GoalCloseForm,
     GoalForm,
+    HistoryFilterForm,
     MovementsForm,
     PlaceForm,
     PlaceReactivateForm,
@@ -23,6 +26,7 @@ from ledger.forms import (
     SaverAuthenticationForm,
 )
 from ledger.goals import (
+    ENTRY_TIME_ZONE,
     DepositTimeInFuture,
     EntryTimeTaken,
     EntryTimeTooEarly,
@@ -40,7 +44,8 @@ from ledger.goals import (
     goal_for_closing,
     goals_with_balances,
 )
-from ledger.money import to_decimal
+from ledger.history import HistoryDay, build_history, history_json
+from ledger.money import format_minor, to_decimal
 from ledger.places import (
     PlaceNotEmpty,
     PlaceNotFound,
@@ -78,7 +83,31 @@ def kitchen_sink(request):
         {"name": "Holiday", "balance": "1450.00", "closable": False},
         {"name": "Car", "balance": "0.00", "closable": True},
     ]
-    return render(request, "ledger/kitchen_sink.html", {"goals": goals})
+    history_day = {
+        "date": "11-12-2026",
+        "lines": [
+            {"time": "09:30", "type": "Money change", "goal": "Holiday", "place": "Bank",
+             "action": "interest", "amount": "5.00", "message": "Interest rate 5%"},
+            {"time": "09:00", "type": "Money change", "goal": "Holiday", "place": "Bank",
+             "action": "deposit", "amount": "100.00", "message": "Pay slip"},
+            {"time": "08:30", "type": "Place action", "goal": NOT_APPLICABLE, "place": "Old card",
+             "action": "retire", "amount": NOT_APPLICABLE, "message": "Rate ended"},
+            {"time": "08:00", "type": "Goal action", "goal": "Car", "place": NOT_APPLICABLE,
+             "action": "close", "amount": NOT_APPLICABLE, "message": ""},
+        ],
+        "goal_rows": [
+            {"goal": "Holiday", "place": "Bank", "amount": "1105.00"},
+            {"goal": "", "place": "Total", "amount": "1105.00", "is_total": True},
+            {"goal": "Car", "place": "Total", "amount": "0.00", "is_total": True},
+        ],
+        "place_rows": [
+            {"place": "Bank", "amount": "1105.00"},
+            {"place": "Total", "amount": "1105.00", "is_total": True},
+        ],
+    }
+    return render(
+        request, "ledger/kitchen_sink.html", {"goals": goals, "history_day": history_day},
+    )
 
 
 NO_GOALS_NOTICE = "Create a goal before recording money changes."
@@ -468,3 +497,98 @@ class PlaceReactivateView(PlaceStatusChangeView):
         reactivate_place(saver, pk, occurred_at, message=message)
 
 
+
+
+# What a History line shows for a column its action does not have (a goal action has no place).
+NOT_APPLICABLE = "\u2014"
+
+
+def history_day_context(day: HistoryDay) -> dict:
+    """One History day as display rows: Polish-local times, two-decimal amounts, flat summaries."""
+    lines = [
+        {
+            "time": f"{line.occurred_at.astimezone(ENTRY_TIME_ZONE):%H:%M}",
+            "type": line.category,
+            "goal": line.goal_name or NOT_APPLICABLE,
+            "place": line.place_name or NOT_APPLICABLE,
+            "action": line.action,
+            "amount": (
+                format_minor(line.amount_minor) if line.amount_minor is not None else NOT_APPLICABLE
+            ),
+            "message": line.message,
+        }
+        for line in day.lines
+    ]
+    goal_rows: list[list[dict[str, str | bool]]] = []
+    for goal_row in day.goal_summary:
+        rows: list[dict[str, str | bool]] = [
+            {"goal": "", "place": balance.place_name, "amount": format_minor(balance.amount_minor)}
+            for balance in goal_row.places
+        ]
+        if goal_row.total_minor is not None:
+            rows.append(
+                {"goal": "", "place": "Total", "amount": format_minor(goal_row.total_minor),
+                 "is_total": True},
+            )
+        if rows:
+            rows[0]["goal"] = goal_row.goal_name
+        goal_rows.append(rows)
+    place_rows: list[dict[str, str | bool]] = [
+        {"place": balance.place_name, "amount": format_minor(balance.amount_minor)}
+        for balance in day.place_summary.rows
+    ]
+    if day.place_summary.total_minor is not None:
+        place_rows.append(
+            {"place": "Total", "amount": format_minor(day.place_summary.total_minor),
+             "is_total": True},
+        )
+    return {
+        "date": f"{day.day:%d-%m-%Y}",
+        "lines": lines,
+        "goal_rows": [row for rows in goal_rows for row in rows],
+        "place_rows": place_rows,
+    }
+
+
+class HistoryView(SaverRequiredMixin, View):
+    """The filter grid; with a valid query it also shows the days. The filter lives in the URL."""
+
+    http_method_names = ["get"]
+
+    def get(self, request, *args, **kwargs):
+        # No query at all is the first visit: an unbound form with every category ticked.
+        form = HistoryFilterForm(request.GET or None, saver=request.user)
+        return self._render(request, form)
+
+    def _render(self, request, form):
+        days = None
+        if form.is_valid():
+            days = [
+                history_day_context(day) for day in build_history(request.user, form.to_filter())
+            ]
+        return render(request, "ledger/history.html", {
+            "form": form,
+            "days": days,
+            "can_submit": form.any_category_ticked(),
+        })
+
+
+def _ascii_file_part(text: str) -> str:
+    """A username as part of a download name: ASCII letters, digits, `.`, `_` and `-` only."""
+    return re.sub(r"[^A-Za-z0-9._-]", "_", text)
+
+
+class HistoryDownloadView(HistoryView):
+    """The same query as the page, as an attachment. An invalid or missing query shows the page."""
+
+    def get(self, request, *args, **kwargs):
+        form = HistoryFilterForm(request.GET or None, saver=request.user)
+        if not form.is_valid():
+            return self._render(request, form)
+        body = history_json(build_history(request.user, form.to_filter()))
+        response = HttpResponse(body, content_type="application/json; charset=utf-8")
+        response["Content-Disposition"] = (
+            f'attachment; filename="{_ascii_file_part(request.user.get_username())}'
+            f'-history-{polish_today():%d-%m-%Y}.json"'
+        )
+        return response

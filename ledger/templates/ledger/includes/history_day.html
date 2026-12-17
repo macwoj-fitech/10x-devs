@@ -1,0 +1,66 @@
+<section class="card history-day">
+  <h2>{{ day.date }}</h2>
+  <table class="data-table history-lines">
+    <thead>
+      <tr>
+        <th>Time</th><th>Type</th><th>Goal</th><th>Place</th><th>Action</th><th>Amount</th><th>Message</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for line in day.lines %}
+      <tr>
+        <td>{{ line.time }}</td>
+        <td>{{ line.type }}</td>
+        <td>{{ line.goal }}</td>
+        <td>{{ line.place }}</td>
+        <td>{{ line.action }}</td>
+        <td>{{ line.amount }}</td>
+        <td>{{ line.message }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="history-summaries">
+    <div>
+      <h3>Goals balance summary</h3>
+      {% if day.goal_rows %}
+      <table class="data-table">
+        <thead>
+          <tr><th>Goal</th><th>Place</th><th>Amount</th></tr>
+        </thead>
+        <tbody>
+          {% for row in day.goal_rows %}
+          <tr{% if row.is_total %} class="is-total"{% endif %}>
+            <td>{{ row.goal }}</td>
+            <td>{{ row.place }}</td>
+            <td>{{ row.amount }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="muted">No goals to show.</p>
+      {% endif %}
+    </div>
+    <div>
+      <h3>Places balance summary</h3>
+      {% if day.place_rows %}
+      <table class="data-table">
+        <thead>
+          <tr><th>Place</th><th>Amount</th></tr>
+        </thead>
+        <tbody>
+          {% for row in day.place_rows %}
+          <tr{% if row.is_total %} class="is-total"{% endif %}>
+            <td>{{ row.place }}</td>
+            <td>{{ row.amount }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="muted">No places to show.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>

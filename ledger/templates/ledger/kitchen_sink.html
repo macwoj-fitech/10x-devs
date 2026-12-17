@@ -32,6 +32,29 @@
 </div>
 
 <div class="card">
+<h3>History filter</h3>
+<div class="filter-grid">
+  <div class="field"><label>Show places:</label><select><option>All active</option><option>All</option></select></div>
+  <div class="field"><label>Show goals:</label><select><option>Select open</option><option>All</option></select></div>
+  <div class="field"><label>Date from:</label><input type="text" value="01-12-2026"></div>
+  <div class="field"><label>Place:</label><select disabled><option>All active</option></select></div>
+  <div class="field"><label>Goal:</label><select><option>Holiday</option><option>Car</option></select></div>
+  <div class="field"><label>Date to:</label><input type="text" value="11-12-2026"></div>
+  <div class="check-field"><input type="checkbox" checked><label>Places actions</label></div>
+  <div class="check-field"><input type="checkbox" checked><label>Goals actions</label></div>
+  <div class="check-field"><input type="checkbox" checked><label>Money change</label></div>
+  <div class="check-field filter-extra"><input type="checkbox"><label>Include earlier history of active places</label></div>
+</div>
+<div class="actions">
+  <button type="button" class="btn">Show</button>
+  <button type="button" class="btn">Download</button>
+  <a class="btn" href="#">Back to goals</a>
+</div>
+</div>
+
+{% include "ledger/includes/history_day.html" with day=history_day %}
+
+<div class="card">
 <h2>Create a goal</h2>
 <div class="field">
   <label>Name:</label>
@@ -114,6 +137,13 @@
   </tbody>
 </table>
 <button type="button" class="is-hover">Apply</button>
+<h3>History line</h3>
+<table class="data-table">
+  <tbody>
+    <tr class="is-hover"><td>09:00</td><td>Money change</td><td>Holiday</td><td>Bank</td><td>deposit</td><td>100.00</td><td>Pay slip</td></tr>
+    <tr><td>08:00</td><td>Goal action</td><td>Holiday</td><td></td><td>open</td><td></td><td></td></tr>
+  </tbody>
+</table>
 </div>
 
 <div class="card">
@@ -145,6 +175,15 @@
   </tbody>
 </table>
 <button type="button" class="is-focus">Apply</button>
+<h3>History filter</h3>
+<div class="filter-grid">
+  <div class="field"><label>Show places:</label><select class="is-focus"><option>All active</option></select></div>
+  <div class="field"><label>Date from:</label><input type="text" class="is-focus"></div>
+  <div class="check-field"><input type="checkbox" class="is-focus" checked><label>Money change</label></div>
+</div>
+<div class="actions">
+  <button type="button" class="btn is-focus">Show</button>
+</div>
 </div>
 
 <div class="card">
@@ -176,6 +215,24 @@
 <button type="button" class="is-disabled">Apply</button>
 <div class="actions">
   <button type="button" class="btn" disabled>Record money change</button>
+</div>
+<h3>History filter</h3>
+<div class="filter-grid">
+  <div class="field"><label>Show places:</label><select><option>All</option></select></div>
+  <div class="field"><label>Show goals:</label><select><option>All</option></select></div>
+  <div class="field"><label>Date from:</label><input type="text"></div>
+  <div class="field"><label>Place:</label><select class="is-disabled" disabled><option>Bank</option></select></div>
+  <div class="field"><label>Goal:</label><select class="is-disabled" disabled><option>Holiday</option></select></div>
+  <div class="field"><label>Date to:</label><input type="text"></div>
+  <div class="check-field"><input type="checkbox"><label>Places actions</label></div>
+  <div class="check-field"><input type="checkbox"><label>Goals actions</label></div>
+  <div class="check-field"><input type="checkbox"><label>Money change</label></div>
+  <div class="check-field filter-extra"><input type="checkbox" disabled><label>Include earlier history of active places</label></div>
+</div>
+<div class="actions">
+  <button type="button" class="btn" disabled>Show</button>
+  <button type="button" class="btn" disabled>Download</button>
+  <a class="btn" href="#">Back to goals</a>
 </div>
 </div>
 
@@ -212,6 +269,12 @@
     <span class="error">Ensure this value has at most 200 characters (it has 201).</span>
   </div>
 </div>
+<h3>History filter</h3>
+<div class="error">Tick at least one of Places actions, Goals actions or Money change.</div>
+<div class="filter-grid">
+  <div class="field"><label>Place:</label><select><option>Bank</option></select><span class="error">Choose an active place.</span></div>
+  <div class="field"><label>Date to:</label><input type="text" value="01-12-2026"><span class="error">Date to cannot be before date from.</span></div>
+</div>
 </div>
 
 <div class="card">
@@ -229,6 +292,8 @@
     <input type="text" placeholder="Optional">
   </div>
 </div>
+<h3>History</h3>
+<p>No history matches these filters.</p>
 </div>
 
 <div class="card">

@@ -870,22 +870,22 @@ needs the same wipe again.
 
 #### Automated
 
-- [x] 4.1 History builder tests pass
-- [x] 4.2 Full gate passes (including mypy on the new module)
+- [x] 4.1 History builder tests pass — db00fc6
+- [x] 4.2 Full gate passes (including mypy on the new module) — db00fc6
 
 ### Phase 5: History page, download and filter script
 
 #### Automated
 
-- [ ] 5.1 History HTTP tests pass
-- [ ] 5.2 Full gate passes
+- [x] 5.1 History HTTP tests pass
+- [x] 5.2 Full gate passes
 
 #### Manual
 
-- [ ] 5.3 R2 greys out for the "All …" options and lists only active/retired places (open/closed goals) for the "Select …" options; unticking all three boxes greys out Show and Download
-- [ ] 5.4 Show renders the day-grouped table with both summaries, matching a hand-checked scenario
-- [ ] 5.5 Download saves a `.json` file rather than opening it in a tab, and the saved file passes `python -m json.tool` and matches the structure of `history.json`
-- [ ] 5.6 Kitchen sink shows the filter grid and the history day in all seven states
+- [x] 5.3 R2 greys out for the "All …" options and lists only active/retired places (open/closed goals) for the "Select …" options; unticking all three boxes greys out Show and Download
+- [x] 5.4 Show renders the day-grouped table with both summaries, matching a hand-checked scenario
+- [x] 5.5 Download saves a `.json` file rather than opening it in a tab, and the saved file passes `python -m json.tool` and matches the structure of `history.json`
+- [x] 5.6 Kitchen sink shows the filter grid and the history day in all seven states
 
 ### Phase 6: Docs and data reset
 

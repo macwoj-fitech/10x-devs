@@ -1,0 +1,67 @@
+{% extends "ledger/base.html" %}
+{% load static %}
+
+{% block title %}History{% endblock %}
+
+{% block content %}
+<h1 class="page-header">History</h1>
+<p>Times are Polish local time. The newest day and the latest action come first. Status filters use the status now.</p>
+
+<div class="card">
+<form id="history-form" method="get" action="{% url 'history' %}">
+  {% for error in form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
+  <div class="filter-grid">
+    <div class="field">
+      {{ form.places.label_tag }}
+      {{ form.places }}
+      {% for error in form.places.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.goals.label_tag }}
+      {{ form.goals }}
+      {% for error in form.goals.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.date_from.label_tag }}
+      {{ form.date_from }}
+      {% for error in form.date_from.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.place.label_tag }}
+      {{ form.place }}
+      {% for error in form.place.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.goal.label_tag }}
+      {{ form.goal }}
+      {% for error in form.goal.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      {{ form.date_to.label_tag }}
+      {{ form.date_to }}
+      {% for error in form.date_to.errors %}<span class="error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="check-field">{{ form.place_actions }}{{ form.place_actions.label_tag }}</div>
+    <div class="check-field">{{ form.goal_actions }}{{ form.goal_actions.label_tag }}</div>
+    <div class="check-field">{{ form.money_changes }}{{ form.money_changes.label_tag }}</div>
+    <div class="check-field filter-extra">
+      {{ form.include_earlier_active_history }}{{ form.include_earlier_active_history.label_tag }}
+    </div>
+  </div>
+  <div class="actions">
+    <button type="submit" class="btn" id="history-show"{% if not can_submit %} disabled{% endif %}>Show</button>
+    <button type="submit" class="btn" id="history-download" formaction="{% url 'history_download' %}"{% if not can_submit %} disabled{% endif %}>Download</button>
+    <a class="btn" href="{% url 'home' %}">Back to goals</a>
+  </div>
+</form>
+</div>
+
+{% if days is not None %}
+{% for day in days %}
+{% include "ledger/includes/history_day.html" %}
+{% empty %}
+<div class="card"><p>No history matches these filters.</p></div>
+{% endfor %}
+{% endif %}
+<script src="{% static 'ledger/history.js' %}"></script>
+{% endblock %}
