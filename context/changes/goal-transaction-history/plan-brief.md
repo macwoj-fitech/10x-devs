@@ -41,7 +41,8 @@ place, and every time error names the time that would be accepted.
 | Days shown | Only days with at least one shown line | Readable output; open date ranges stay bounded | Plan |
 | File order | Same as page (newest first, later id on top) | One ordering, one builder | Plan |
 | Message | Optional, ≤200 characters, one per entry | Roadmap S-12 unknowns resolved | Plan |
-| Live filters | One small static vanilla `history.js`; server re-validates | AGENTS.md forbids a JS dependency, not a script | Frame / Plan |
+| Live filters | One small static vanilla `history.js` that rebuilds the R2 list (never hides options); server re-validates | AGENTS.md forbids a JS dependency, not a script; rebuilding works in every engine | Frame / Plan |
+| Browser support | Any mainstream desktop browser (PRD: latest two majors); only MDN "Baseline widely available" features; manual checks in Firefox | Works in Chrome, Edge, Firefox and Safari without a hand check in each | User |
 | Download | GET form, Download button uses `formaction`; `Content-Disposition: attachment` | A real download with no script | Frame |
 | Time errors | Report the latest (binding) bound with its time; future → current time or today | The first failing bound sent the saver to a time that is still refused | Frame |
 | Scope vs PRD | Lift "summaries, reports, exports" non-goal; S-12 folds into this change | User decision | Frame |
@@ -59,7 +60,7 @@ place, and every time error names the time that would be accepted.
 - Charts, CSV/PDF export, balance snapshots for quiet days
 - Multi-select filters, status-as-of-range filtering
 - Editing or deleting entries or messages; admin access to entries
-- Playwright/E2E setup; any change to split arithmetic
+- Playwright/E2E setup or automated cross-browser testing; any change to split arithmetic
 
 ## Architecture / Approach
 
@@ -88,6 +89,7 @@ and `history_json` both render from that single structure.
 - The VPS reset is manual and must happen before the merge to `main`. A missed wipe fails the deploy loudly, which is intended.
 - Summaries assume small data (one pass per request). Revisit if a saver's history grows to many thousands of rows.
 - JS behaviour has no automated test, because the project has no E2E stack. The server-side validation is the safety net.
+- Manual checks run in Firefox only. Chrome, Edge and Safari are covered by the Baseline-widely-available rule and the no-script fallback, not by a check in each browser.
 - Message length 200 was set during planning without a stated user preference.
 
 ## Success Criteria (Summary)

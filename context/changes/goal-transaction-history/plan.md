@@ -89,7 +89,9 @@ From the frame's Hypothesis Investigation, confirmed against the code:
 - No balance snapshots for days without a shown line, and no other export formats (CSV, PDF).
 - No JS library, bundler or build step: one small static vanilla script, and the page works without
   it because the server re-validates.
-- No Playwright/E2E setup: the live filter behaviour is checked by hand.
+- No Playwright/E2E setup and no automated cross-browser testing. The manual checks are done in
+  Firefox. The other mainstream browsers are covered by the browser rule in Critical Implementation
+  Details, and by server-side validation that makes every page work without the script.
 - No change to the interest/fee split arithmetic (`ledger/money.py`). Messages never reach it.
 - No admin view of entries or messages.
 
@@ -150,6 +152,19 @@ Agreed decisions on the history rules (kept verbatim as the contract for Phases 
 - **Binding bound vs. first bound.** The bound to report is the maximum over every bound that applies
   to the action, not the first one that fails. Example: goal created 10:00, place reactivated 11:00,
   typed 09:00 → the error names 11:00.
+- **Any mainstream desktop browser, not one.** The target is the PRD's: the latest two major
+  versions of the mainstream desktop browsers (`prd.md:210-211`), meaning Chrome, Edge, Firefox and
+  Safari. Every HTML, CSS and JS feature this slice adds (Phases 1, 3 and 5) must be marked
+  "Baseline widely available" on MDN, and nothing may depend on one browser's behaviour. In
+  particular:
+  - R2 options are filtered by rebuilding the list, never by hiding `<option>` elements, because
+    Safari has not reliably honoured hidden options in a select.
+  - The download is a plain `Content-Disposition: attachment` response with an ASCII filename, so
+    every browser saves it. Nothing relies on a browser's built-in JSON viewer.
+  - `form="<id>"` (Phase 3) and `formaction` (Phase 5) are Baseline widely available and need no
+    script.
+
+  The manual checks run in Firefox. This rule is what covers the other browsers.
 
 ## Phase 1: Entry journal and messages
 
@@ -604,10 +619,12 @@ Download, Back to goals, and per day a lines table plus the Goals and Places sum
 greyed out with no box ticked.
 
 **Contract**:
-- Vanilla JS with no dependencies, included with `{% static %}` (manifest storage).
-- Every R2 `<option>` carries `data-status` (active/retired, open/closed). The script disables R2 for
-  "All …" modes, and otherwise enables it, shows only the options whose status matches and selects
-  the first.
+- Vanilla JS with no dependencies, included with `{% static %}` (manifest storage), using only DOM
+  APIs that are Baseline widely available (see Critical Implementation Details).
+- The server renders every R2 `<option>` with `data-status` (active/retired, open/closed). When the
+  page loads, the script keeps a copy of all of them. For "All …" modes it disables R2. Otherwise it
+  enables R2, rebuilds the list from the copy with only the options whose status matches, and
+  selects the first. It never hides individual options.
 - The script toggles `disabled` on Show and Download from the three checkboxes.
 - The server stays authoritative.
 
@@ -623,7 +640,8 @@ greyed out with no box ticked.
 - no box ticked → an error and no results;
 - `date_from` after `date_to` → an error;
 - Show renders the day, the lines and the summaries in the right order;
-- Download returns the attachment headers and a body equal to `history_json(build_history(...))`;
+- Download returns the attachment headers with an ASCII filename, and a body that `json.loads`
+  parses and that equals `history_json(build_history(...))`;
 - home links to History.
 
 ### Success Criteria:
@@ -635,9 +653,9 @@ greyed out with no box ticked.
 
 #### Manual Verification:
 
-- In Firefox: R2 greys out for the "All …" options and lists only active/retired places (open/closed goals) for the "Select …" options; unticking all three boxes greys out Show and Download
+- R2 greys out for the "All …" options and lists only active/retired places (open/closed goals) for the "Select …" options; unticking all three boxes greys out Show and Download
 - Show renders the day-grouped table with both summaries, matching a hand-checked scenario
-- Download saves a `.json` file whose structure matches `history.json`, and Firefox's JSON viewer opens it
+- Download saves a `.json` file rather than opening it in a tab, and the saved file passes `python -m json.tool` and matches the structure of `history.json`
 - Kitchen sink shows the filter grid and the history day in all seven states
 
 **Implementation Note**: After completing this phase and all automated verification passes, pause here for manual confirmation from the human that the manual testing was successful before proceeding to the next phase.
@@ -749,7 +767,11 @@ against `/healthz` (not `rc-service status`).
    retire C on one day, then compare History "All" with the `history.json` example.
 2. Repeat with place = A, then goal = goal 1, and check the Total and omission rules.
 3. Try a deposit at the minute of a withdrawal in the same place, then the next minute.
-4. Exercise the filter grid without and with JavaScript enabled; download and open the file in Firefox.
+4. Exercise the filter grid without and with JavaScript enabled; download the file and check it with
+   `python -m json.tool`.
+
+All manual checks are done in Firefox. Chrome, Edge and Safari are covered by the browser rule in
+Critical Implementation Details, not by a hand check.
 
 ## Performance Considerations
 
@@ -835,9 +857,9 @@ needs the same wipe again.
 
 #### Manual
 
-- [ ] 5.3 In Firefox: R2 greys out for the "All …" options and lists only active/retired places (open/closed goals) for the "Select …" options; unticking all three boxes greys out Show and Download
+- [ ] 5.3 R2 greys out for the "All …" options and lists only active/retired places (open/closed goals) for the "Select …" options; unticking all three boxes greys out Show and Download
 - [ ] 5.4 Show renders the day-grouped table with both summaries, matching a hand-checked scenario
-- [ ] 5.5 Download saves a `.json` file whose structure matches `history.json`, and Firefox's JSON viewer opens it
+- [ ] 5.5 Download saves a `.json` file rather than opening it in a tab, and the saved file passes `python -m json.tool` and matches the structure of `history.json`
 - [ ] 5.6 Kitchen sink shows the filter grid and the history day in all seven states
 
 ### Phase 6: Docs and data reset
