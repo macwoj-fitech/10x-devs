@@ -70,7 +70,7 @@ Condition 2 looks at *all* of the day's money changes, whether or not the Money 
 | Goal deposited and withdrew everything the same day | `place A: 0.00` (plus `Total: 0.00` with several places); from the next day it falls under the row above |
 | Goal closed on D | listed on D with its balances (zero, because closing needs a zero balance), gone on D+1 |
 | One place selected and it is not yet visible on D (section 5) | no goal blocks at all (`[]`) |
-| A goal's money change in the place that day was an interest or fee share | counts as a change, so the place is listed even at `0.00` |
+| A fee takes a goal's whole balance in a place (e.g. place A holds 3.00 of goal 1 and 2.00 of goal 2, and a fee of 5.00 is recorded) | the fee share counts as a change, so each goal lists `place A: 0.00` that day and loses the line the next day. Interest never leaves a zero balance, so it does not need this rule |
 
 On the page the goal name appears on the first row of its block only; `Total` rows are styled as totals. In the file
 each block is `{"goal name": [{"place A": 1100.00}, {"place B": 505.00}, {"Total": 1605.00}]}`.
