@@ -101,7 +101,7 @@ milestone matters if it does not work.
 | S-13 | `close-goal-instead-of-delete`     | Saver closes a goal whose balance is zero, and its transactions stay on record  | S-08              | FR-007, MS-02                   | done |
 | S-07 | `add-place-and-time-where-money-is-deposited` | Saver manages places, deposits and withdraws per place with a saver-entered deposit and withdrawal time, records interest or a fee against one place, and checks the min and max deposited per place on a date | S-06, S-13 | FR-010 to FR-013, MS-02, MS-05 | done |
 | S-15 | `user-defined-refactoring`         | Saver types every entry time (none is defaulted), creates goals and places with a typed creation time, retires and reactivates places on confirmation pages, and checks each place's largest balance and status on a date with an All / Active / Inactive switch | S-07 | FR-006, FR-007, FR-010 to FR-017, MS-02, MS-06 | done |
-| S-11 | `goal-transaction-history`         | Saver reads the account history across every action (money changes, goal and place actions) on a filtered History page with end-of-day summaries and a JSON download, and attaches an optional message to every time-stamped action (folds in S-12) | S-15 | FR-009, FR-014, FR-017 to FR-021, MS-03, MS-04 | in-progress |
+| S-11 | `goal-transaction-history`         | Saver reads the account history across every action (money changes, goal and place actions) on a filtered History page with end-of-day summaries and a JSON download, and attaches an optional message to every time-stamped action (folds in S-12) | S-15 | FR-009, FR-014, FR-017 to FR-021, MS-03, MS-04 | done |
 | S-12 | `transaction-message`              | (folded into `goal-transaction-history` / S-11) Saver attaches an optional message to every time-stamped action | S-11       | FR-018, MS-04       | proposed |
 
 ## Streams
@@ -491,7 +491,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   be dropped before the merge to `main` (`context/foundation/migrations-and-data.md`). The archived `goals-with-balances` and `delete-empty-goal` records keep describing the home-page
   goal form and stay unchanged. (Goal creation lives on its own page; S-15 turns it into the shared
   Add goal/place page.)
-- **Status:** in-progress
+- **Status:** done
 
 ### S-12: Saver attaches a message to every ledger entry
 
@@ -619,3 +619,4 @@ PRD non-goal means revising the PRD first.
 - **S-13: Saver closes a goal whose balance is zero; the goal leaves the active list, accepts no new entries, and its transactions stay on record.** — Archived 2026-11-30 → `context/archive/2026-11-30-close-goal-instead-of-delete/`. Lesson: —.
 - **S-07: Saver keeps a list of places; every deposit (including a starting amount) and withdrawal names one, every entry carries a saver-entered date and time, and a withdrawal is capped by the goal's balance in that place. Interest and fees are recorded against one active place and split only across the goals holding money there, in proportion to each goal's balance in that place. Saver can check the min and max of money deposited on any day at any current and past place. (Absorbs the former S-14, folded in on 2026-12-02.)** — Archived 2026-12-10 → `context/archive/2026-11-30-add-place-and-time-where-money-is-deposited/`. Lesson: —.
 - **S-15: Every action that stamps a date and time takes one typed by the saver in Polish local time, and a blank is refused on the field (deposits, withdrawals, interest, fees, goal and place creation, goal closing, place retiring and reactivating). A goal is created with a name and a creation time and starts at zero; its entries and its closing are never dated before it. Places are added on the same page with their own creation time and retired or reactivated on confirmation pages that require a time. The Places deposit lookup shows, per place on a date, its largest balance, its status as of that date and, for today, its current balance, with an All / Active / Inactive switch.** — Archived 2026-12-11 → `context/archive/2026-12-10-user-defined-refactoring/`. Lesson: —.
+- **S-11: Saver reads the account history across every action (money changes, goal and place actions) on a filtered History page with end-of-day summaries and a JSON download, and attaches an optional message to every time-stamped action (folds in S-12).** — Archived 2026-12-17 → `context/archive/2026-12-14-goal-transaction-history/`. Lesson: —.
