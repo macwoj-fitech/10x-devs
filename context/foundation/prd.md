@@ -143,10 +143,12 @@ dozen).
 - FR-008: Saver can see the current balance of every goal and the total across all goals. Priority: must-have
   > Socrates: Counter-arguments considered (the total invites a reconciliation the app
   > can't perform; a total exceeds "extremely simple"). Resolution: stands as written.
-- FR-009: Saver can see a goal's transactions in chronological order. Priority: must-have
+- FR-009: Saver can open a History page that shows the account's history across every action — money changes (deposit, withdrawal, interest, fee), goal actions (opening, closing) and place actions (opening, retiring, reactivating) — and filter it by places, goals, a date range and three action categories (place actions, goal actions, money changes; at least one must be ticked). The places filter is All, All active, All retired, Select active or Select retired, and the goals filter is All, All open, All closed, Select open or Select closed; a "Select" mode names exactly one place or goal. The filters are independent axes: goal actions follow only the goals filter, place actions only the places filter, and money changes follow both, so a goal's opening is never hidden by a place filter. Status modes use the status now. The dates are inclusive Polish-local days. The history is grouped by day, days newest first, and lines inside a day latest first; lines of the same minute are ordered by the order they were recorded, the later recorded on top. An interest or fee appears once per receiving goal with that goal's share and the entry's one message; under a goal filter only that goal's line appears. Only days with at least one shown line are listed. Priority: must-have
   > Socrates: Counter-arguments considered (interest splits make per-goal history noisy;
   > history is a report by another name; account-wide would be the more useful axis).
-  > Resolution: stands as written.
+  > Resolution: stands as written for the noise and the report objection; revised 2026-12-17 to the
+  > account-wide axis the last objection asked for. The per-goal transaction list is replaced by one History
+  > page over every action, because the saver wants goal and place actions in the same order as the money.
 
   > Dropped after Socrates: the requirement that a saver create at least one goal before
   > using the product. It doesn't remove the zero-goal empty state — closing a goal can
@@ -179,7 +181,7 @@ dozen).
   > is never clamped to what a goal holds.
 
 ### Places and times
-- FR-014: Every date and time the product stamps on an action — a deposit, a withdrawal, an interest or fee entry, a goal's creation and closing, a place's creation, retiring and reactivating — is typed by the saver in Polish local time (Europe/Warsaw). No such time is ever defaulted or prefilled: a blank time is refused with a message on the field, and the only comparison with server time is that a typed time cannot be in the future. Priority: must-have
+- FR-014: Every date and time the product stamps on an action — a deposit, a withdrawal, an interest or fee entry, a goal's creation and closing, a place's creation, retiring and reactivating — is typed by the saver in Polish local time (Europe/Warsaw). No such time is ever defaulted or prefilled: a blank time is refused with a message on the field, and the only comparison with server time is that a typed time cannot be in the future. A refused time is never a bare "no": the error names the time that would be accepted (taken from the binding, that is the latest, bound; a future time names the current time, a future lookup date names today). Within one place a deposit and a withdrawal also cannot share a minute, so the mixed-kind order never depends on which was recorded first. Priority: must-have
   > Socrates: Counter-argument considered: "blank = now is a convenience the saver will miss on
   > every deposit made the same minute." Resolution: kept as required. A defaulted time silently
   > decides where an entry falls among the bounds below, and a saver who types the time sees why an
@@ -192,11 +194,20 @@ dozen).
   > Socrates: Counter-argument considered: "a retired flag is enough; a log is more than the
   > product needs." Resolution: kept as a log. The lookup (FR-017) reports a place's status as of a
   > chosen date, which a single flag cannot answer once a place has been retired and reactivated.
-- FR-017: Saver can open a Places deposit lookup for a date (Polish time, not in the future, today by default) and see each place that existed on that date with its largest balance that day, its status (Active or Inactive) as of that date and, for today only, its current balance with Retire or Reactivate. A switch narrows the rows to All, Active or Inactive places, by status as of the selected date. The largest balance is the highest running balance of the place across that day's entries, counting the balance carried in from before the day. Priority: must-have
+- FR-017: Saver can open a Places deposit lookup for a date (Polish time, not in the future, today by default) and see each place that existed on that date with its status (Active or Inactive) as of that date and one balance column picked by the date: for a past date its largest balance that day, and for today its current balance together with Retire or Reactivate (today's largest balance is only final the next day). A status drop-down next to the date narrows the rows to All, Active or Inactive places, by status as of the selected date. The largest balance is the highest running balance of the place across that day's entries, counting the balance carried in from before the day; a place with no entry on the chosen day shows the balance it carried in (0.00 when it held nothing), not a dash. Priority: must-have
   > Socrates: Counter-argument considered: "the earlier minimum and maximum single deposit per
   > place is the more natural question." Resolution: replaced on 2026-12-10. The largest balance the
   > place held on the day answers what the saver actually wants to know — how much sat at that place —
-  > and counts interest, fees and withdrawals as well as deposits.
+  > and counts interest, fees and withdrawals as well as deposits. Revised 2026-12-17: the lookup shows one
+  > balance column picked by the date, and the All / Active / Inactive link row became a drop-down.
+
+### History and messages
+- FR-018: Every action that stamps a time (FR-014) carries an optional message of at most 200 characters, typed next to the time, like a bank transfer title. The message is shown on the action's History line and in the download. An interest or fee entry has one message, shown on each of its per-goal lines. Messages are free text and never reach the split arithmetic. Priority: must-have
+  > Folded in from the roadmap item S-12 (`transaction-message`) on 2026-12-17: optional, 200 characters, one
+  > message per interest or fee entry.
+- FR-019: Each day of the History (FR-009) ends with two end-of-day summaries that ignore the three category boxes. The **Goals summary** for day D lists the filtered goals created before the end of D and not closed before the start of D (a goal closed on D is included). Under each goal it lists every shown place where the goal's balance at the end of D is not zero, or where the goal had a money change on D, so the day a balance drops to 0.00 the place still shows as 0.00 and from the next day it is gone. When several places are shown (All, All active, All retired) a `Total` line, the sum of the shown place lines, follows (a goal with no place line shows only `Total: 0.00`); when one place is selected there is no `Total` and goals with no line for that place are left out. The **Places summary** for day D lists the filtered places opened before the end of D that are active at the end of D or had a status change on D (a place retired on D is included), each with the sum of the filtered goals' balances in it at the end of D. With one goal selected, places where that goal has a zero balance and no change on D are left out; a `Total` line follows unless one place is selected. Priority: must-have
+- FR-020: The History filter has an option "Include earlier history of active places", unticked by default, that applies only to All active and Select active. Unticked, each active place shows only the lines from its latest opening or reactivation on, and the Goals and Places summaries count that place on day D only when D ends after that time; ticked, an active place shows its whole history. The option is greyed out and ignored for All, All retired and Select retired, which keep the status now and the full history, and it does not count as one of the three category boxes. A place retired now is never shown under an active mode, and a place active now is never shown under a retired mode, whatever the option. Priority: must-have
+- FR-021: Saver can download the filtered History as a JSON file with the same data and order as the page. The file is an attachment named `<username>-history-<dd-mm-yyyy>.json` (today's Polish date), a list of days keyed by `dd-mm-yyyy` holding the lines keyed by `hh-mm` (money change, goal action or place action, with its goal, place, action, amount and message) followed by the Goals and Places summaries. Amounts are exact two-decimal values, never floats. Priority: must-have
 
 ## Non-Functional Requirements
 
@@ -251,13 +262,18 @@ Every action that stamps a time — an entry, a goal's creation or closing, a pl
 reactivating — takes a time the saver types in Polish local time. None is defaulted, and a blank is refused.
 A time is never in the future. Back-dating is bounded by what the action changes, and every bound is strict:
 the time must be at least one minute later than the bound, so two actions in one scope never share a minute.
-Entries of unrelated scopes can share a minute; they read back in the order they were entered (`Transaction.id`).
+Entries of unrelated scopes can share a minute; they read back in the order they were entered (`Entry.id`, then
+`Transaction.id`). Every error names the time that would be accepted: the latest of the bounds that apply to the
+action (not merely the first one that fails), and for a future time the current time.
 
 - A goal's creation time bounds everything for that goal: no entry for it and not its closing can be
   dated at or before it (cut to the minute).
 - A deposit or withdrawal changes one goal in one place. Its time must be later than that goal's latest
   entry in that place, and later than the latest interest or fee in that place (those reshaped every goal
-  there). Other goals in the same place, and the same goal in other places, are not constrained by it.
+  there). Other goals in the same place, and the same goal in other places, are not constrained by it, with
+  one exception: within one place a deposit and a withdrawal never share a minute, whichever goals they belong
+  to and whichever was recorded first, because their order would otherwise change the place's largest balance
+  for the day. Two deposits, or two withdrawals, in one place can still share a minute.
 - An interest or fee changes a place as a whole. Its time must be later than the latest entry of any
   goal, of any kind, in that place. Once one exists, nothing at that place can be dated before it; other
   places are unaffected.
@@ -267,7 +283,6 @@ Entries of unrelated scopes can share a minute; they read back in the order they
 - A goal's closing time must be later than its latest entry.
 
 Closed goals count toward these bounds. No interest or fee split can therefore be invalidated by a later
-back-dated entry: every goal's balance at the time of a place-wide entry equals the balance it was split on. No interest or fee split can therefore be invalidated by a later
 back-dated entry: every goal's balance at the time of a place-wide entry equals the balance it was split on.
 
 ## Access Control
@@ -315,13 +330,13 @@ the account unrecoverable; the only remedy is deletion by the admin and re-creat
 - **No unbounded back-dating** — the saver types every entry time (no default), but it is never in the
   future and never at or before the goal's creation time. A deposit or withdrawal must be later than the
   latest entry of the same goal in the same place, and than the latest interest or fee in that place; an
-  interest or fee must be later than the latest entry of any goal in its place; no entry can be at or before
+  interest or fee must be later than the latest entry of any goal in its place; a deposit and a withdrawal in one place never share a minute; no entry can be at or before
   its place's latest opening or reactivation; a place is retired or reactivated only later than its last
   status change (and a retiring only after its latest entry); a goal is closed only later than its latest
   entry. A late entry therefore cannot retroactively change a past split, while other goals and other
   places stay open to back-dated entries.
-- **No charts, summaries, reports or exports** — the interface shows goal balances, the
-  total, and a plain chronological history.
+- **No charts** — the interface shows goal balances, the total, and the History with its end-of-day
+  summaries (FR-019) and JSON download (FR-021); there are no graphs, and no other report or export format.
 - **No email of any kind** — no verification, no recovery, no notifications; consistent
   with the absence of a password-reset path.
 - **No interest computed from a rate** — the saver types the amount the bank actually
@@ -340,7 +355,7 @@ the account unrecoverable; the only remedy is deletion by the admin and re-creat
 1. **Is the admin role larger than the product needs?** — Resolved during shaping: yes,
    and accepted. The admin creates every account (and therefore knows each saver's
    initial password), can enumerate usernames, and can irreversibly destroy any
-   account's history with no export and no undo. Two things bound it: the saver can
+   account's history with no undo (the saver's own History download, FR-021, is the only export). Two things bound it: the saver can
    change their own password, and the admin has no reset path to re-take it. This is
    acceptable because the multi-user deployment is a learning project / demo holding
    mocked data; the intended real-world use has no accounts and no admin at all. Owner:

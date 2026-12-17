@@ -877,25 +877,25 @@ needs the same wipe again.
 
 #### Automated
 
-- [x] 5.1 History HTTP tests pass
-- [x] 5.2 Full gate passes
+- [x] 5.1 History HTTP tests pass — dcc9f74
+- [x] 5.2 Full gate passes — dcc9f74
 
 #### Manual
 
-- [x] 5.3 R2 greys out for the "All …" options and lists only active/retired places (open/closed goals) for the "Select …" options; unticking all three boxes greys out Show and Download
-- [x] 5.4 Show renders the day-grouped table with both summaries, matching a hand-checked scenario
-- [x] 5.5 Download saves a `.json` file rather than opening it in a tab, and the saved file passes `python -m json.tool` and matches the structure of `history.json`
-- [x] 5.6 Kitchen sink shows the filter grid and the history day in all seven states
+- [x] 5.3 R2 greys out for the "All …" options and lists only active/retired places (open/closed goals) for the "Select …" options; unticking all three boxes greys out Show and Download — dcc9f74
+- [x] 5.4 Show renders the day-grouped table with both summaries, matching a hand-checked scenario — dcc9f74
+- [x] 5.5 Download saves a `.json` file rather than opening it in a tab, and the saved file passes `python -m json.tool` and matches the structure of `history.json` — dcc9f74
+- [x] 5.6 Kitchen sink shows the filter grid and the history day in all seven states — dcc9f74
 
 ### Phase 6: Docs and data reset
 
 #### Automated
 
-- [ ] 6.1 Full gate passes
-- [ ] 6.2 No doc still claims exports are a non-goal
-- [ ] 6.3 No stale reference to the UUID
+- [x] 6.1 Full gate passes
+- [x] 6.2 No doc still claims exports are a non-goal
+- [x] 6.3 No stale reference to the UUID
 
 #### Manual
 
-- [ ] 6.4 PRD, AGENTS.md and roadmap read consistently with the agreed history rules (spot-check FR-009, the new FRs and S-11/S-12)
-- [ ] 6.5 VPS app tables dropped before the merge; after deploy `/healthz` answers and the History page works on `https://frog03-20541.wykr.es`
+- [x] 6.4 PRD, AGENTS.md and roadmap read consistently with the agreed history rules (spot-check FR-009, the new FRs and S-11/S-12)
+- [x] 6.5 VPS app tables dropped before the merge

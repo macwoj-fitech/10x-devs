@@ -27,21 +27,31 @@ One Django project (`money_allocation/`) and one app (`ledger/`). Money logic li
 `DJANGO_ADMIN_USERNAME`. `manage.py` commands never import `wsgi.py`, which is why `migrate` can still repair the drift.
 
 **`ledger/` layers:** `models.py` → services → `forms.py` → `views.py` → templates/static.
-- Models: `Goal`, `Place`, `PlaceStatusEvent` (append-only status log), `Transaction`. All FKs are `PROTECT`.
-  `Transaction.amount_minor` is signed and a DB `CheckConstraint` ties its sign to `kind`.
+- Models: `Goal`, `Place`, `Entry` (the journal), `PlaceStatusEvent` (append-only status log), `Transaction`. All FKs
+  are `PROTECT`. `Entry` is one row per saver action (deposit, withdrawal, interest, fee, goal opened/closed,
+  place opened/retired/reactivated) with the typed time and an optional message of at most 200 characters; a
+  `CheckConstraint` ties its `goal` / `place` nullability to `kind`. `Transaction` and `PlaceStatusEvent` are detail
+  rows that point at their `Entry`. `Transaction.amount_minor` is signed and a DB `CheckConstraint` ties its sign
+  to `kind`.
 - Services: `goals.py` (`create_goal`, `apply_movements`, `apply_interest`, `apply_fee`, `close_goal`),
   `places.py` (create/retire/reactivate plus read helpers), `money.py` (pure integer split functions, held to
   mypy `disallow_untyped_defs`; new money arithmetic goes here), `accounts.py` (`delete_saver_account`).
+  Every writer takes a `message=''` keyword and creates its `Entry` inside its `atomic()` block, after validation
+  and before the detail rows.
+- `history.py` is the pure read model behind the History page and the JSON download: `build_history(saver,
+  HistoryFilter)` returns days of lines plus end-of-day Goals / Places summaries, and `history_json(days)` writes
+  the same days in the `history.json` shape. Page and file both render from that one structure.
 - Views are class-based and all go through `access.SaverRequiredMixin` (anonymous → login, the protected admin → 403,
-  responses never cached). Services raise typed exceptions (`EntryTimeTooEarly`, `MovementRejected`,
+  responses never cached). Services raise typed exceptions (`EntryTimeTooEarly`, `EntryTimeTaken`, `MovementRejected`,
   `InterestRejected`, `FeeRejected`, `PlaceNotEmpty`, ...) and views turn them into form errors.
 
 **Balances are never stored.** Always derive them with `Sum('amount_minor')` over `Transaction`. The rows of one
-interest or fee entry share an `entry_id`. Read history as `(occurred_at, id)`.
+interest or fee entry share one `Transaction.entry` (an `Entry` of kind interest/fee). Read history as
+`(occurred_at, Entry.id)`, then `Transaction.id`: an `Entry` id equals the recording order across all kinds.
 
 **Write protocol (easy to break).** Every writer runs: `transaction.atomic()` → `checked_entry_time()` (locks the
 saver row first, then enforces the strict per-goal / per-place time bounds) → lock goals in pk order → lock the
-place → validate → `bulk_create`. Keep this lock order in any new writer; the saver-row lock is what makes the
+place → validate → create the `Entry` → `bulk_create` the detail rows. Keep this lock order in any new writer; the saver-row lock is what makes the
 later reads safe under REPEATABLE-READ, and the consistent order is what avoids deadlocks.
 
 **Time.** The saver types Polish local time (`goals.ENTRY_TIME_ZONE`, Europe/Warsaw); it is stored as UTC
@@ -53,7 +63,7 @@ wires its guards (`post_migrate` sync, `pre_save` / `pre_delete`). `admin.py` ro
 
 ## Migrations and tests
 
-- While DATA STATUS in AGENTS.md is DISPOSABLE the whole history is the single `0001_ledger_schema`. Read
+- While DATA STATUS in AGENTS.md is DISPOSABLE the whole history is the single `0001_ledger_journal_schema`. Read
   `context/foundation/migrations-and-data.md` before writing or deploying a migration.
 - Because entries in one scope must be at least a minute apart, tests should use the helpers in
   `ledger/tests/support.py` (`next_minute()`, `make_place`, `create_goal`, `time_fields`) instead of

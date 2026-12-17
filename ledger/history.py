@@ -200,7 +200,7 @@ def build_history(saver: AbstractBaseUser, history_filter: HistoryFilter) -> lis
             if not in_current_period(row.place_id, row.occurred_at):
                 continue
             keyed.append((
-                (row.occurred_at, row.entry_id, row.pk),
+                (row.occurred_at, row.entry.pk, row.pk),
                 HistoryLine(
                     occurred_at=row.occurred_at,
                     category='Money change',
