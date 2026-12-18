@@ -1,9 +1,9 @@
 ---
 change_id: form-input-helpers
 title: Form input helpers: withdrawal limit hint, time-input typing, double-submit guard
-status: new
+status: preparing
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 archived_at: null
 ---
 
