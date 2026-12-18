@@ -584,6 +584,15 @@ PRD non-goal means revising the PRD first.
 - **Mobile-optimized interface** — Why parked: PRD §Non-Goals; the quality target is mainstream
   desktop browsers only.  
 - **Permanent deletion of closed goals** Why Parked: PRD §Non-Goals, exceeds the MVP list of features
+- **"Help" button on the History page** — Why parked: the drop-downs say "now" in their option names
+  (`form-input-helpers`, 2026-12-18), but the full explanation needs more room than a filter label. When picked up, a
+  Help button opens an explanation of the filters and summaries. It would hold the intro sentence on what
+  "status now" means and what it costs: a goal closed today or a place retired today is left out of earlier days too,
+  so balances there can be lower than what the bank held. It would also hold worked examples, such as `All open`
+  showing place A at 202.00 where the bank held 505.00. Source: `context/foundation/history-summaries.md`.
+- **The History download records its filter** — Why parked: `history.json` does not say which filter produced it,
+  so a reader can mistake an `All open` place amount for the bank's balance. Picking it up changes the file format
+  (FR-021), for example a leading entry listing the filter, so it needs its own decision.
 **=========vvv========= Very unlikely to implement (unlike the three above) =========vvv=========**
 
 - **Purpose-built admin console, replacing Django's built-in admin site** — Why parked: F-02 decided

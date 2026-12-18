@@ -97,13 +97,26 @@ New rules as agreed (to be written into `history-summaries.md`, PRD FR-019 and t
 
 ## What Changes for /10x-plan
 
-The slice is no longer only form helpers. The plan should carry three independent tracks:
+The slice is no longer only form helpers. The plan should carry four independent tracks:
 
 1. The original JS form helpers.
 2. The History summary rule change: `ledger/history.py` `build_history` (goal-row and total logic) and
    `views.history_day_context`; tests `ledger/tests/test_history.py` (~68 Total/summary assertions, e.g. lines
    387–534, 643–681, 814–844) and `test_history_http.py`; PRD FR-019; `history-summaries.md` §2, §3, §6, §7.
 3. Docs: roadmap S-12 `done` (folded into S-11) and a new S-16 row for this slice, plus `change.md` title and notes.
+4. **Say "status now" where the choice is made** (agreed 2026-12-18). The status filters judge goals and places by
+   their status today, on every day shown. So a goal closed today or a place retired today is left out of earlier
+   days too, and balances there can be lower than what the bank held. Example: under `All open`, a goal closed on
+   10-01 vanishes from 05-01, and place A shows 202.00 where the bank held 505.00. Under `All active`, the same
+   happens for a place retired now. Scope:
+   - The History drop-down options say "now", no brackets: `All open now`, `All closed now`, `Select open now`,
+     `Select closed now`, `All active now`, `All retired now`, `Select active now`, `Select retired now`. `All`
+     stays plain. Labels live in `PLACE_MODE_CHOICES` / `GOAL_MODE_CHOICES` (`ledger/forms.py:319-328`). The mode
+     values do not change, so URLs keep working.
+   - `history-summaries.md` §4 states the rule once, for goals **and** places, with the bank-mismatch example. The
+     goal-only parenthesis in §3 goes. PRD FR-019 / FR-020 get the same wording.
+   - Out of scope: the page intro sentence stays as it is. A longer explanation and a filter record in the download
+     are parked in the roadmap ("Help" button on History; download records its filter).
 
 Decide in planning whether S-16 joins milestone M-1, which would reopen its "every S-NN done" condition.
 
@@ -116,7 +129,8 @@ Decide in planning whether S-16 joins milestone M-1, which would reopen its "eve
 3. **Remove or narrow "Include earlier history of active places" (§5, FR-020).** It is the only time cut that
    depends on mode and place. It is the only way to get a day with both summaries empty. `Date from` covers most
    of its use.
-4. **State "status now" once**, including its cost: under `All open`, place values leave out goals closed now.
+4. **State "status now" once**, including its cost: under `All open`, place values leave out goals closed now, and
+   under `All active` goal and place totals leave out places retired now. Adopted as track 4 above.
 5. Fix the dead link to the example `history.json` in `history-summaries.md` (the file is not in the repo).
 
 ## References
