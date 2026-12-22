@@ -1,10 +1,10 @@
 ---
 change_id: form-input-helpers
 title: Form input helpers and History summary rules (S-16)
-status: impl_reviewed
+status: archived
 created: 2026-12-17
 updated: 2026-12-22
-archived_at: null
+archived_at: 2026-12-22T16:27:39Z
 ---
 
 ## Notes
