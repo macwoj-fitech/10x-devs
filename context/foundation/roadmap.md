@@ -3,13 +3,13 @@ project: "10x money allocation"
 version: 1
 status: draft
 created: 2026-09-29
-updated: 2026-12-17
+updated: 2026-12-22
 prd_version: 1
 main_goal: speed
 top_blocker: capacity
 milestone_id: first-usable-ledger
 milestone_seq: 1
-milestone_status: open
+milestone_status: done
 ---
 
 # Roadmap: 10x money allocation
@@ -22,7 +22,7 @@ milestone_status: open
 
 ## Milestone
 
-**M-1: First usable ledger** (`first-usable-ledger`) — Status: open
+**M-1: First usable ledger** (`first-usable-ledger`) — Status: done
 
 - **Intent:** A saver handed credentials by the admin can run the entire spreadsheet-replacement
   loop on the live server — sign in, name goals, move money in and out, and record the bank's
@@ -35,7 +35,9 @@ milestone_status: open
   delivery-automation anchor below; the user's 2026-11-26 description, the source of MS-02 to
   MS-05 below.
 - **Done when:** every `F-NN` and `S-NN` below is `done`, and the PRD's primary Success Criterion
-  runs end-to-end against `https://frog03-20541.wykr.es` in one session.
+  runs end-to-end against `https://frog03-20541.wykr.es` in one session. S-16 joined the milestone on
+  2026-12-22. Closed 2026-12-22 on the saver's confirmation that the product already runs end to end on the live
+  server; S-16 was archived but not yet merged to `main` at that moment.
 - **Scope anchors:** FR-001 through FR-021 (all must-have) and US-01, plus anchors distilled
   from the deployment sources and the 2026-11-26 description:
   - MS-01: Promote the validated manual SSH deploy to an automated deploy on merge to `main`,
@@ -102,7 +104,8 @@ milestone matters if it does not work.
 | S-07 | `add-place-and-time-where-money-is-deposited` | Saver manages places, deposits and withdraws per place with a saver-entered deposit and withdrawal time, records interest or a fee against one place, and checks the min and max deposited per place on a date | S-06, S-13 | FR-010 to FR-013, MS-02, MS-05 | done |
 | S-15 | `user-defined-refactoring`         | Saver types every entry time (none is defaulted), creates goals and places with a typed creation time, retires and reactivates places on confirmation pages, and checks each place's largest balance and status on a date with an All / Active / Inactive switch | S-07 | FR-006, FR-007, FR-010 to FR-017, MS-02, MS-06 | done |
 | S-11 | `goal-transaction-history`         | Saver reads the account history across every action (money changes, goal and place actions) on a filtered History page with end-of-day summaries and a JSON download, and attaches an optional message to every time-stamped action (folds in S-12) | S-15 | FR-009, FR-014, FR-017 to FR-021, MS-03, MS-04 | done |
-| S-12 | `transaction-message`              | (folded into `goal-transaction-history` / S-11) Saver attaches an optional message to every time-stamped action | S-11       | FR-018, MS-04       | proposed |
+| S-12 | `transaction-message`              | (folded into `goal-transaction-history` / S-11) Saver attaches an optional message to every time-stamped action | S-11       | FR-018, MS-04       | done |
+| S-16 | `form-input-helpers`               | Saver sees "now" in the History status filters (the option that narrowed an active place's earlier history is gone), reads History summaries that list a place row or a Total only when there is something to list and show a `—` / `0.00` placeholder for an open goal with no money, sees the amount available for a withdrawal or fee on Record money change, has date/time parts advance on their own, and cannot submit a POST form twice by clicking again | S-11 | FR-019, FR-020 (removed), FR-021 | done |
 
 ## Streams
 
@@ -113,7 +116,7 @@ the dependency graph below; this table is the proposed reading order across para
 | ------ | --------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | A      | Identity & access                 | `F-02` → `S-01` → `S-02` → `S-09`                  | The only path to a real saver account, so it gates Stream B. `S-09` also waits on `S-04` from Stream B.            |
 | B      | Ledger core & the proportional split | `F-01` → `S-03` → `S-04` → `S-05` → `S-06`      | Holds the north star. `F-01` can start immediately, in parallel with all of Stream A; `S-03` joins after `S-02`.   |
-| C      | Places, history & messages        | `S-07` → `S-15` → `S-11` (with `S-12` folded in)   | Joins Stream D at `S-13` (closing comes first). `S-07` also re-scopes the delivered split from Stream B to a place (it absorbed the former `S-14`). `S-15` reshapes what `S-07` delivered (typed times, goal/place creation, place status pages, lookup) and is delivered. `S-11` (`goal-transaction-history`) is the only item open and also delivers the messages of `S-12`, which was folded into it on 2026-12-17. The slices edit the home view and entry forms, so they run in this order, not in parallel. |
+| C      | Places, history & messages        | `S-07` → `S-15` → `S-11` → `S-16` (with `S-12` folded into `S-11`) | Joins Stream D at `S-13` (closing comes first). `S-07` also re-scopes the delivered split from Stream B to a place (it absorbed the former `S-14`). `S-15` reshapes what `S-07` delivered (typed times, goal/place creation, place status pages, lookup) and is delivered. `S-11` (`goal-transaction-history`) is delivered and also delivered the messages of `S-12`, which was folded into it on 2026-12-17. `S-16` (`form-input-helpers`) is delivered: the sibling of `S-11` that edits its History code and the money forms. The slices edit the home view and entry forms, so they run in this order, not in parallel. |
 | D      | Goal cleanup & closing            | `S-08` → `S-13`                                    | `S-08` branches off `S-03` and is delivered; `S-13` turns its delete into a close. The smallest slice left, and `S-07` waits on it. |
 | E      | Delivery automation               | `S-10`                                             | Branches off `F-01`'s CI gate; touches no ledger code, so it never contends with Streams B–D.                       |
 
@@ -480,8 +483,9 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
     (`Entry.id`, then `Transaction.id`). Decided in planning: the typed time is the sort key and the
     recording order breaks ties, which needs one `Entry` journal across all kinds of action.
   - "Present and past" covers closed goals and retired places: the goal and place filters offer All, All
-    active/open, All retired/closed and Select modes by the status now. The option "Include earlier history of
-    active places" narrows an active place's lines to its latest opening or reactivation.
+    active/open, All retired/closed and Select modes by the status now. S-11 also shipped an option that narrowed
+    an active place's lines to its latest opening or reactivation; S-16 removed it, so an active place always
+    shows its whole history.
 - **Risk:** Hangs off S-07 (through S-15, which settles the typed times and goal creation time the history
   orders by) because closed goals and place data only exist after it, and history of a
   closed goal is the reason closing replaced deletion. Expect the all-goals view to read noisier than
@@ -512,7 +516,30 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
   entry form, including the interest and fee forms S-07 reshapes, and was folded into S-11 so the message
   and the history that shows it land in one change. Messages are free text in a ledger whose other columns
   are integers, so they must never reach the split arithmetic.
-- **Status:** proposed
+- **Status:** done
+
+### S-16: Saver reads clearer History filters and summaries and gets help typing amounts and times
+
+- **Outcome:** The History status filters say "now" (`All open now`, `Select retired now`, and so on) and the
+  option that narrowed an active place's earlier history is removed. History summaries list a place row or a
+  `Total` only when there is something to list; under `Show places: All` an open goal with no money shows one
+  `—` / `0.00` placeholder row. Record money change shows the amount available for a withdrawal
+  or fee. The date/time parts advance on their own once full, and a second click on a POST form's button does
+  nothing.
+- **Change ID:** `form-input-helpers`
+- **PRD refs:** FR-019, FR-020 (removed), FR-021
+- **Prerequisites:** S-11
+- **Parallel with:** —
+- **Blockers:** —
+- **Unknowns:** resolved in planning; none block.
+- **Risk:** Rewrites rules that S-11 shipped, so there are visible consequences: a zero-balance goal on its closing
+  day with no change drops out of the Goals summary (its close line still shows). Under `All` an open goal with no
+  money shows one `—` / `0.00` placeholder row instead of `Total: 0.00`; under every other place mode such a goal
+  is left out. Under `All retired` goals with money only in active places disappear. A place is listed in the
+  Places summary by whether it exists on that day, not by what it holds. With one goal selected, a place opened that
+  day now shows at `0.00`. Removing the earlier-history option leaves the whole history of an active place visible.
+  About 68 summary assertions in the History tests are rewritten, so the tests must change with the rules.
+- **Status:** done
 
 ## Backlog Handoff
 
@@ -531,9 +558,10 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 | S-10       | `auto-deploy-on-merge`              | Auto-deploy to FROG on merge to main, gated on CI                   | no                    | Waits on F-01; operator-facing, traces to MS-01       |
 | S-13       | `close-goal-instead-of-delete`      | Close a zero-balance goal instead of deleting it; keep its transactions | yes               | Run `/10x-plan close-goal-instead-of-delete`; replaces S-08's delete |
 | S-07       | `add-place-and-time-where-money-is-deposited` | Places, placed deposits/withdrawals, saver-supplied deposit and withdrawal time, place-scoped interest and fee, per-date min/max lookup (absorbs former S-14) | no | Waits on S-06 and S-13; planned (6 phases); resets existing data incl. saver accounts |
-| S-15       | `user-defined-refactoring`          | Typed times everywhere, goal creation time, place status pages, Places deposit lookup | yes   | Planned (6 phases); in progress, the only open item; Phases 1–5 built, Phase 6 is docs, the migration reset and verification |
-| S-11       | `goal-transaction-history`          | Account history page with filters, day summaries and JSON download, plus an optional message on every action | yes | Planned (6 phases); all phases built and reviewed, the merge and the VPS deploy are still open; also delivers S-12 |
-| S-12       | `transaction-message`               | (Folded into S-11) Optional message on every time-stamped action    | no                    | Folded into `goal-transaction-history`; FR-018 exists; no separate change |
+| S-15       | `user-defined-refactoring`          | Typed times everywhere, goal creation time, place status pages, Places deposit lookup | yes   | Planned (6 phases); delivered and archived |
+| S-11       | `goal-transaction-history`          | Account history page with filters, day summaries and JSON download, plus an optional message on every action | yes | Planned (6 phases); delivered and merged (PR #1); also delivered S-12 |
+| S-12       | `transaction-message`               | (Folded into S-11) Optional message on every time-stamped action    | no                    | Folded into `goal-transaction-history` and delivered by it; FR-018 exists; no separate change |
+| S-16       | `form-input-helpers`                | History "now" labels, summary rules and form input helpers          | no                    | Planned (6 phases); delivered and archived; follows S-11 and edits its History code and the money forms |
 
 ## Open Roadmap Questions
 
@@ -584,14 +612,48 @@ PRD non-goal means revising the PRD first.
 - **Mobile-optimized interface** — Why parked: PRD §Non-Goals; the quality target is mainstream
   desktop browsers only.  
 - **Permanent deletion of closed goals** Why Parked: PRD §Non-Goals, exceeds the MVP list of features
+- **Permanent deletion of retired places** Why Parked: exceeds the MVP list of features
+- **"Help" button on the History page** — Why parked: the drop-downs say "now" in their option names
+  (`form-input-helpers`, 2026-12-18), but the full explanation needs more room than a filter label. When picked up, a
+  Help button opens an explanation of the filters and summaries. It would hold the intro sentence on what
+  "status now" means and what it costs: a goal closed today or a place retired today is left out of earlier days too,
+  so balances there can be lower than what the bank held. It would also hold worked examples, such as `All open`
+  showing place A at 202.00 where the bank held 505.00. Source: `context/foundation/history-summaries.md`.
+- **The History download records its filter** — Why parked: `history.json` does not say which filter produced it,
+  so a reader can mistake an `All open` place amount for the bank's balance. Picking it up changes the file format
+  (FR-021), for example a leading entry listing the filter, so it needs its own decision.
+- **Language switch, English ⇄ Polish** — Why parked: asked for on 2026-12-22 while framing `form-input-helpers`, then
+  moved out because it is the largest piece of work in that slice (it touches every template, form label, service
+  error message and the tests) and independent of the History and form-helper changes. Wanted: a button in the
+  top-right corner of every page, the login page included, reading "Polski 🇵🇱" while the page is English and
+  "English 🇬🇧" while it is Polish. English stays the default. The saver's answers at framing time:
+  - **In scope:** pages and forms (including the error messages the services raise), plus the History line types,
+    actions and summary names.
+  - **Optional:** the `history.json` keys and values; skip them if they take extra effort (they change the FR-021
+    file format).
+  - **How long the choice lasts:** whatever is easiest to implement; the expectation is that it stays until changed,
+    in that browser, with no per-account setting.
+  - **Out of scope** (my assumption, not asked): the Django admin site, and text the saver typed (goal and place
+    names, messages).
+  - **Facts when it is picked up** (checked 2026-12-22): the PRD has no language requirement, so a new FR is needed.
+    `USE_I18N` is on, but there is no locale middleware, no `locale/` folder and no marked string. `msgfmt` and
+    `xgettext` are not installed locally, so building translation files touches CI and the VPS deploy, or compiled
+    files are committed. `base.html` has no header, so the top bar is new layout. AGENTS.md allows no new
+    JavaScript, so the button must work without a script. The ~155 tests that assert English text keep holding if
+    English stays the default. Do it after the History changes of `form-input-helpers`, so each string is
+    translated once.
+- **Paste splitting for date/time inputs** — Why parked: declined for `form-input-helpers` (S-16) on 2026-12-22,
+  which ships only auto-advance between the parts. Wanted: pasting `dd-mm-yyyy hh:mm` into any part fills every part.
+  The planning notes asked for a lenient parser that splits on any non-digit run and takes exactly 5 numbers (3 for a
+  date-only widget).
+- **Self-service signup** — Why parked: PRD §Non-Goals; the population is closed and known, so an
+  open registration form adds only an abuse surface.
 **=========vvv========= Very unlikely to implement (unlike the three above) =========vvv=========**
 
 - **Purpose-built admin console, replacing Django's built-in admin site** — Why parked: F-02 decided
   to reuse the built-in admin for now, which makes the PRD's "admin never sees saver data" guardrail
   depend on remembering not to register the goal and transaction models. A purpose-built console
   would make that boundary structural instead of a convention.
-- **Self-service signup** — Why parked: PRD §Non-Goals; the population is closed and known, so an
-  open registration form adds only an abuse surface.
 - **Multiple currencies** — Why parked: PRD §Non-Goals; amounts are currency-agnostic minor units.
 - **Editing or deleting past deposits and withdrawals** — Why parked: PRD §Non-Goals; history is
   append-only and a mistake is corrected with a new entry.
@@ -601,7 +663,9 @@ PRD non-goal means revising the PRD first.
 
 ## Milestone History
 
-(Append-only. Empty on the first milestone.)
+(Append-only.)
+
+- **M-1: First usable ledger** (`first-usable-ledger`) — closed 2026-12-22. A saver handed credentials by the admin runs the whole spreadsheet-replacement loop on the live server: sign-in, goals, places, typed-time deposits and withdrawals, per-place interest and fee splits, filtered History with summaries and a JSON download, and form input helpers (17 items, F-01 to S-16).
 
 ## Done
 
@@ -620,3 +684,4 @@ PRD non-goal means revising the PRD first.
 - **S-07: Saver keeps a list of places; every deposit (including a starting amount) and withdrawal names one, every entry carries a saver-entered date and time, and a withdrawal is capped by the goal's balance in that place. Interest and fees are recorded against one active place and split only across the goals holding money there, in proportion to each goal's balance in that place. Saver can check the min and max of money deposited on any day at any current and past place. (Absorbs the former S-14, folded in on 2026-12-02.)** — Archived 2026-12-10 → `context/archive/2026-11-30-add-place-and-time-where-money-is-deposited/`. Lesson: —.
 - **S-15: Every action that stamps a date and time takes one typed by the saver in Polish local time, and a blank is refused on the field (deposits, withdrawals, interest, fees, goal and place creation, goal closing, place retiring and reactivating). A goal is created with a name and a creation time and starts at zero; its entries and its closing are never dated before it. Places are added on the same page with their own creation time and retired or reactivated on confirmation pages that require a time. The Places deposit lookup shows, per place on a date, its largest balance, its status as of that date and, for today, its current balance, with an All / Active / Inactive switch.** — Archived 2026-12-11 → `context/archive/2026-12-10-user-defined-refactoring/`. Lesson: —.
 - **S-11: Saver reads the account history across every action (money changes, goal and place actions) on a filtered History page with end-of-day summaries and a JSON download, and attaches an optional message to every time-stamped action (folds in S-12).** — Archived 2026-12-17 → `context/archive/2026-12-14-goal-transaction-history/`. Lesson: —.
+- **S-16: Saver reads clearer History filters ("now" labels, no earlier-history option) and summaries (a place row or `Total` only when there is something to list, a `—` / `0.00` placeholder for an open goal with no money), sees the amount available for a withdrawal or fee on Record money change, has date/time parts advance on their own, and cannot submit a POST form twice.** — Archived 2026-12-22 → `context/archive/2026-12-17-form-input-helpers/`. Lesson: —.

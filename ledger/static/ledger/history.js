@@ -6,7 +6,6 @@
     return;
   }
 
-  var ACTIVE_PLACE_MODES = ['all_active', 'select_active'];
   var CATEGORY_IDS = ['id_place_actions', 'id_goal_actions', 'id_money_changes'];
 
   function byId(id) {
@@ -75,17 +74,8 @@
     update();
   }
 
-  var placesMode = byId('id_places');
-  var goalsMode = byId('id_goals');
-  wireIdList(placesMode, byId('id_place'));
-  wireIdList(goalsMode, byId('id_goal'));
-
-  var earlier = byId('id_include_earlier_active_history');
-  function updateEarlier() {
-    earlier.disabled = ACTIVE_PLACE_MODES.indexOf(placesMode.value) === -1;
-  }
-  placesMode.addEventListener('change', updateEarlier);
-  updateEarlier();
+  wireIdList(byId('id_places'), byId('id_place'));
+  wireIdList(byId('id_goals'), byId('id_goal'));
 
   var show = byId('history-show');
   var download = byId('history-download');

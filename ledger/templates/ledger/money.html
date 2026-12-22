@@ -3,11 +3,12 @@
 {% block title %}Record money change{% endblock %}
 
 {% block content %}
+{{ limits|json_script:"money-limits" }}
 <h1 class="page-header">Record money change</h1>
 
 <div class="card">
 <h2>Deposit or withdraw <span class="muted">Times are Polish local time.</span></h2>
-<form method="post" action="{% url 'movements' %}" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+<form method="post" action="{% url 'movements' %}" data-limit-form="movements">
   {% csrf_token %}
   {% for error in movements_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
   <table class="data-table form-table">
@@ -30,6 +31,7 @@
         </td>
         <td>
           {{ movements_form.amount }}
+          <span class="muted" data-limit-hint hidden></span>
           {% for error in movements_form.amount.errors %}<span class="error">{{ error }}</span>{% endfor %}
         </td>
       </tr>
@@ -42,7 +44,7 @@
 
 <div class="card">
 <h2>Add interest or fee <span class="muted">Times are Polish local time.</span></h2>
-<form method="post" action="{% url 'entries' %}" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+<form method="post" action="{% url 'entries' %}" data-limit-form="entry">
   {% csrf_token %}
   {% for error in entry_form.non_field_errors %}<div class="error">{{ error }}</div>{% endfor %}
   <table class="data-table form-table">
@@ -61,6 +63,7 @@
         </td>
         <td>
           {{ entry_form.amount }}
+          <span class="muted" data-limit-hint hidden></span>
           {% for error in entry_form.amount.errors %}<span class="error">{{ error }}</span>{% endfor %}
         </td>
       </tr>

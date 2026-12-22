@@ -44,7 +44,7 @@ from ledger.goals import (
     goal_for_closing,
     goals_with_balances,
 )
-from ledger.history import HistoryDay, build_history, history_json
+from ledger.history import NO_PLACE, HistoryDay, build_history, history_json
 from ledger.money import format_minor, to_decimal
 from ledger.places import (
     PlaceNotEmpty,
@@ -53,6 +53,7 @@ from ledger.places import (
     create_place,
     goal_place_balances,
     has_places,
+    money_limits,
     place_for_status_change,
     places_on_date,
     polish_day_bounds,
@@ -96,9 +97,11 @@ def kitchen_sink(request):
              "action": "close", "amount": NOT_APPLICABLE, "message": ""},
         ],
         "goal_rows": [
-            {"goal": "Holiday", "place": "Bank", "amount": "1105.00"},
-            {"goal": "", "place": "Total", "amount": "1105.00", "is_total": True},
-            {"goal": "Car", "place": "Total", "amount": "0.00", "is_total": True},
+            {"goal": "Holiday", "place": "Bank", "amount": "1105.00", "is_goal_start": True},
+            {"goal": "", "place": "Cash", "amount": "345.00"},
+            {"goal": "", "place": "Total", "amount": "1450.00", "is_total": True},
+            {"goal": "Car", "place": "Bank", "amount": "0.00", "is_goal_start": True},
+            {"goal": "Trip", "place": NOT_APPLICABLE, "amount": "0.00", "is_goal_start": True},
         ],
         "place_rows": [
             {"place": "Bank", "amount": "1105.00"},
@@ -114,18 +117,20 @@ NO_GOALS_NOTICE = "Create a goal before recording money changes."
 NO_PLACES_NOTICE = "Add an active place before recording money changes."
 
 
-def money_context(goals, places, *, movements_form=None, entry_form=None) -> dict:
+def money_context(saver, goals, places, *, movements_form=None, entry_form=None) -> dict:
     if movements_form is None:
         movements_form = MovementsForm(goals=goals, places=places)
     return {
         "movements_form": movements_form,
         "entry_form": entry_form if entry_form is not None else EntryForm(places=places),
+        # Display hints only; the writers re-check every limit under lock.
+        "limits": money_limits(saver, goals, places),
     }
 
 
 def _render_money(request, goals, places, *, movements_form=None, entry_form=None):
     context = money_context(
-        goals, places, movements_form=movements_form, entry_form=entry_form,
+        request.user, goals, places, movements_form=movements_form, entry_form=entry_form,
     )
     return render(request, "ledger/money.html", context)
 
@@ -269,7 +274,7 @@ class MoneyChangeView(SaverRequiredMixin, View):
         places = active_places(request.user)
         if not places:
             return _redirect_without_places(request)
-        return render(request, "ledger/money.html", money_context(goals, places))
+        return render(request, "ledger/money.html", money_context(request.user, goals, places))
 
 
 class MovementsView(SaverRequiredMixin, View):
@@ -500,7 +505,8 @@ class PlaceReactivateView(PlaceStatusChangeView):
 
 
 # What a History line shows for a column its action does not have (a goal action has no place).
-NOT_APPLICABLE = "\u2014"
+# One dash for the lines and for the Goals summary placeholder row, defined by the read model.
+NOT_APPLICABLE = NO_PLACE
 
 
 def history_day_context(day: HistoryDay) -> dict:
@@ -530,8 +536,8 @@ def history_day_context(day: HistoryDay) -> dict:
                 {"goal": "", "place": "Total", "amount": format_minor(goal_row.total_minor),
                  "is_total": True},
             )
-        if rows:
-            rows[0]["goal"] = goal_row.goal_name
+        rows[0]["goal"] = goal_row.goal_name
+        rows[0]["is_goal_start"] = True
         goal_rows.append(rows)
     place_rows: list[dict[str, str | bool]] = [
         {"place": balance.place_name, "amount": format_minor(balance.amount_minor)}

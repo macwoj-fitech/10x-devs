@@ -34,16 +34,15 @@
 <div class="card">
 <h3>History filter</h3>
 <div class="filter-grid">
-  <div class="field"><label>Show places:</label><select><option>All active</option><option>All</option></select></div>
-  <div class="field"><label>Show goals:</label><select><option>Select open</option><option>All</option></select></div>
+  <div class="field"><label>Show goals:</label><select><option>Select open now</option><option>All</option></select></div>
+  <div class="field"><label>Show places:</label><select><option>All active now</option><option>All</option></select></div>
   <div class="field"><label>Date from:</label><input type="text" value="01-12-2026"></div>
-  <div class="field"><label>Place:</label><select disabled><option>All active</option></select></div>
   <div class="field"><label>Goal:</label><select><option>Holiday</option><option>Car</option></select></div>
+  <div class="field"><label>Place:</label><select disabled><option>All active now</option></select></div>
   <div class="field"><label>Date to:</label><input type="text" value="11-12-2026"></div>
-  <div class="check-field"><input type="checkbox" checked><label>Places actions</label></div>
   <div class="check-field"><input type="checkbox" checked><label>Goals actions</label></div>
+  <div class="check-field"><input type="checkbox" checked><label>Places actions</label></div>
   <div class="check-field"><input type="checkbox" checked><label>Money change</label></div>
-  <div class="check-field filter-extra"><input type="checkbox"><label>Include earlier history of active places</label></div>
 </div>
 <div class="actions">
   <button type="button" class="btn">Show</button>
@@ -52,6 +51,10 @@
 </div>
 </div>
 
+<div class="card">
+<h2>Goal separators</h2>
+<p class="muted">One thin rule between goals; no lines inside a goal's block. Holiday has 2 places and a Total, Car has 1 row, Trip is the placeholder.</p>
+</div>
 {% include "ledger/includes/history_day.html" with day=history_day %}
 
 <div class="card">
@@ -84,7 +87,7 @@
       <td><select><option>Car (balance 300.00)</option><option>Holiday (balance 1450.00)</option></select></td>
       <td><select><option>Deposit</option><option>Withdraw</option></select></td>
       <td><select><option>Bank</option><option>Cash</option></select></td>
-      <td><input type="text" value="10.00"></td>
+      <td><input type="text" value="10.00"> <span class="muted">Available: 505.00 in Bank</span></td>
     </tr>
   </tbody>
 </table>
@@ -177,7 +180,7 @@
 <button type="button" class="is-focus">Apply</button>
 <h3>History filter</h3>
 <div class="filter-grid">
-  <div class="field"><label>Show places:</label><select class="is-focus"><option>All active</option></select></div>
+  <div class="field"><label>Show places:</label><select class="is-focus"><option>All active now</option></select></div>
   <div class="field"><label>Date from:</label><input type="text" class="is-focus"></div>
   <div class="check-field"><input type="checkbox" class="is-focus" checked><label>Money change</label></div>
 </div>
@@ -218,16 +221,15 @@
 </div>
 <h3>History filter</h3>
 <div class="filter-grid">
-  <div class="field"><label>Show places:</label><select><option>All</option></select></div>
   <div class="field"><label>Show goals:</label><select><option>All</option></select></div>
+  <div class="field"><label>Show places:</label><select><option>All</option></select></div>
   <div class="field"><label>Date from:</label><input type="text"></div>
-  <div class="field"><label>Place:</label><select class="is-disabled" disabled><option>Bank</option></select></div>
   <div class="field"><label>Goal:</label><select class="is-disabled" disabled><option>Holiday</option></select></div>
+  <div class="field"><label>Place:</label><select class="is-disabled" disabled><option>Bank</option></select></div>
   <div class="field"><label>Date to:</label><input type="text"></div>
-  <div class="check-field"><input type="checkbox"><label>Places actions</label></div>
   <div class="check-field"><input type="checkbox"><label>Goals actions</label></div>
+  <div class="check-field"><input type="checkbox"><label>Places actions</label></div>
   <div class="check-field"><input type="checkbox"><label>Money change</label></div>
-  <div class="check-field filter-extra"><input type="checkbox" disabled><label>Include earlier history of active places</label></div>
 </div>
 <div class="actions">
   <button type="button" class="btn" disabled>Show</button>

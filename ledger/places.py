@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from ledger.goals import ENTRY_TIME_ZONE, checked_entry_time
 from ledger.models import Entry, Goal, Place, PlaceStatusEvent, Transaction
+from ledger.money import format_minor
 
 
 class PlaceNotFound(Exception):
@@ -76,6 +77,31 @@ def goal_place_balances(saver: AbstractBaseUser) -> dict[tuple[int, int], int]:
         .annotate(total=Sum('amount_minor'))
     )
     return {(row['goal_id'], row['place_id']): row['total'] for row in rows}
+
+
+def money_limits(
+    saver: AbstractBaseUser, goals: list[Goal], places: list[Place],
+) -> dict[str, dict]:
+    """Amount limits for the money page as decimal strings, so the page script computes nothing.
+
+    `goalPlace` maps each given goal to the balance it holds in each given place (a missing pair
+    holds nothing, i.e. "0.00"); `place` maps each given place to its total. Both are derived from
+    the transactions, never stored; the saver's closed goals and retired places never appear because
+    the caller passes only the active ones.
+    """
+    balances = goal_place_balances(saver)
+    totals = {place.pk: place.total_minor for place in places_with_totals(saver)}
+    return {
+        'goalPlace': {
+            str(goal.pk): {
+                str(place.pk): format_minor(balances[(goal.pk, place.pk)])
+                for place in places
+                if (goal.pk, place.pk) in balances
+            }
+            for goal in goals
+        },
+        'place': {str(place.pk): format_minor(totals.get(place.pk, 0)) for place in places},
+    }
 
 
 def polish_today() -> date:

@@ -154,6 +154,19 @@ class SaverHttpTests(SaverTestCase):
 
         self.assertContains(response, f'<input type="hidden" name="next" value="{target}">')
 
+    def test_every_page_loads_forms_js_and_only_history_loads_history_js(self):
+        login = self.client.get(reverse('login'))
+        self.client.force_login(self.saver)
+        history = self.client.get(reverse('history'))
+
+        # Static URLs carry a content hash in tests (forms.<hash>.js).
+        forms_js = r'ledger/forms\.(?:\w+\.)?js'
+        history_js = r'ledger/history\.(?:\w+\.)?js'
+        self.assertRegex(login.content.decode(), forms_js)
+        self.assertNotRegex(login.content.decode(), history_js)
+        self.assertRegex(history.content.decode(), forms_js)
+        self.assertRegex(history.content.decode(), history_js)
+
     def test_home_redirects_anonymous_visitors_to_login(self):
         response = self.client.get(reverse('home'))
 

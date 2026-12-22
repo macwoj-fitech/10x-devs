@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from ledger import goals
 from ledger.admin_identity import sync_admin_account
-from ledger.forms import ENTRY_TIME_ZONE, HistoryFilterForm
+from ledger.forms import ENTRY_TIME_ZONE
 from ledger.history import HistoryFilter, build_history, history_json
 from ledger.places import polish_today, retire_place
 from ledger.tests.support import make_place
@@ -70,20 +70,20 @@ class HistoryFormTests(HistoryHttpTestCase):
         form = response.context['form']
         self.assertFalse(form.is_bound)
         self.assertTrue(all(form[name].value() for name in ALL_BOXES))
-        self.assertFalse(form['include_earlier_active_history'].value())
         self.assertTrue(response.context['can_submit'])
         self.assertContains(response, 'Show places')
         self.assertNotContains(response, 'Goals balance summary')
 
-    def test_the_server_greys_out_the_id_lists_and_the_fourth_box_on_first_render(self):
+    def test_the_server_greys_out_the_id_lists_on_first_render(self):
         form = self.get().context['form']
 
         self.assertTrue(form.fields['place'].disabled)
         self.assertTrue(form.fields['goal'].disabled)
-        self.assertTrue(form.fields['include_earlier_active_history'].disabled)
 
     def test_a_greyed_out_id_list_shows_the_label_of_its_mode_list(self):
-        cases = (('all', 'All'), ('all_active', 'All active'), ('all_retired', 'All retired'))
+        cases = (
+            ('all', 'All'), ('all_active', 'All active now'), ('all_retired', 'All retired now'),
+        )
         for mode, label in cases:
             with self.subTest(mode=mode):
                 form = self.get(**{**SHOW_ALL, 'places': mode, 'goals': mode.replace(
@@ -110,8 +110,8 @@ class HistoryFormTests(HistoryHttpTestCase):
         # Nothing is retired and no goal is closed; both "Select" modes of that status are greyed.
         self.assertEqual(form.fields['places'].widget.disabled_values, {'select_retired'})
         self.assertEqual(form.fields['goals'].widget.disabled_values, {'select_closed'})
-        self.assertContains(response, 'Select retired')
-        self.assertContains(response, 'Select closed')
+        self.assertContains(response, 'Select retired now')
+        self.assertContains(response, 'Select closed now')
         html = response.content.decode()
         self.assertRegex(html, r'<option value="select_retired"[^>]*disabled')
         self.assertNotRegex(html, r'<option value="select_active"[^>]*disabled')
@@ -131,20 +131,6 @@ class HistoryFormTests(HistoryHttpTestCase):
 
         self.assertEqual(form.fields['places'].widget.disabled_values, {'select_active'})
 
-    def test_the_fourth_box_is_enabled_only_for_the_active_place_modes(self):
-        cases = {
-            'all': True, 'all_active': False, 'all_retired': True,
-            'select_active': False, 'select_retired': True,
-        }
-        for mode, disabled in cases.items():
-            with self.subTest(places=mode):
-                query = {**SHOW_ALL, 'places': mode}
-                if mode.startswith('select_'):
-                    query['place'] = self.bank.pk
-                form = self.get(**query).context['form']
-
-                self.assertEqual(form.fields['include_earlier_active_history'].disabled, disabled)
-
     def test_a_select_mode_enables_its_id_list(self):
         form = self.get(**{**SHOW_ALL, 'goals': 'select_open', 'goal': self.holiday.pk}).context[
             'form'
@@ -153,27 +139,27 @@ class HistoryFormTests(HistoryHttpTestCase):
         self.assertFalse(form.fields['goal'].disabled)
         self.assertTrue(form.fields['place'].disabled)
 
-    def test_the_fourth_box_is_not_passed_on_outside_the_active_place_modes(self):
-        retire_place(self.saver, self.old.pk, polish(2, 8))
-        cases = {
-            'all': (None, False),
-            'all_retired': (None, False),
-            'select_retired': (self.old.pk, False),
-            'all_active': (None, True),
-            'select_active': (self.bank.pk, True),
-        }
-        for mode, (place_id, passed_on) in cases.items():
-            with self.subTest(places=mode):
-                data = {**SHOW_ALL, 'places': mode, 'include_earlier_active_history': 'on'}
-                if place_id:
-                    data['place'] = place_id
-                form = HistoryFilterForm(data, saver=self.saver)
+    def test_the_status_options_say_now_and_keep_their_values(self):
+        form = self.get().context['form']
 
-                self.assertTrue(form.is_valid(), form.errors)
-                self.assertEqual(form.to_filter().include_earlier_active_history, passed_on)
+        places = dict(form.fields['places'].choices)
+        goals = dict(form.fields['goals'].choices)
+        self.assertEqual(places, {
+            'all': 'All', 'all_active': 'All active now', 'all_retired': 'All retired now',
+            'select_active': 'Select active now', 'select_retired': 'Select retired now',
+        })
+        self.assertEqual(goals, {
+            'all': 'All', 'all_open': 'All open now', 'all_closed': 'All closed now',
+            'select_open': 'Select open now', 'select_closed': 'Select closed now',
+        })
 
-    def test_no_category_box_is_an_error_and_shows_no_results_even_with_the_fourth_box(self):
-        response = self.get(places='all_active', goals='all', include_earlier_active_history='on')
+    def test_the_page_has_no_earlier_history_checkbox(self):
+        response = self.get(places='all_active', goals='all', **ALL_BOXES)
+
+        self.assertNotContains(response, 'Include earlier history')
+
+    def test_no_category_box_is_an_error_and_shows_no_results(self):
+        response = self.get(places='all_active', goals='all')
 
         self.assertContains(response, 'Tick at least one of')
         self.assertNotContains(response, 'Goals balance summary')
@@ -292,6 +278,100 @@ class HistoryShowTests(HistoryHttpTestCase):
 
         self.assertContains(response, 'Rate ended')
         self.assertNotContains(response, 'Pay slip')
+
+
+class HistorySummaryTests(HistoryHttpTestCase):
+    def setUp(self):
+        super().setUp()
+        goals.apply_movements(
+            self.saver, {self.holiday.pk: goals.Movement(self.bank.pk, 10000)}, {}, polish(2, 10),
+        )
+        goals.apply_movements(
+            self.saver, {}, {self.holiday.pk: goals.Movement(self.bank.pk, 3000)}, polish(2, 11),
+        )
+
+    @staticmethod
+    def rows(day, key):
+        return [
+            tuple(row[name] for name in ('goal', 'place', 'amount') if name in row)
+            + (('total',) if row.get('is_total') else ())
+            for row in day[key]
+        ]
+
+    def test_rows_and_total_follow_what_is_listed(self):
+        days = self.get(**SHOW_ALL).context['days']
+
+        day_two, day_one = days
+        # One place row for Holiday: no Total. Two places listed: a Total.
+        self.assertEqual(self.rows(day_two, 'goal_rows'), [('Holiday', 'Bank', '70.00')])
+        self.assertEqual(
+            self.rows(day_two, 'place_rows'),
+            [('Bank', '70.00'), ('Old card', '0.00'), ('Total', '70.00', 'total')],
+        )
+        # Holiday holds nothing on day 1: under All it gets the one-row placeholder, no Total.
+        # Both places exist and are listed.
+        self.assertEqual(self.rows(day_one, 'goal_rows'), [('Holiday', '\u2014', '0.00')])
+        self.assertEqual(
+            self.rows(day_one, 'place_rows'),
+            [('Bank', '0.00'), ('Old card', '0.00'), ('Total', '0.00', 'total')],
+        )
+
+    def test_there_is_no_placeholder_when_the_places_are_not_all(self):
+        for places in ('all_active', 'all_retired'):
+            with self.subTest(places=places):
+                days = self.get(places=places, goals='all', **ALL_BOXES).context['days']
+
+                day_one = days[-1]
+                self.assertEqual(self.rows(day_one, 'goal_rows'), [])
+
+    def test_the_first_row_of_each_goal_block_is_marked_for_the_separators(self):
+        goals.apply_movements(
+            self.saver, {self.holiday.pk: goals.Movement(self.old.pk, 500)}, {}, polish(2, 12),
+        )
+        goals.create_goal(self.saver, 'Car', polish(2, 9))
+
+        [day_two, _] = self.get(**SHOW_ALL).context['days']
+
+        starts = [row['goal'] for row in day_two['goal_rows'] if row.get('is_goal_start')]
+        self.assertEqual(starts, ['Holiday', 'Car'])
+        named = [row['goal'] for row in day_two['goal_rows'] if row['goal']]
+        self.assertEqual(starts, named)
+
+    def test_a_goal_in_two_places_gets_a_bold_total(self):
+        goals.apply_movements(
+            self.saver, {self.holiday.pk: goals.Movement(self.old.pk, 500)}, {}, polish(2, 12),
+        )
+
+        [day_two, _] = self.get(**SHOW_ALL).context['days']
+
+        self.assertEqual(
+            self.rows(day_two, 'goal_rows'),
+            [('Holiday', 'Bank', '70.00'), ('', 'Old card', '5.00'),
+             ('', 'Total', '75.00', 'total')],
+        )
+
+    def test_all_retired_on_a_saver_with_no_retired_place_shows_both_summaries_empty(self):
+        response = self.get(places='all_retired', goals='all', **ALL_BOXES)
+
+        # Only the goal opening on day 1 is shown: the money changes sit in active places.
+        self.assertContains(response, 'No goals to show.', count=1)
+        self.assertContains(response, 'No places to show.', count=1)
+        self.assertNotContains(response, 'Total')
+        for day in response.context['days']:
+            self.assertEqual((day['goal_rows'], day['place_rows']), ([], []))
+
+    def test_the_download_for_that_filter_has_empty_summaries_and_no_total(self):
+        response = self.get('history_download', places='all_retired', goals='all', **ALL_BOXES)
+
+        body = response.content.decode()
+        parsed = json.loads(body)
+        self.assertEqual(len(parsed), 1)
+        for day in parsed:
+            [items] = day.values()
+            self.assertEqual(items[-2:], [
+                {'Goals balance summary': []}, {'Places balance summary': []},
+            ])
+        self.assertNotIn('Total', body)
 
 
 class HistoryDownloadTests(HistoryHttpTestCase):
