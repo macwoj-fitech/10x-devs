@@ -662,12 +662,12 @@ unchanged; the removed query key is ignored).
 
 #### Automated
 
-- [x] 6.1 Tests written first fail on the Phase 4 code, then pass: `scripts/test.sh ledger.tests.test_history ledger.tests.test_history_http ledger.tests.test_kitchen_sink`
-- [x] 6.2 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 6.1 Tests written first fail on the Phase 4 code, then pass: `scripts/test.sh ledger.tests.test_history ledger.tests.test_history_http ledger.tests.test_kitchen_sink` — 7dbc390
+- [x] 6.2 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 7dbc390
 
 #### Manual
 
-- [x] 6.3 On the local `test` saver with `Show places: All`, a goal with no money shows `—` / `0.00` and no `Total`, from its creation day and from the day after it was emptied, until it is closed
-- [x] 6.4 Day D of an emptying shows the places with money taken, plus `Total` when there are 2 or more
-- [x] 6.5 The two separator variants are compared on `/ui/kitchen-sink/` and one is chosen; the other is removed
-- [x] 6.6 The page and the Download file agree
+- [x] 6.3 On the local `test` saver with `Show places: All`, a goal with no money shows `—` / `0.00` and no `Total`, from its creation day and from the day after it was emptied, until it is closed — 7dbc390
+- [x] 6.4 Day D of an emptying shows the places with money taken, plus `Total` when there are 2 or more — 7dbc390
+- [x] 6.5 The two separator variants are compared on `/ui/kitchen-sink/` and one is chosen; the other is removed — 7dbc390
+- [x] 6.6 The page and the Download file agree — 7dbc390
