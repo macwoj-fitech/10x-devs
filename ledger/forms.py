@@ -316,19 +316,18 @@ class PlaceReactivateForm(forms.Form):
 
 PLACE_MODE_CHOICES = [
     ('all', 'All'),
-    ('all_active', 'All active'),
-    ('all_retired', 'All retired'),
-    ('select_active', 'Select active'),
-    ('select_retired', 'Select retired'),
+    ('all_active', 'All active now'),
+    ('all_retired', 'All retired now'),
+    ('select_active', 'Select active now'),
+    ('select_retired', 'Select retired now'),
 ]
 GOAL_MODE_CHOICES = [
     ('all', 'All'),
-    ('all_open', 'All open'),
-    ('all_closed', 'All closed'),
-    ('select_open', 'Select open'),
-    ('select_closed', 'Select closed'),
+    ('all_open', 'All open now'),
+    ('all_closed', 'All closed now'),
+    ('select_open', 'Select open now'),
+    ('select_closed', 'Select closed now'),
 ]
-ACTIVE_PLACE_MODES = ('all_active', 'select_active')
 CATEGORY_FIELDS = ('place_actions', 'goal_actions', 'money_changes')
 
 
@@ -361,9 +360,8 @@ class HistoryFilterForm(forms.Form):
     """The History filter grid. Read from GET, validated here so the page works without script.
 
     Row 1 holds the three drop-downs/dates, row 2 the id lists, row 3 the category boxes. The id
-    list is disabled for the "All ..." modes, where it shows the same label as the mode list, and
-    the fourth box is disabled (and ignored) unless the places mode is an active one. A "Select ..."
-    mode with no place or goal of that status stays in its list, greyed out.
+    list is disabled for the "All ..." modes, where it shows the same label as the mode list. A
+    "Select ..." mode with no place or goal of that status stays in its list, greyed out.
     """
 
     places = forms.ChoiceField(
@@ -387,9 +385,6 @@ class HistoryFilterForm(forms.Form):
     place_actions = forms.BooleanField(label='Places actions', required=False, initial=True)
     goal_actions = forms.BooleanField(label='Goals actions', required=False, initial=True)
     money_changes = forms.BooleanField(label='Money change', required=False, initial=True)
-    include_earlier_active_history = forms.BooleanField(
-        label='Include earlier history of active places', required=False, initial=False,
-    )
 
     def __init__(self, *args, saver: AbstractBaseUser, **kwargs):
         super().__init__(*args, **kwargs)
@@ -425,9 +420,6 @@ class HistoryFilterForm(forms.Form):
                 value for value, _ in mode_choices
                 if value.startswith('select_') and value.removeprefix('select_') not in present
             )
-        self.fields['include_earlier_active_history'].disabled = (
-            place_mode not in ACTIVE_PLACE_MODES
-        )
 
     def any_category_ticked(self) -> bool:
         return any(self[name].value() for name in CATEGORY_FIELDS)
@@ -473,7 +465,4 @@ class HistoryFilterForm(forms.Form):
             place_actions=cleaned['place_actions'],
             goal_actions=cleaned['goal_actions'],
             money_changes=cleaned['money_changes'],
-            include_earlier_active_history=(
-                place_mode in ACTIVE_PLACE_MODES and cleaned['include_earlier_active_history']
-            ),
         )

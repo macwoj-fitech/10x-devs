@@ -162,7 +162,7 @@ a.btn {
   text-decoration: none;
 }
 
-/* The History filter: a 3x3 grid (places, goals, dates / their lists / the category boxes). */
+/* The History filter: a 3x3 grid (goals, places, dates / their lists / the category boxes). */
 .filter-grid {
   align-items: end;
   display: grid;
@@ -195,11 +195,6 @@ a.btn {
 .check-field :disabled + label {
   cursor: not-allowed;
   opacity: 0.5;
-}
-
-/* The fourth checkbox is the grid's last row, first column, set apart by a primary-colour frame. */
-.filter-grid .filter-extra {
-  border-color: var(--primary);
 }
 
 /* One History day: its lines, then the two end-of-day summaries side by side. */

@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from ledger import goals
 from ledger.admin_identity import sync_admin_account
-from ledger.forms import ENTRY_TIME_ZONE, HistoryFilterForm
+from ledger.forms import ENTRY_TIME_ZONE
 from ledger.history import HistoryFilter, build_history, history_json
 from ledger.places import polish_today, retire_place
 from ledger.tests.support import make_place
@@ -70,20 +70,20 @@ class HistoryFormTests(HistoryHttpTestCase):
         form = response.context['form']
         self.assertFalse(form.is_bound)
         self.assertTrue(all(form[name].value() for name in ALL_BOXES))
-        self.assertFalse(form['include_earlier_active_history'].value())
         self.assertTrue(response.context['can_submit'])
         self.assertContains(response, 'Show places')
         self.assertNotContains(response, 'Goals balance summary')
 
-    def test_the_server_greys_out_the_id_lists_and_the_fourth_box_on_first_render(self):
+    def test_the_server_greys_out_the_id_lists_on_first_render(self):
         form = self.get().context['form']
 
         self.assertTrue(form.fields['place'].disabled)
         self.assertTrue(form.fields['goal'].disabled)
-        self.assertTrue(form.fields['include_earlier_active_history'].disabled)
 
     def test_a_greyed_out_id_list_shows_the_label_of_its_mode_list(self):
-        cases = (('all', 'All'), ('all_active', 'All active'), ('all_retired', 'All retired'))
+        cases = (
+            ('all', 'All'), ('all_active', 'All active now'), ('all_retired', 'All retired now'),
+        )
         for mode, label in cases:
             with self.subTest(mode=mode):
                 form = self.get(**{**SHOW_ALL, 'places': mode, 'goals': mode.replace(
@@ -110,8 +110,8 @@ class HistoryFormTests(HistoryHttpTestCase):
         # Nothing is retired and no goal is closed; both "Select" modes of that status are greyed.
         self.assertEqual(form.fields['places'].widget.disabled_values, {'select_retired'})
         self.assertEqual(form.fields['goals'].widget.disabled_values, {'select_closed'})
-        self.assertContains(response, 'Select retired')
-        self.assertContains(response, 'Select closed')
+        self.assertContains(response, 'Select retired now')
+        self.assertContains(response, 'Select closed now')
         html = response.content.decode()
         self.assertRegex(html, r'<option value="select_retired"[^>]*disabled')
         self.assertNotRegex(html, r'<option value="select_active"[^>]*disabled')
@@ -131,20 +131,6 @@ class HistoryFormTests(HistoryHttpTestCase):
 
         self.assertEqual(form.fields['places'].widget.disabled_values, {'select_active'})
 
-    def test_the_fourth_box_is_enabled_only_for_the_active_place_modes(self):
-        cases = {
-            'all': True, 'all_active': False, 'all_retired': True,
-            'select_active': False, 'select_retired': True,
-        }
-        for mode, disabled in cases.items():
-            with self.subTest(places=mode):
-                query = {**SHOW_ALL, 'places': mode}
-                if mode.startswith('select_'):
-                    query['place'] = self.bank.pk
-                form = self.get(**query).context['form']
-
-                self.assertEqual(form.fields['include_earlier_active_history'].disabled, disabled)
-
     def test_a_select_mode_enables_its_id_list(self):
         form = self.get(**{**SHOW_ALL, 'goals': 'select_open', 'goal': self.holiday.pk}).context[
             'form'
@@ -153,27 +139,27 @@ class HistoryFormTests(HistoryHttpTestCase):
         self.assertFalse(form.fields['goal'].disabled)
         self.assertTrue(form.fields['place'].disabled)
 
-    def test_the_fourth_box_is_not_passed_on_outside_the_active_place_modes(self):
-        retire_place(self.saver, self.old.pk, polish(2, 8))
-        cases = {
-            'all': (None, False),
-            'all_retired': (None, False),
-            'select_retired': (self.old.pk, False),
-            'all_active': (None, True),
-            'select_active': (self.bank.pk, True),
+    def test_the_status_options_say_now_and_keep_their_values(self):
+        response = self.get()
+
+        html = response.content.decode()
+        options = {
+            'all_active': 'All active now', 'all_retired': 'All retired now',
+            'select_active': 'Select active now', 'select_retired': 'Select retired now',
+            'all_open': 'All open now', 'all_closed': 'All closed now',
+            'select_open': 'Select open now', 'select_closed': 'Select closed now',
         }
-        for mode, (place_id, passed_on) in cases.items():
-            with self.subTest(places=mode):
-                data = {**SHOW_ALL, 'places': mode, 'include_earlier_active_history': 'on'}
-                if place_id:
-                    data['place'] = place_id
-                form = HistoryFilterForm(data, saver=self.saver)
+        for value, label in options.items():
+            with self.subTest(value=value):
+                self.assertRegex(html, rf'<option value="{value}"[^>]*>\s*{label}\s*</option>')
 
-                self.assertTrue(form.is_valid(), form.errors)
-                self.assertEqual(form.to_filter().include_earlier_active_history, passed_on)
+    def test_the_page_has_no_earlier_history_checkbox(self):
+        response = self.get(places='all_active', goals='all', **ALL_BOXES)
 
-    def test_no_category_box_is_an_error_and_shows_no_results_even_with_the_fourth_box(self):
-        response = self.get(places='all_active', goals='all', include_earlier_active_history='on')
+        self.assertNotContains(response, 'Include earlier history')
+
+    def test_no_category_box_is_an_error_and_shows_no_results(self):
+        response = self.get(places='all_active', goals='all')
 
         self.assertContains(response, 'Tick at least one of')
         self.assertNotContains(response, 'Goals balance summary')

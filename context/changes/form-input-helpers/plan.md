@@ -510,28 +510,28 @@ unchanged; the removed query key is ignored).
 
 #### Automated
 
-- [x] 1.1 S-16 appears in the At a glance table, Streams, the item body and the Handoff: `grep -c "form-input-helpers" context/foundation/roadmap.md` is at least 4
-- [x] 1.2 No S-12 line is still `proposed`: `grep -n "S-12.*proposed" context/foundation/roadmap.md` prints nothing
-- [x] 1.3 Gate still green: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 1.1 S-16 appears in the At a glance table, Streams, the item body and the Handoff: `grep -c "form-input-helpers" context/foundation/roadmap.md` is at least 4 — 012b704
+- [x] 1.2 No S-12 line is still `proposed`: `grep -n "S-12.*proposed" context/foundation/roadmap.md` prints nothing — 012b704
+- [x] 1.3 Gate still green: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 012b704
 
 #### Manual
 
-- [x] 1.4 The roadmap reads consistently: S-12 `done`, S-16 `in-progress`, M-1 still open, no "only item open" for S-11
-- [x] 1.5 `change.md` title and notes describe all five tracks
+- [x] 1.4 The roadmap reads consistently: S-12 `done`, S-16 `in-progress`, M-1 still open, no "only item open" for S-11 — 012b704
+- [x] 1.5 `change.md` title and notes describe all five tracks — 012b704
 
 ### Phase 2: History filter: remove the earlier-history option, add "now" labels
 
 #### Automated
 
-- [ ] 2.1 No trace of the option in code: `grep -rn "include_earlier" ledger` prints nothing
-- [ ] 2.2 History tests pass: `scripts/test.sh ledger.tests.test_history ledger.tests.test_history_http ledger.tests.test_kitchen_sink`
-- [ ] 2.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 2.1 No trace of the option in code: `grep -rn "include_earlier" ledger` prints nothing
+- [x] 2.2 History tests pass: `scripts/test.sh ledger.tests.test_history ledger.tests.test_history_http ledger.tests.test_kitchen_sink`
+- [x] 2.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 2.4 The History page has no fourth checkbox, and the eight options read `… now`; a greyed id list copies the `… now` label
-- [ ] 2.5 Under `All active now`, a place that was retired and reactivated shows its pre-retirement lines too
-- [ ] 2.6 `/ui/kitchen-sink/` (DEBUG on) shows the relabelled drop-downs and no leftover checkbox
+- [x] 2.4 The History page has no fourth checkbox, and the eight options read `… now`; a greyed id list copies the `… now` label
+- [x] 2.5 Under `All active now`, a place that was retired and reactivated shows its pre-retirement lines too
+- [x] 2.6 `/ui/kitchen-sink/` (DEBUG on) shows the relabelled drop-downs and no leftover checkbox
 
 ### Phase 3: History summary rules (tests first)
 

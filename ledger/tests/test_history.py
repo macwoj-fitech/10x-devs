@@ -707,218 +707,54 @@ class HistoryJsonTests(HistoryTestCase):
         )
 
 
-class EarlierActiveHistoryTests(HistoryTestCase):
-    """Place B is retired on day 3 and reactivated on day 4, so its current period starts then.
-
-    place A is never retired and place C is retired now. Goal actions are not narrowed.
-    """
+class ActivePlaceWholeHistoryTests(HistoryTestCase):
+    """Place B is retired on day 3 and reactivated on day 4; place C is retired now."""
 
     def setUp(self):
         super().setUp()
-        self.deposit(self.goal_1, self.place_a, 50000, polish(2, 10))
         self.deposit(self.goal_1, self.place_b, 100000, polish(2, 10))
         self.deposit(self.goal_2, self.place_c, 70000, polish(2, 10))
-        goals.create_goal(self.saver, 'goal 4', polish(2, 12))
         self.withdraw(self.goal_1, self.place_b, 100000, polish(3, 8))
         self.withdraw(self.goal_2, self.place_c, 70000, polish(3, 8))
         retire_place(self.saver, self.place_b.pk, polish(3, 9), message='pause')
         retire_place(self.saver, self.place_c.pk, polish(3, 9), message='gone')
-        goals.close_goal(self.saver, self.goal_2.pk, polish(3, 12))
         reactivate_place(self.saver, self.place_b.pk, polish(4, 9), message='back')
         self.deposit(self.goal_1, self.place_b, 30000, polish(4, 10))
-        self.deposit(self.goal_1, self.place_b, 20000, polish(5, 10))
 
-    def days_by_number(self, **overrides):
-        return {day.day.day: day for day in self.history(**overrides)}
+    def test_all_active_shows_the_lines_from_before_a_place_was_retired_and_reactivated(self):
+        days = self.history(place_mode='all_active', goal_actions=False)
 
-    def select_b(self, **overrides):
-        return {'place_mode': 'select_active', 'place_id': self.place_b.pk, **overrides}
+        by_day = {
+            day.day.day: [row[3] for row in self.kinds(day) if row[2] == 'place B']
+            for day in days
+        }
+        self.assertEqual(by_day, {
+            4: ['deposit', 'reactivate'], 3: ['retire', 'withdrawal'], 2: ['deposit'],
+            1: ['open'],
+        })
 
-    def test_the_option_is_off_by_default(self):
-        self.assertIs(HistoryFilter().include_earlier_active_history, False)
-
-    def test_unticked_an_active_place_shows_only_its_current_period(self):
-        days = self.days_by_number(**self.select_b(goal_actions=False))
-
-        self.assertEqual(list(days), [5, 4])
-        self.assertEqual(
-            [(row[0], row[2], row[3]) for row in self.kinds(days[4])],
-            [('Money change', 'place B', 'deposit'), ('Place action', 'place B', 'reactivate')],
-        )
-        self.assertEqual(days[4].lines[1].message, 'back')
-        self.assertEqual([row[4] for row in self.kinds(days[5])], [20000])
-
-    def test_ticked_restores_the_whole_history_of_the_active_place(self):
-        days = self.days_by_number(
-            **self.select_b(goal_actions=False, include_earlier_active_history=True),
-        )
-
-        self.assertEqual(list(days), [5, 4, 3, 2, 1])
-        self.assertEqual([row[3] for row in self.kinds(days[3])], ['retire', 'withdrawal'])
-        self.assertEqual([row[3] for row in self.kinds(days[2])], ['deposit'])
-        self.assertEqual([row[3] for row in self.kinds(days[1])], ['open'])
-
-    def test_a_never_retired_place_is_not_narrowed(self):
-        select_a = {'place_mode': 'select_active', 'place_id': self.place_a.pk}
-
-        unticked = self.history(**select_a)
-        ticked = self.history(**select_a, include_earlier_active_history=True)
-
-        self.assertEqual(unticked, ticked)
-        self.assertEqual(
-            [row[3] for day in unticked for row in self.kinds(day) if row[0] == 'Place action'],
-            ['open'],
-        )
-
-    def test_a_place_retired_now_is_not_shown_as_active_either_way(self):
-        for ticked in (False, True):
-            with self.subTest(ticked=ticked):
-                select_c = self.history(
-                    place_mode='select_active', place_id=self.place_c.pk, goal_actions=False,
-                    include_earlier_active_history=ticked,
-                )
-                all_active = self.history(
-                    place_mode='all_active', include_earlier_active_history=ticked,
-                )
-
-                self.assertEqual(select_c, [])
-                for day in all_active:
-                    self.assertNotIn('place C', [line.place_name for line in day.lines])
-                    self.assertNotIn('place C', [name for name, _ in self.place_summary(day)])
-
-    def test_goal_actions_are_not_narrowed(self):
+    def test_goal_actions_follow_the_goal_filter_only(self):
         only_goal_actions = {'place_actions': False, 'money_changes': False}
 
-        unticked = self.history(**self.select_b(**only_goal_actions))
-        ticked = self.history(
-            **self.select_b(**only_goal_actions, include_earlier_active_history=True),
-        )
+        under_all = self.history(**only_goal_actions)
+        under_active = self.history(place_mode='all_active', **only_goal_actions)
 
         self.assertEqual(
-            [line for day in unticked for line in day.lines],
-            [line for day in ticked for line in day.lines],
+            [line for day in under_all for line in day.lines],
+            [line for day in under_active for line in day.lines],
         )
         self.assertEqual(
-            sorted(line.goal_name for day in unticked for line in day.lines),
-            # One opening each, plus the closing of goal 2.
-            ['goal 1', 'goal 2 (closed on 2025-01-03)', 'goal 2 (closed on 2025-01-03)',
-             'goal 3', 'goal 4'],
+            sorted(line.goal_name for day in under_active for line in day.lines),
+            ['goal 1', 'goal 2', 'goal 3'],
         )
 
-    def test_the_summaries_leave_the_place_out_before_its_reactivation_day(self):
-        days = self.days_by_number(place_mode='all_active')
-
-        for number in (2, 3):
-            with self.subTest(day=number):
-                self.assertEqual(self.goal_summary(days[number])['goal 1'],
-                                 [('place A', 50000), ('Total', 50000)])
-                self.assertEqual(
-                    self.place_summary(days[number]), [('place A', 50000), ('Total', 50000)],
-                )
-
-    def test_the_summaries_include_the_place_from_its_reactivation_day(self):
-        days = self.days_by_number(place_mode='all_active')
-
-        self.assertEqual(
-            self.goal_summary(days[4])['goal 1'],
-            [('place A', 50000), ('place B', 30000), ('Total', 80000)],
+    def test_a_place_retired_now_is_never_shown_as_active(self):
+        select_c = self.history(
+            place_mode='select_active', place_id=self.place_c.pk, goal_actions=False,
         )
-        self.assertEqual(
-            self.place_summary(days[4]),
-            [('place A', 50000), ('place B', 30000), ('Total', 80000)],
-        )
-        self.assertEqual(
-            self.place_summary(days[5]),
-            [('place A', 50000), ('place B', 50000), ('Total', 100000)],
-        )
+        all_active = self.history(place_mode='all_active')
 
-    def test_ticked_the_summaries_count_the_place_on_every_day(self):
-        days = self.days_by_number(place_mode='all_active', include_earlier_active_history=True)
-
-        self.assertEqual(
-            self.goal_summary(days[2])['goal 1'],
-            [('place A', 50000), ('place B', 100000), ('Total', 150000)],
-        )
-        self.assertEqual(
-            self.place_summary(days[2]),
-            [('place A', 50000), ('place B', 100000), ('Total', 150000)],
-        )
-
-    def test_the_option_is_ignored_for_the_other_place_modes(self):
-        selections = [
-            {'place_mode': 'all'},
-            {'place_mode': 'all_retired'},
-            {'place_mode': 'select_retired', 'place_id': self.place_c.pk},
-        ]
-        for selection in selections:
-            with self.subTest(**selection):
-                unticked = self.history(**selection)
-                ticked = self.history(**selection, include_earlier_active_history=True)
-
-                self.assertEqual(unticked, ticked)
-                self.assertNotEqual(unticked, [])
-        # Both include the early history of place C, which is retired now.
-        days = self.days_by_number(place_mode='all_retired')
-        self.assertIn(2, days)
-        # And "all" keeps place B's retired-period lines.
-        self.assertIn(
-            'retire',
-            [row[3] for row in self.kinds(self.days_by_number(place_mode='all')[3])],
-        )
-
-    def test_a_single_active_place_has_no_total_and_no_rows_before_its_current_period(self):
-        days = self.days_by_number(**self.select_b())
-
-        self.assertEqual(days[4].place_summary.total_minor, None)
-        self.assertEqual(self.place_summary(days[4]), [('place B', 30000)])
-        self.assertEqual(self.goal_summary(days[4]), {'goal 1': [('place B', 30000)]})
-        self.assertEqual(self.goal_summary(days[5]), {'goal 1': [('place B', 50000)]})
-        for number in (1, 2, 3):
-            with self.subTest(day=number):
-                # These days exist only through goal actions; place B is not shown yet.
-                self.assertEqual(self.place_summary(days[number]), [])
-                self.assertIsNone(days[number].place_summary.total_minor)
-                self.assertEqual(days[number].goal_summary, ())
-
-    def test_the_date_range_narrows_on_top_of_the_current_period(self):
-        before = self.history(
-            **self.select_b(goal_actions=False), date_from=jan(1), date_to=jan(3),
-        )
-        after = self.days_by_number(**self.select_b(goal_actions=False), date_from=jan(4))
-        before_ticked = self.history(
-            **self.select_b(goal_actions=False, include_earlier_active_history=True),
-            date_from=jan(1), date_to=jan(3),
-        )
-
-        self.assertEqual(before, [])
-        self.assertEqual(list(after), [5, 4])
-        self.assertEqual([day.day.day for day in before_ticked], [3, 2, 1])
-        # The balance carried in from before the range still counts in the summary.
-        self.assertEqual(self.place_summary(after[5]), [('place B', 50000)])
-
-    def test_a_reactivation_on_the_day_of_older_lines_keeps_only_the_later_ones(self):
-        place_d = make_place(self.saver, 'place D', polish(1, 8))
-        self.deposit(self.goal_1, place_d, 10000, polish(6, 7))
-        self.withdraw(self.goal_1, place_d, 10000, polish(6, 8))
-        retire_place(self.saver, place_d.pk, polish(6, 9), message='off')
-        reactivate_place(self.saver, place_d.pk, polish(6, 10), message='on')
-        self.deposit(self.goal_1, place_d, 5000, polish(6, 11))
-        select_d = {
-            'place_mode': 'select_active', 'place_id': place_d.pk, 'goal_actions': False,
-            'date_from': jan(6), 'date_to': jan(6),
-        }
-
-        [unticked] = self.history(**select_d)
-        [ticked] = self.history(**select_d, include_earlier_active_history=True)
-
-        self.assertEqual(
-            [(row[3], row[5]) for row in self.kinds(unticked)],
-            [('deposit', ''), ('reactivate', 'on')],
-        )
-        self.assertEqual(
-            [row[3] for row in self.kinds(ticked)],
-            ['deposit', 'reactivate', 'retire', 'withdrawal', 'deposit'],
-        )
-        # The place is shown in that day's summary, with the balance at the end of the day.
-        self.assertEqual(self.goal_summary(unticked), {'goal 1': [('place D', 5000)]})
-        self.assertEqual(self.place_summary(unticked), [('place D', 5000)])
+        self.assertEqual(select_c, [])
+        for day in all_active:
+            self.assertNotIn('place C', [line.place_name for line in day.lines])
+            self.assertNotIn('place C', [name for name, _ in self.place_summary(day)])
