@@ -213,3 +213,13 @@ a.btn {
 .is-total td {
   font-weight: 600;
 }
+
+/* Goals summary separators: every goal block starts at a row marked `is-goal-start`. One thin
+   rule goes between goals; there are no lines inside a block. */
+.history-goals tbody td {
+  border-bottom: 0;
+}
+
+.history-goals tbody tr.is-goal-start:not(:first-child) td {
+  border-top: 1px solid var(--border);
+}

@@ -97,9 +97,11 @@ def kitchen_sink(request):
              "action": "close", "amount": NOT_APPLICABLE, "message": ""},
         ],
         "goal_rows": [
-            {"goal": "Holiday", "place": "Bank", "amount": "1105.00"},
-            {"goal": "", "place": "Total", "amount": "1105.00", "is_total": True},
-            {"goal": "Car", "place": "Total", "amount": "0.00", "is_total": True},
+            {"goal": "Holiday", "place": "Bank", "amount": "1105.00", "is_goal_start": True},
+            {"goal": "", "place": "Cash", "amount": "345.00"},
+            {"goal": "", "place": "Total", "amount": "1450.00", "is_total": True},
+            {"goal": "Car", "place": "Bank", "amount": "0.00", "is_goal_start": True},
+            {"goal": "Trip", "place": NOT_APPLICABLE, "amount": "0.00", "is_goal_start": True},
         ],
         "place_rows": [
             {"place": "Bank", "amount": "1105.00"},
@@ -534,6 +536,7 @@ def history_day_context(day: HistoryDay) -> dict:
                  "is_total": True},
             )
         rows[0]["goal"] = goal_row.goal_name
+        rows[0]["is_goal_start"] = True
         goal_rows.append(rows)
     place_rows: list[dict[str, str | bool]] = [
         {"place": balance.place_name, "amount": format_minor(balance.amount_minor)}

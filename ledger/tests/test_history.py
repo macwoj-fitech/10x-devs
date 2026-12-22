@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, TestCase
 
 from ledger import goals
 from ledger.forms import ENTRY_TIME_ZONE
-from ledger.history import HistoryFilter, build_history, history_json
+from ledger.history import NO_PLACE, HistoryFilter, build_history, history_json
 from ledger.money import format_minor
 from ledger.places import create_place, reactivate_place, retire_place
 from ledger.tests.support import make_place
@@ -404,22 +404,52 @@ class GoalSummaryTests(HistoryTestCase):
 
         self.assertEqual(summary['goal 4'], [('place A', 0), ('place B', 0), ('Total', 0)])
 
-    def test_a_goal_without_any_place_row_is_left_out(self):
+    def test_an_open_goal_without_any_place_row_gets_the_placeholder_under_all(self):
         self.deposit(self.goal_1, self.place_a, 100, polish(4, 10))
 
         summary = self.summary_on(4)
 
-        self.assertNotIn('goal 3', summary)
-        self.assertEqual(list(summary), ['goal 1', 'goal 2'])
+        # goal 3 emptied itself on day 2: it is open and has nothing in any place.
+        self.assertEqual(summary['goal 3'], [(NO_PLACE, 0)])
+        self.assertEqual(list(summary), ['goal 1', 'goal 2', 'goal 3'])
 
-    def test_a_zero_balance_place_is_gone_the_day_after_it_dropped_to_zero(self):
+    def test_the_placeholder_is_one_row_so_it_never_has_a_total(self):
+        self.deposit(self.goal_1, self.place_a, 100, polish(4, 10))
+
+        [goal_row] = [
+            row for row in self.history(
+                date_from=jan(4), date_to=jan(4), goal_actions=False, place_actions=False,
+            )[0].goal_summary
+            if row.goal_name == 'goal 3'
+        ]
+
+        self.assertEqual(len(goal_row.places), 1)
+        self.assertIsNone(goal_row.total_minor)
+
+    def test_a_goal_that_dropped_to_zero_shows_its_place_that_day_and_the_placeholder_after(self):
         self.deposit(self.goal_1, self.place_a, 100, polish(3, 10))
 
         on_the_day = self.summary_on(2)
         next_day = self.summary_on(3)
 
-        self.assertIn(('place A', 0), on_the_day['goal 3'])
-        self.assertNotIn('goal 3', next_day)
+        self.assertEqual(on_the_day['goal 3'], [('place A', 0)])
+        self.assertEqual(next_day['goal 3'], [(NO_PLACE, 0)])
+
+    def test_day_of_an_emptying_keeps_the_places_with_money_taken_and_a_total(self):
+        goal_4 = self.open_goal('goal 4')
+        self.deposit(goal_4, self.place_a, 300, polish(5, 9))
+        self.deposit(goal_4, self.place_b, 200, polish(5, 9))
+        self.withdraw(goal_4, self.place_a, 300, polish(5, 10))
+        self.withdraw(goal_4, self.place_b, 200, polish(5, 10))
+        self.deposit(self.goal_1, self.place_a, 100, polish(6, 10))
+
+        emptying_day = self.summary_on(5)
+        day_after = self.summary_on(6)
+
+        self.assertEqual(
+            emptying_day['goal 4'], [('place A', 0), ('place B', 0), ('Total', 0)],
+        )
+        self.assertEqual(day_after['goal 4'], [(NO_PLACE, 0)])
 
     def test_a_single_place_shows_that_place_without_a_total(self):
         summary = self.summary_on(2, place_mode='select_active', place_id=self.place_a.pk)
@@ -433,35 +463,66 @@ class GoalSummaryTests(HistoryTestCase):
         # goal 3 changed place A that day (its balance is back to zero), so it is listed.
         self.assertEqual(summary['goal 3'], [('place A', 0)])
 
-    def test_a_fresh_goal_is_left_out_under_every_place_mode(self):
+    def test_a_fresh_goal_gets_the_placeholder_from_its_creation_day_under_all(self):
+        goals.create_goal(self.saver, 'fresh', polish(5, 9))
+        self.deposit(self.goal_1, self.place_a, 100, polish(4, 10))
+        self.deposit(self.goal_1, self.place_a, 100, polish(5, 10))
+
+        before = self.summary_on(4)
+        on_creation_day = self.summary_on(5, goal_actions=True)
+
+        self.assertNotIn('fresh', before)
+        self.assertEqual(on_creation_day['fresh'], [(NO_PLACE, 0)])
+        self.assertIn('goal 1', on_creation_day)
+
+    def test_there_is_no_placeholder_under_any_mode_but_all(self):
         goals.create_goal(self.saver, 'fresh', polish(5, 9))
         self.deposit(self.goal_1, self.place_a, 100, polish(5, 10))
         modes = (
-            {},
-            {'place_mode': 'select_active', 'place_id': self.place_a.pk},
             {'place_mode': 'all_active'},
+            {'place_mode': 'all_retired'},
+            {'place_mode': 'select_active', 'place_id': self.place_a.pk},
+            {'place_mode': 'select_retired', 'place_id': self.place_a.pk},
         )
         for mode in modes:
             with self.subTest(mode=mode):
-                summary = self.summary_on(5, goal_actions=True, **mode)
+                summary = self.summary_on(5, goal_actions=True, place_actions=True, **mode)
 
                 self.assertNotIn('fresh', summary)
-                self.assertIn('goal 1', summary)
+                self.assertNotIn(NO_PLACE, [name for rows in summary.values() for name, _ in rows])
+
+    def test_a_goal_filter_with_all_places_still_gets_the_placeholder(self):
+        summary = self.summary_on(
+            1, goal_actions=True, goal_mode='select_open', goal_id=self.goal_3.pk,
+        )
+
+        self.assertEqual(summary, {'goal 3': [(NO_PLACE, 0)]})
 
     def test_a_goal_created_after_the_day_is_not_in_that_days_summary(self):
         goals.create_goal(self.saver, 'later', polish(6, 9))
 
         self.assertNotIn('later', self.summary_on(2))
 
-    def test_a_goal_closed_with_nothing_that_day_is_left_out(self):
+    def test_a_goal_closed_with_nothing_that_day_is_left_out_even_under_all(self):
         goals.close_goal(self.saver, self.goal_3.pk, polish(3, 9))
         self.deposit(self.goal_1, self.place_a, 100, polish(4, 10))
+        closed_name = 'goal 3 (closed on 2025-01-03)'
 
-        on_the_day = self.summary_on(3, goal_mode='all_closed', goal_actions=True)
+        on_the_day = self.summary_on(3, goal_actions=True)
         next_day = self.summary_on(4)
+        closed_only = self.summary_on(3, goal_mode='all_closed', goal_actions=True)
 
-        self.assertEqual(on_the_day, {})
-        self.assertNotIn('goal 3 (closed on 2025-01-03)', next_day)
+        self.assertNotIn(closed_name, on_the_day)
+        self.assertNotIn(closed_name, next_day)
+        self.assertEqual(closed_only, {})
+
+    def test_a_goal_closed_later_still_has_the_placeholder_on_the_days_before(self):
+        goals.close_goal(self.saver, self.goal_3.pk, polish(3, 9))
+
+        summary = self.summary_on(1, goal_actions=True)
+
+        # Created on the 1st with nothing in it, closed on the 3rd: open on the 1st.
+        self.assertEqual(summary['goal 3 (closed on 2025-01-03)'], [(NO_PLACE, 0)])
 
     def test_a_goal_closed_on_the_day_with_a_change_that_day_still_shows(self):
         goal_4 = self.open_goal('goal 4')
@@ -775,6 +836,19 @@ class HistoryJsonTests(HistoryTestCase):
 
     def test_an_empty_history_is_an_empty_list(self):
         self.assertEqual(json.loads(history_json([])), [])
+
+    def test_the_placeholder_row_is_written_as_a_dash_with_zero_and_no_total(self):
+        goals.create_goal(self.saver, 'plain', polish(11, 9))
+
+        text = history_json(self.history(date_from=jan(11), date_to=jan(11)))
+
+        self.assertIn('"\u2014": 0.00', text)
+        [goals_summary] = [
+            item['Goals balance summary']
+            for item in json.loads(text, parse_float=Decimal)[0]['11-01-2025']
+            if 'Goals balance summary' in item
+        ]
+        self.assertEqual(goals_summary[-1], {'plain': [{NO_PLACE: Decimal('0.00')}]})
 
     def test_a_blank_message_is_an_empty_string(self):
         goals.create_goal(self.saver, 'plain', polish(11, 9))

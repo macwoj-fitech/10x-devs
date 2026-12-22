@@ -645,29 +645,29 @@ unchanged; the removed query key is ignored).
 
 #### Automated
 
-- [x] 5.1 Server-side pins pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_places ledger.tests.test_kitchen_sink ledger.tests.test_saver_auth`
-- [x] 5.2 No inline submit handler is left: `grep -rn "onsubmit" ledger/templates` prints nothing
-- [x] 5.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 5.1 Server-side pins pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_places ledger.tests.test_kitchen_sink ledger.tests.test_saver_auth` — 21fc23f
+- [x] 5.2 No inline submit handler is left: `grep -rn "onsubmit" ledger/templates` prints nothing — 21fc23f
+- [x] 5.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 21fc23f
 
 #### Manual
 
-- [x] 5.4 Withdraw: choosing goal and place shows `Available: …`, an amount above it is stopped by the browser, changing goal or place updates it, switching to Deposit clears it
-- [x] 5.5 A goal with nothing in the chosen place shows `Available: 0.00` and Apply is stopped by the browser
-- [x] 5.6 Fee shows the place total as its limit and Interest shows no hint
-- [x] 5.7 Typing 2 digits (4 for the year) moves focus on in every time widget (money forms, add goal/place, close, retire, reactivate) and in the date parts of History and the Places lookup; arrow keys and spinners do not move focus; typing one digit does not
-- [x] 5.8 Double-clicking Apply on a money form records one entry; after a validation error or the browser Back button the button works again
-- [x] 5.9 With JavaScript disabled the money forms still submit and the server still refuses an excess withdrawal
+- [x] 5.4 Withdraw: choosing goal and place shows `Available: …`, an amount above it is stopped by the browser, changing goal or place updates it, switching to Deposit clears it — 21fc23f
+- [x] 5.5 A goal with nothing in the chosen place shows `Available: 0.00` and Apply is stopped by the browser — 21fc23f
+- [x] 5.6 Fee shows the place total as its limit and Interest shows no hint — 21fc23f
+- [x] 5.7 Typing 2 digits (4 for the year) moves focus on in every time widget (money forms, add goal/place, close, retire, reactivate) and in the date parts of History and the Places lookup; arrow keys and spinners do not move focus; typing one digit does not — 21fc23f
+- [x] 5.8 Double-clicking Apply on a money form records one entry; after a validation error or the browser Back button the button works again — 21fc23f
+- [x] 5.9 With JavaScript disabled the money forms still submit and the server still refuses an excess withdrawal — 21fc23f
 
 ### Phase 6: Goals summary: placeholder row and goal separators
 
 #### Automated
 
-- [ ] 6.1 Tests written first fail on the Phase 4 code, then pass: `scripts/test.sh ledger.tests.test_history ledger.tests.test_history_http ledger.tests.test_kitchen_sink`
-- [ ] 6.2 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 6.1 Tests written first fail on the Phase 4 code, then pass: `scripts/test.sh ledger.tests.test_history ledger.tests.test_history_http ledger.tests.test_kitchen_sink`
+- [x] 6.2 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 6.3 On the local `test` saver with `Show places: All`, a goal with no money shows `—` / `0.00` and no `Total`, from its creation day and from the day after it was emptied, until it is closed
-- [ ] 6.4 Day D of an emptying shows the places with money taken, plus `Total` when there are 2 or more
-- [ ] 6.5 The two separator variants are compared on `/ui/kitchen-sink/` and one is chosen; the other is removed
-- [ ] 6.6 The page and the Download file agree
+- [x] 6.3 On the local `test` saver with `Show places: All`, a goal with no money shows `—` / `0.00` and no `Total`, from its creation day and from the day after it was emptied, until it is closed
+- [x] 6.4 Day D of an emptying shows the places with money taken, plus `Total` when there are 2 or more
+- [x] 6.5 The two separator variants are compared on `/ui/kitchen-sink/` and one is chosen; the other is removed
+- [x] 6.6 The page and the Download file agree

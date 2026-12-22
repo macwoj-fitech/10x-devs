@@ -24,13 +24,13 @@
     <div>
       <h3>Goals balance summary</h3>
       {% if day.goal_rows %}
-      <table class="data-table">
+      <table class="data-table history-goals">
         <thead>
           <tr><th>Goal</th><th>Place</th><th>Amount</th></tr>
         </thead>
         <tbody>
           {% for row in day.goal_rows %}
-          <tr{% if row.is_total %} class="is-total"{% endif %}>
+          <tr{% if row.is_total %} class="is-total"{% elif row.is_goal_start %} class="is-goal-start"{% endif %}>
             <td>{{ row.goal }}</td>
             <td>{{ row.place }}</td>
             <td>{{ row.amount }}</td>

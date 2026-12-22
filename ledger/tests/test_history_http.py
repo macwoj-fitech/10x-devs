@@ -308,12 +308,34 @@ class HistorySummaryTests(HistoryHttpTestCase):
             self.rows(day_two, 'place_rows'),
             [('Bank', '70.00'), ('Old card', '0.00'), ('Total', '70.00', 'total')],
         )
-        # Holiday holds nothing on day 1, so it has no block; both places exist and are listed.
-        self.assertEqual(self.rows(day_one, 'goal_rows'), [])
+        # Holiday holds nothing on day 1: under All it gets the one-row placeholder, no Total.
+        # Both places exist and are listed.
+        self.assertEqual(self.rows(day_one, 'goal_rows'), [('Holiday', '\u2014', '0.00')])
         self.assertEqual(
             self.rows(day_one, 'place_rows'),
             [('Bank', '0.00'), ('Old card', '0.00'), ('Total', '0.00', 'total')],
         )
+
+    def test_there_is_no_placeholder_when_the_places_are_not_all(self):
+        for places in ('all_active', 'all_retired'):
+            with self.subTest(places=places):
+                days = self.get(places=places, goals='all', **ALL_BOXES).context['days']
+
+                day_one = days[-1]
+                self.assertEqual(self.rows(day_one, 'goal_rows'), [])
+
+    def test_the_first_row_of_each_goal_block_is_marked_for_the_separators(self):
+        goals.apply_movements(
+            self.saver, {self.holiday.pk: goals.Movement(self.old.pk, 500)}, {}, polish(2, 12),
+        )
+        goals.create_goal(self.saver, 'Car', polish(2, 9))
+
+        [day_two, _] = self.get(**SHOW_ALL).context['days']
+
+        starts = [row['goal'] for row in day_two['goal_rows'] if row.get('is_goal_start')]
+        self.assertEqual(starts, ['Holiday', 'Car'])
+        named = [row['goal'] for row in day_two['goal_rows'] if row['goal']]
+        self.assertEqual(starts, named)
 
     def test_a_goal_in_two_places_gets_a_bold_total(self):
         goals.apply_movements(

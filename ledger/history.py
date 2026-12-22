@@ -9,11 +9,13 @@ export. Nothing here knows about requests or HTML, and every read is scoped to t
 Status is the status now: which places and goals a mode shows is decided by their status now (a
 place retired now is never shown as active). An active place shows its whole history.
 
-The summaries list only what there is to show. A goal has a block only with at least one place row
-(its balance in a shown place is not zero, or it had a money change there that day). A place is
+The summaries list only what there is to show. A goal's block lists its place rows (its balance in a
+shown place is not zero, or it had a money change there that day). Under `All` places only, an open
+goal with no place row (created before the end of the day, not closed by then) gets one placeholder
+row, `NO_PLACE` at zero; under any other place mode a goal with no row has no block. A place is
 listed on every day it exists (opened by the end of the day, and active at the end of it or
 retired, reactivated or opened during it), whatever it holds. `Total` exists only over 2 or more
-rows, even when all are zero; a summary with no rows is empty.
+rows, even when all are zero (so never over the placeholder); a summary with no rows is empty.
 """
 
 import json
@@ -36,6 +38,9 @@ LineAction = Literal[
 ]
 
 _Pair = tuple[int, int]  # (goal id, place id)
+
+# The place shown for an open goal that holds nothing (the page's "not applicable" dash).
+NO_PLACE = '\u2014'
 
 # Entry kind values (see Entry.Kind) -> the action a history line shows.
 _GOAL_ACTIONS: dict[str, LineAction] = {'goal_opened': 'open', 'goal_closed': 'close'}
@@ -90,7 +95,8 @@ class PlaceBalance:
 class GoalSummaryRow:
     """A goal's end-of-day balance per place row. `total_minor` is None unless 2+ rows.
 
-    A goal with no place row has no block at all.
+    An open goal with nothing in any place has the one placeholder row (`NO_PLACE`, zero) under
+    `All` places and no block at all under any other place mode.
     """
 
     goal_name: str
@@ -134,6 +140,11 @@ def _place_passes(place: Place, history_filter: HistoryFilter) -> bool:
     if mode.endswith('_retired'):
         return place.retired_at is not None
     return True
+
+
+def _open_at(goal: Goal, moment: datetime) -> bool:
+    """True if the goal was created before `moment` and not yet closed at it."""
+    return goal.created_at < moment and (goal.closed_at is None or goal.closed_at >= moment)
 
 
 def _local_day(moment: datetime) -> date:
@@ -230,6 +241,7 @@ def build_history(saver: AbstractBaseUser, history_filter: HistoryFilter) -> lis
     for day in sorted(lines_by_day, reverse=True):
         day_balances = balances[day]
         day_changed = changed[day]
+        day_end = bounds[day][1]
 
         goal_rows: list[GoalSummaryRow] = []
         for goal in shown_goals:
@@ -240,7 +252,10 @@ def build_history(saver: AbstractBaseUser, history_filter: HistoryFilter) -> lis
                 or (goal.pk, place.pk) in day_changed
             )
             if not place_lines:
-                continue
+                # Only under All places does an open goal that holds nothing get its one row.
+                if history_filter.place_mode != 'all' or not _open_at(goal, day_end):
+                    continue
+                place_lines = (PlaceBalance(NO_PLACE, 0),)
             goal_total = (
                 sum(line.amount_minor for line in place_lines) if len(place_lines) >= 2 else None
             )

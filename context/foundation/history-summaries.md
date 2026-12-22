@@ -34,13 +34,15 @@ file both render from the same `HistoryDay` structure, so they always carry the 
 ## 2. Goals balance summary
 
 One block per goal that has something to show. Each block lists that goal's balance per place, then a total when
-it lists 2 or more places.
+it lists 2 or more places. Under `All` places only, an open goal that holds nothing gets one placeholder row
+(`—`, `0.00`).
 
 ### Which goals get a block (day D)
 
-A goal passes the **goal filter** (status now, see section 4) and has **at least one place row**. There is no
-separate rule for creation or closing: a goal not yet created, or closed on an earlier day, holds nothing and
-changes nothing, so it has no row and therefore no block. A goal closed on D that changed a place on D still shows.
+A goal passes the **goal filter** (status now, see section 4) and has **at least one place row**, or, under `All`
+places only, is **open on D** and gets the placeholder. Open on D means created before the end of D and not closed
+by the end of D, so a goal not yet created, or closed on D or earlier, never gets the placeholder. A goal closed on D
+that changed a place on D still shows, through its real rows.
 
 ### Which place rows a goal block carries
 
@@ -55,20 +57,32 @@ when **either**:
 So on the day a goal drops to `0.00` in a place the row is `place A: 0.00`, and from the next day it is gone.
 Condition 2 looks at *all* of the day's money changes, whether or not the Money change box is ticked.
 
+### The placeholder row
+
+When an open goal has no place row on D, and `Show places` is `All`, its block is one row: place `—` (the page's
+"not applicable" dash), amount `0.00`. It covers a fresh goal (from its creation day) and a goal emptied on an
+earlier day (from the day after). One row, so it never has a `Total`. In the file it is
+`{"goal": [{"—": 0.00}]}`. Under `All active now`, `All retired now` and every `Select ...` place mode there is no
+placeholder: a goal with no row is left out, so `All retired now` can leave both summaries empty. A goal filter does
+not change this (a selected goal gets the placeholder under `All` places).
+
 ### Total
+
+The placeholder is a single row, so it has no `Total`.
 
 | Rows in the block | Total line |
 | --- | --- |
 | 2 or more (any place filter, also when all are `0.00`) | bold `Total` = sum of the rows in this block |
-| 1 (for example one place selected) | **no Total** |
+| 1 (for example one place selected, or the placeholder) | **no Total** |
 
 ### Special cases
 
 | Scenario | What happens |
 | --- | --- |
-| Goal holds nothing in every shown place and did not change any of them that day: just created, or emptied on an earlier day, or closed with no change that day, or its money sits only in places the place filter hides (`All retired`) | **left out entirely**: no block and no `Total` |
-| Goal deposited and withdrew everything the same day in two places | `place A: 0.00`, `place B: 0.00` and a bold `Total: 0.00`; from the next day it is left out |
-| Same, in one place only | `place A: 0.00` and no Total; from the next day it is left out |
+| Open goal holds nothing in every shown place and did not change any of them that day: just created, or emptied on an earlier day, or its money sits only in places the place filter hides | under `All` places: one `—` / `0.00` row, no `Total`; under any other place mode: **left out entirely** (no block, no `Total`) |
+| Goal closed on D or earlier with no change on D | **left out entirely**, under every place mode |
+| Goal deposited and withdrew everything the same day in two places | `place A: 0.00`, `place B: 0.00` and a bold `Total: 0.00`; from the next day the `—` / `0.00` placeholder (under `All` places) |
+| Same, in one place only | `place A: 0.00` and no Total; from the next day the `—` / `0.00` placeholder (under `All` places) |
 | Goal closed on D | listed on D only if it changed a place that day (its rows are zero, because closing needs a zero balance); gone on D+1 |
 | One place selected and it does not exist on D (not yet opened, or already retired, section 3) | no goal blocks at all (`[]`) |
 
@@ -146,9 +160,9 @@ drop-down options say "now"):
 | # | Scenario | Goals summary | Places summary |
 | --- | --- | --- | --- |
 | 1 | All goals, all places, normal day | Per goal: each place with a balance or change, plus `Total` when the block has 2 or more rows | Every place that exists, plus `Total` when 2 or more |
-| 2 | Goal drops to zero in a place on D | `place: 0.00` on D, gone on D+1 | the place still listed (it exists) |
-| 3 | Goal created, no money yet | goal left out (its open line still shows) | no effect |
-| 4 | Goal closed on D | listed on D only if it changed a place that day, gone from D+1; with no change it is left out | no effect |
+| 2 | Goal drops to zero in a place on D | `place: 0.00` on D, then `—` / `0.00` from D+1 under `All` places (nothing under another place mode) | the place still listed (it exists) |
+| 3 | Goal created, no money yet | under `All` places: `—` / `0.00`, no `Total`, from its creation day; under another place mode the goal is left out (its open line still shows) | no effect |
+| 4 | Goal closed on D | listed on D only if it changed a place that day, gone from D+1; with no change it is left out (also under `All` places) | no effect |
 | 5 | Place retired on D | on D a goal gets a `place: 0.00` row only if it changed that place on D; from D+1 the place has no row | place listed on D at `0.00`, gone from D+1 |
 | 6 | Place reactivated | row returns when balance is non-zero or changed | place listed again from the reactivation day |
 | 7 | Place opened on D | goal rows appear once money moves | listed on D at `0.00` |
@@ -179,12 +193,13 @@ share is zero get no transaction. So a zero-share goal has no "change" that day 
 | Download name | | `<username>-history-DD-MM-YYYY.json` (today, Polish time) |
 
 Example of one day's summaries in the file (all goals, all places; goal 3 was closed on an earlier day, so it has no
-block):
+block; goal 4 is open and holds nothing, so it has the placeholder):
 
 ```json
 {"Goals balance summary": [
     {"goal 1": [{"place A": 1100.00}, {"place B": 505.00}, {"Total": 1605.00}]},
-    {"goal 2": [{"place A": 100.00}, {"place B": 252.50}, {"Total": 352.50}]}
+    {"goal 2": [{"place A": 100.00}, {"place B": 252.50}, {"Total": 352.50}]},
+    {"goal 4": [{"—": 0.00}]}
 ]},
 {"Places balance summary": [
     {"place A": 1200.00}, {"place B": 757.50}, {"place C": 0.00}, {"Total": 1957.50}
