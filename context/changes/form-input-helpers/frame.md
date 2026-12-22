@@ -60,6 +60,8 @@ The observation in (2) could come from any of these:
   amounts or the filter mode. `—` is never introduced, so item 4 is resolved without a dash.
 - Bold already applies only to Total rows (`.is-total td { font-weight: 600 }`, `components.css`). Nothing else is
   bold, and nothing to change there.
+- Language switch: first asked for inside this slice, then moved by the user to the roadmap's Parked list
+  (2026-12-22). It is not part of this brief.
 
 ## Cross-System Convention
 
@@ -84,12 +86,22 @@ New rules as agreed (to be written into `history-summaries.md`, PRD FR-019 and t
 
 - Goal block: listed only if it has ≥1 place row (row rule unchanged: balance ≠ 0 or money change on D). This
   replaces the "Total: 0.00 only" case and the single-place-only exclusion.
-- Places summary: rows as today. A summary with no rows is empty.
+- Places summary: a place row shows when, and only when, its amount is not 0.00 or it changed on D (money, or an
+  open / retire / reactivate). This replaces "every active place, even at 0.00" and the one-goal-selected
+  exception, so all goals and one goal select places the same way. A summary with no rows is empty.
+- The "which goals / places are candidates on D" tables (created before the end of D, closed before the start of D,
+  opened by the end of D, retired before D) are dropped. The row rule implies them: a goal not yet created or
+  already closed, and a place not yet opened or already retired, have 0.00 and no change, so they get no row.
+  Closing and retiring need a zero balance and take no later entries, so no output changes from this part.
 - `Total` exactly when a block (goal block or Places summary) lists ≥2 rows, bold, even if every row is `0.00`.
   The "one place selected → no Total" rule falls out of this.
 - Visible consequences: a just-created goal with no money (§6 row 3), and a zero-balance goal on its closing day
   with no change (§6 row 4), drop out of the Goals summary. Their open/close line still shows. Under `All retired`
-  goals with money only in active places disappear (§6 row 10).
+  goals with money only in active places disappear (§6 row 10). An empty active place with no change that day no
+  longer shows at `0.00`, and a reactivated empty place shows only on its reactivation day. With one goal selected,
+  a place opened that day now shows at `0.00` (today it is dropped).
+- The option "Include earlier history of active places" is removed (see track 5), which removes the only
+  mode-dependent time cut from the summaries.
 
 ## Confidence
 
@@ -97,12 +109,16 @@ New rules as agreed (to be written into `history-summaries.md`, PRD FR-019 and t
 
 ## What Changes for /10x-plan
 
-The slice is no longer only form helpers. The plan should carry four independent tracks:
+The slice is no longer only form helpers. The plan should carry five tracks (tracks 2 and 5 touch the same
+History code and tests, so they are planned together):
 
 1. The original JS form helpers.
 2. The History summary rule change: `ledger/history.py` `build_history` (goal-row and total logic) and
    `views.history_day_context`; tests `ledger/tests/test_history.py` (~68 Total/summary assertions, e.g. lines
    387–534, 643–681, 814–844) and `test_history_http.py`; PRD FR-019; `history-summaries.md` §2, §3, §6, §7.
+   Extended with simplification candidates 1 and 2 (adopted 2026-12-22): one row rule for goal and place rows, and
+   the candidate tables removed. In code this drops the `created_at` / `closed_at` checks and the "active at the end
+   of the day" test (the place status events stay, because open / retire / reactivate is still a change).
 3. Docs: roadmap S-12 `done` (folded into S-11) and a new S-16 row for this slice, plus `change.md` title and notes.
 4. **Say "status now" where the choice is made** (agreed 2026-12-18). The status filters judge goals and places by
    their status today, on every day shown. So a goal closed today or a place retired today is left out of earlier
@@ -114,21 +130,39 @@ The slice is no longer only form helpers. The plan should carry four independent
      stays plain. Labels live in `PLACE_MODE_CHOICES` / `GOAL_MODE_CHOICES` (`ledger/forms.py:319-328`). The mode
      values do not change, so URLs keep working.
    - `history-summaries.md` §4 states the rule once, for goals **and** places, with the bank-mismatch example. The
-     goal-only parenthesis in §3 goes. PRD FR-019 / FR-020 get the same wording.
+     goal-only parenthesis in §3 goes. PRD FR-019 gets the same wording (FR-020 is removed by track 5).
    - Out of scope: the page intro sentence stays as it is. A longer explanation and a filter record in the download
      are parked in the roadmap ("Help" button on History; download records its filter).
+5. **Remove the option "Include earlier history of active places"** (simplification candidate 3, adopted
+   2026-12-22). Scope: the form field and its `disabled` logic (`ledger/forms.py:390`, `:428`, `:476`), the
+   template line (`history.html:48`) and the kitchen-sink samples (`kitchen_sink.html:46`, `:230`), the greying-out
+   in `ledger/static/ledger/history.js:83`, the `HistoryFilter` field and the period-start narrowing in
+   `ledger/history.py` (`_current_period_starts`, `in_current_period`, the `day_places` cut), the tests that pin it
+   (`test_history.py` ~738–912, `test_history_http.py` ~73–176), PRD FR-020, `history-summaries.md` §4 table, §5 and
+   §6 rows 14–15, the mention in `roadmap.md:483` and the History intro text if it names the option. Archived plans
+   are left unchanged.
+   - **Decided 2026-12-22 (user): the whole history stays.** Removing the box leaves today's ticked behaviour for
+     All active / Select active: an active place shows all its lines, including from before it was last retired,
+     and is counted on every day it exists. `Date from` is the way to start later. Today's unticked default (a
+     place's history starts at its latest opening or reactivation) goes with the box.
+   - Side effect: the "day with both summaries empty because of an earlier period" case (§5) disappears.
 
 Decide in planning whether S-16 joins milestone M-1, which would reopen its "every S-NN done" condition.
 
-## Simplification candidates (item 5, for discussion — not decided)
+## Simplification candidates (item 5)
 
-1. **One row rule for both summaries**: a goal×place or place row shows when, and only when, its value is not 0 or it
-   changed on D (money or status). This drops "every active place even at 0.00" and the one-goal-selected exception.
-2. **Drop the creation/closing and place-status tables (§2, §3).** Under the row rule they are implied: a goal not
-   yet created, or closed earlier, has zero balance and no change, and so does a place retired earlier.
-3. **Remove or narrow "Include earlier history of active places" (§5, FR-020).** It is the only time cut that
-   depends on mode and place. It is the only way to get a day with both summaries empty. `Date from` covers most
-   of its use.
+Candidates 1–3 were adopted on 2026-12-22 (rule text under "New rules as agreed", scope in tracks 2 and 5 above).
+Candidate 5 is not decided.
+
+1. **One row rule for both summaries** — adopted. A goal×place or place row shows when, and only when, its value is
+   not 0 or it changed on D (money or status). This drops "every active place even at 0.00" and the
+   one-goal-selected exception.
+2. **Drop the creation/closing and place-status tables (§2, §3)** — adopted. Under the row rule they are implied: a
+   goal not yet created, or closed earlier, has zero balance and no change, and so does a place retired earlier.
+   The goal half stands alone; the place half depends on candidate 1.
+3. **Remove "Include earlier history of active places" (§5, FR-020)** — adopted as a removal, not a narrowing. It is
+   the only time cut that depends on mode and place, and the only way to get a day with both summaries empty.
+   `Date from` covers most of its use. The whole history stays (decided 2026-12-22, track 5).
 4. **State "status now" once**, including its cost: under `All open`, place values leave out goals closed now, and
    under `All active` goal and place totals leave out places retired now. Adopted as track 4 above.
 5. Fix the dead link to the example `history.json` in `history-summaries.md` (the file is not in the repo).

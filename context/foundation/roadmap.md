@@ -584,6 +584,7 @@ PRD non-goal means revising the PRD first.
 - **Mobile-optimized interface** — Why parked: PRD §Non-Goals; the quality target is mainstream
   desktop browsers only.  
 - **Permanent deletion of closed goals** Why Parked: PRD §Non-Goals, exceeds the MVP list of features
+- **Permanent deletion of retired places** Why Parked: exceeds the MVP list of features
 - **"Help" button on the History page** — Why parked: the drop-downs say "now" in their option names
   (`form-input-helpers`, 2026-12-18), but the full explanation needs more room than a filter label. When picked up, a
   Help button opens an explanation of the filters and summaries. It would hold the intro sentence on what
@@ -593,14 +594,34 @@ PRD non-goal means revising the PRD first.
 - **The History download records its filter** — Why parked: `history.json` does not say which filter produced it,
   so a reader can mistake an `All open` place amount for the bank's balance. Picking it up changes the file format
   (FR-021), for example a leading entry listing the filter, so it needs its own decision.
+- **Language switch, English ⇄ Polish** — Why parked: asked for on 2026-12-22 while framing `form-input-helpers`, then
+  moved out because it is the largest piece of work in that slice (it touches every template, form label, service
+  error message and the tests) and independent of the History and form-helper changes. Wanted: a button in the
+  top-right corner of every page, the login page included, reading "Polski 🇵🇱" while the page is English and
+  "English 🇬🇧" while it is Polish. English stays the default. The saver's answers at framing time:
+  - **In scope:** pages and forms (including the error messages the services raise), plus the History line types,
+    actions and summary names.
+  - **Optional:** the `history.json` keys and values; skip them if they take extra effort (they change the FR-021
+    file format).
+  - **How long the choice lasts:** whatever is easiest to implement; the expectation is that it stays until changed,
+    in that browser, with no per-account setting.
+  - **Out of scope** (my assumption, not asked): the Django admin site, and text the saver typed (goal and place
+    names, messages).
+  - **Facts when it is picked up** (checked 2026-12-22): the PRD has no language requirement, so a new FR is needed.
+    `USE_I18N` is on, but there is no locale middleware, no `locale/` folder and no marked string. `msgfmt` and
+    `xgettext` are not installed locally, so building translation files touches CI and the VPS deploy, or compiled
+    files are committed. `base.html` has no header, so the top bar is new layout. AGENTS.md allows no new
+    JavaScript, so the button must work without a script. The ~155 tests that assert English text keep holding if
+    English stays the default. Do it after the History changes of `form-input-helpers`, so each string is
+    translated once.
+- **Self-service signup** — Why parked: PRD §Non-Goals; the population is closed and known, so an
+  open registration form adds only an abuse surface.
 **=========vvv========= Very unlikely to implement (unlike the three above) =========vvv=========**
 
 - **Purpose-built admin console, replacing Django's built-in admin site** — Why parked: F-02 decided
   to reuse the built-in admin for now, which makes the PRD's "admin never sees saver data" guardrail
   depend on remembering not to register the goal and transaction models. A purpose-built console
   would make that boundary structural instead of a convention.
-- **Self-service signup** — Why parked: PRD §Non-Goals; the population is closed and known, so an
-  open registration form adds only an abuse surface.
 - **Multiple currencies** — Why parked: PRD §Non-Goals; amounts are currency-agnostic minor units.
 - **Editing or deleting past deposits and withdrawals** — Why parked: PRD §Non-Goals; history is
   append-only and a mistake is corrected with a new entry.
