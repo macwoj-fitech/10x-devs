@@ -530,8 +530,7 @@ def history_day_context(day: HistoryDay) -> dict:
                 {"goal": "", "place": "Total", "amount": format_minor(goal_row.total_minor),
                  "is_total": True},
             )
-        if rows:
-            rows[0]["goal"] = goal_row.goal_name
+        rows[0]["goal"] = goal_row.goal_name
         goal_rows.append(rows)
     place_rows: list[dict[str, str | bool]] = [
         {"place": balance.place_name, "amount": format_minor(balance.amount_minor)}

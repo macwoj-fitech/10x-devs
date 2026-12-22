@@ -280,6 +280,78 @@ class HistoryShowTests(HistoryHttpTestCase):
         self.assertNotContains(response, 'Pay slip')
 
 
+class HistorySummaryTests(HistoryHttpTestCase):
+    def setUp(self):
+        super().setUp()
+        goals.apply_movements(
+            self.saver, {self.holiday.pk: goals.Movement(self.bank.pk, 10000)}, {}, polish(2, 10),
+        )
+        goals.apply_movements(
+            self.saver, {}, {self.holiday.pk: goals.Movement(self.bank.pk, 3000)}, polish(2, 11),
+        )
+
+    @staticmethod
+    def rows(day, key):
+        return [
+            tuple(row[name] for name in ('goal', 'place', 'amount') if name in row)
+            + (('total',) if row.get('is_total') else ())
+            for row in day[key]
+        ]
+
+    def test_rows_and_total_follow_what_is_listed(self):
+        days = self.get(**SHOW_ALL).context['days']
+
+        day_two, day_one = days
+        # One place row for Holiday: no Total. Two places listed: a Total.
+        self.assertEqual(self.rows(day_two, 'goal_rows'), [('Holiday', 'Bank', '70.00')])
+        self.assertEqual(
+            self.rows(day_two, 'place_rows'),
+            [('Bank', '70.00'), ('Old card', '0.00'), ('Total', '70.00', 'total')],
+        )
+        # Holiday holds nothing on day 1, so it has no block; both places exist and are listed.
+        self.assertEqual(self.rows(day_one, 'goal_rows'), [])
+        self.assertEqual(
+            self.rows(day_one, 'place_rows'),
+            [('Bank', '0.00'), ('Old card', '0.00'), ('Total', '0.00', 'total')],
+        )
+
+    def test_a_goal_in_two_places_gets_a_bold_total(self):
+        goals.apply_movements(
+            self.saver, {self.holiday.pk: goals.Movement(self.old.pk, 500)}, {}, polish(2, 12),
+        )
+
+        [day_two, _] = self.get(**SHOW_ALL).context['days']
+
+        self.assertEqual(
+            self.rows(day_two, 'goal_rows'),
+            [('Holiday', 'Bank', '70.00'), ('', 'Old card', '5.00'),
+             ('', 'Total', '75.00', 'total')],
+        )
+
+    def test_all_retired_on_a_saver_with_no_retired_place_shows_both_summaries_empty(self):
+        response = self.get(places='all_retired', goals='all', **ALL_BOXES)
+
+        # Only the goal opening on day 1 is shown: the money changes sit in active places.
+        self.assertContains(response, 'No goals to show.', count=1)
+        self.assertContains(response, 'No places to show.', count=1)
+        self.assertNotContains(response, 'Total')
+        for day in response.context['days']:
+            self.assertEqual((day['goal_rows'], day['place_rows']), ([], []))
+
+    def test_the_download_for_that_filter_has_empty_summaries_and_no_total(self):
+        response = self.get('history_download', places='all_retired', goals='all', **ALL_BOXES)
+
+        body = response.content.decode()
+        parsed = json.loads(body)
+        self.assertEqual(len(parsed), 1)
+        for day in parsed:
+            [items] = day.values()
+            self.assertEqual(items[-2:], [
+                {'Goals balance summary': []}, {'Places balance summary': []},
+            ])
+        self.assertNotIn('Total', body)
+
+
 class HistoryDownloadTests(HistoryHttpTestCase):
     def setUp(self):
         super().setUp()

@@ -523,29 +523,29 @@ unchanged; the removed query key is ignored).
 
 #### Automated
 
-- [x] 2.1 No trace of the option in code: `grep -rn "include_earlier" ledger` prints nothing
-- [x] 2.2 History tests pass: `scripts/test.sh ledger.tests.test_history ledger.tests.test_history_http ledger.tests.test_kitchen_sink`
-- [x] 2.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 2.1 No trace of the option in code: `grep -rn "include_earlier" ledger` prints nothing — 129d4f7
+- [x] 2.2 History tests pass: `scripts/test.sh ledger.tests.test_history ledger.tests.test_history_http ledger.tests.test_kitchen_sink` — 129d4f7
+- [x] 2.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 129d4f7
 
 #### Manual
 
-- [x] 2.4 The History page has no fourth checkbox, and the eight options read `… now`; a greyed id list copies the `… now` label
-- [x] 2.5 Under `All active now`, a place that was retired and reactivated shows its pre-retirement lines too
-- [x] 2.6 `/ui/kitchen-sink/` (DEBUG on) shows the relabelled drop-downs and no leftover checkbox
+- [x] 2.4 The History page has no fourth checkbox, and the eight options read `… now`; a greyed id list copies the `… now` label — 129d4f7
+- [x] 2.5 Under `All active now`, a place that was retired and reactivated shows its pre-retirement lines too — 129d4f7
+- [x] 2.6 `/ui/kitchen-sink/` (DEBUG on) shows the relabelled drop-downs and no leftover checkbox — 129d4f7
 
 ### Phase 3: History summary rules (tests first)
 
 #### Automated
 
-- [ ] 3.1 Tests written first fail on the Phase 2 code, then pass: `scripts/test.sh ledger.tests.test_history.GoalSummaryTests ledger.tests.test_history.PlaceSummaryTests ledger.tests.test_history.HistoryJsonTests ledger.tests.test_history_http`
-- [ ] 3.2 The old special cases are gone: `grep -n "single_place\|single_goal\|created_at >= end" ledger/history.py` prints nothing
-- [ ] 3.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 3.1 Tests written first fail on the Phase 2 code, then pass: `scripts/test.sh ledger.tests.test_history.GoalSummaryTests ledger.tests.test_history.PlaceSummaryTests ledger.tests.test_history.HistoryJsonTests ledger.tests.test_history_http`
+- [x] 3.2 The old special cases are gone: `grep -n "single_place\|single_goal\|created_at >= end" ledger/history.py` prints nothing
+- [x] 3.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 3.4 On the local `test` saver with `All retired now`, the days that hold only goal actions show "No goals to show." and "No places to show." and no `Total`
-- [ ] 3.5 A goal holding money in two places under `All` shows a bold `Total`; with money in one place it shows no `Total`
-- [ ] 3.6 An empty active place now appears at `0.00` in the Places summary, and the Download file for the same filter matches the page
+- [x] 3.4 On the local `test` saver with `All retired now`, the days that hold only goal actions show "No goals to show." and "No places to show." and no `Total`
+- [x] 3.5 A goal holding money in two places under `All` shows a bold `Total`; with money in one place it shows no `Total`
+- [x] 3.6 An empty active place now appears at `0.00` in the Places summary, and the Download file for the same filter matches the page
 
 ### Phase 4: History docs sync
 

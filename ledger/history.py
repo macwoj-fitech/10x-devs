@@ -8,6 +8,12 @@ export. Nothing here knows about requests or HTML, and every read is scoped to t
 
 Status is the status now: which places and goals a mode shows is decided by their status now (a
 place retired now is never shown as active). An active place shows its whole history.
+
+The summaries list only what there is to show. A goal has a block only with at least one place row
+(its balance in a shown place is not zero, or it had a money change there that day). A place is
+listed on every day it exists (opened by the end of the day, and active at the end of it or
+retired, reactivated or opened during it), whatever it holds. `Total` exists only over 2 or more
+rows, even when all are zero; a summary with no rows is empty.
 """
 
 import json
@@ -82,7 +88,10 @@ class PlaceBalance:
 
 @dataclass(frozen=True)
 class GoalSummaryRow:
-    """A goal's end-of-day balance per shown place. `total_minor` is None for a single place."""
+    """A goal's end-of-day balance per place row. `total_minor` is None unless 2+ rows.
+
+    A goal with no place row has no block at all.
+    """
 
     goal_name: str
     places: tuple[PlaceBalance, ...]
@@ -91,7 +100,7 @@ class GoalSummaryRow:
 
 @dataclass(frozen=True)
 class PlaceSummary:
-    """The Places summary rows of a day. `total_minor` is None when one place is selected."""
+    """The Places summary rows of a day. `total_minor` is None unless there are 2 or more rows."""
 
     rows: tuple[PlaceBalance, ...]
     total_minor: int | None
@@ -217,43 +226,34 @@ def build_history(saver: AbstractBaseUser, history_filter: HistoryFilter) -> lis
     balances, changed = _end_of_day_balances(saver, days_ascending, bounds)
     place_states = _place_states(saver, days_ascending, bounds)
 
-    single_place = history_filter.place_mode.startswith('select_')
-    single_goal = history_filter.goal_mode.startswith('select_')
     result: list[HistoryDay] = []
     for day in sorted(lines_by_day, reverse=True):
-        start, end = bounds[day]
         day_balances = balances[day]
         day_changed = changed[day]
 
         goal_rows: list[GoalSummaryRow] = []
         for goal in shown_goals:
-            if goal.created_at >= end or (goal.closed_at is not None and goal.closed_at < start):
-                continue
             place_lines = tuple(
                 PlaceBalance(place.name, day_balances.get((goal.pk, place.pk), 0))
                 for place in shown_places
                 if day_balances.get((goal.pk, place.pk), 0) != 0
                 or (goal.pk, place.pk) in day_changed
             )
-            if single_place and not place_lines:
+            if not place_lines:
                 continue
-            total = None if single_place else sum(line.amount_minor for line in place_lines)
-            goal_rows.append(GoalSummaryRow(goal.name, place_lines, total))
+            goal_total = (
+                sum(line.amount_minor for line in place_lines) if len(place_lines) >= 2 else None
+            )
+            goal_rows.append(GoalSummaryRow(goal.name, place_lines, goal_total))
 
         place_rows: list[PlaceBalance] = []
         for place in shown_places:
             state = place_states[day].get(place.pk)
             if state is None or not (state.active or state.changed):
                 continue
-            if single_goal and all(
-                day_balances.get((goal.pk, place.pk), 0) == 0
-                and (goal.pk, place.pk) not in day_changed
-                for goal in shown_goals
-            ):
-                continue
             value = sum(day_balances.get((goal.pk, place.pk), 0) for goal in shown_goals)
             place_rows.append(PlaceBalance(place.name, value))
-        place_total = None if single_place else sum(row.amount_minor for row in place_rows)
+        place_total = sum(row.amount_minor for row in place_rows) if len(place_rows) >= 2 else None
 
         result.append(HistoryDay(
             day=day,
