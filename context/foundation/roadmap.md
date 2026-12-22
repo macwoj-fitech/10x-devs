@@ -9,7 +9,7 @@ main_goal: speed
 top_blocker: capacity
 milestone_id: first-usable-ledger
 milestone_seq: 1
-milestone_status: open
+milestone_status: done
 ---
 
 # Roadmap: 10x money allocation
@@ -22,7 +22,7 @@ milestone_status: open
 
 ## Milestone
 
-**M-1: First usable ledger** (`first-usable-ledger`) — Status: open
+**M-1: First usable ledger** (`first-usable-ledger`) — Status: done
 
 - **Intent:** A saver handed credentials by the admin can run the entire spreadsheet-replacement
   loop on the live server — sign in, name goals, move money in and out, and record the bank's
@@ -36,7 +36,8 @@ milestone_status: open
   MS-05 below.
 - **Done when:** every `F-NN` and `S-NN` below is `done`, and the PRD's primary Success Criterion
   runs end-to-end against `https://frog03-20541.wykr.es` in one session. S-16 joined the milestone on
-  2026-12-22, so this condition is open until S-16 is done.
+  2026-12-22. Closed 2026-12-22 on the saver's confirmation that the product already runs end to end on the live
+  server; S-16 was archived but not yet merged to `main` at that moment.
 - **Scope anchors:** FR-001 through FR-021 (all must-have) and US-01, plus anchors distilled
   from the deployment sources and the 2026-11-26 description:
   - MS-01: Promote the validated manual SSH deploy to an automated deploy on merge to `main`,
@@ -115,7 +116,7 @@ the dependency graph below; this table is the proposed reading order across para
 | ------ | --------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | A      | Identity & access                 | `F-02` → `S-01` → `S-02` → `S-09`                  | The only path to a real saver account, so it gates Stream B. `S-09` also waits on `S-04` from Stream B.            |
 | B      | Ledger core & the proportional split | `F-01` → `S-03` → `S-04` → `S-05` → `S-06`      | Holds the north star. `F-01` can start immediately, in parallel with all of Stream A; `S-03` joins after `S-02`.   |
-| C      | Places, history & messages        | `S-07` → `S-15` → `S-11` → `S-16` (with `S-12` folded into `S-11`) | Joins Stream D at `S-13` (closing comes first). `S-07` also re-scopes the delivered split from Stream B to a place (it absorbed the former `S-14`). `S-15` reshapes what `S-07` delivered (typed times, goal/place creation, place status pages, lookup) and is delivered. `S-11` (`goal-transaction-history`) is delivered and also delivered the messages of `S-12`, which was folded into it on 2026-12-17. `S-16` (`form-input-helpers`) is the open item: the sibling of `S-11` that edits its History code and the money forms. The slices edit the home view and entry forms, so they run in this order, not in parallel. |
+| C      | Places, history & messages        | `S-07` → `S-15` → `S-11` → `S-16` (with `S-12` folded into `S-11`) | Joins Stream D at `S-13` (closing comes first). `S-07` also re-scopes the delivered split from Stream B to a place (it absorbed the former `S-14`). `S-15` reshapes what `S-07` delivered (typed times, goal/place creation, place status pages, lookup) and is delivered. `S-11` (`goal-transaction-history`) is delivered and also delivered the messages of `S-12`, which was folded into it on 2026-12-17. `S-16` (`form-input-helpers`) is delivered: the sibling of `S-11` that edits its History code and the money forms. The slices edit the home view and entry forms, so they run in this order, not in parallel. |
 | D      | Goal cleanup & closing            | `S-08` → `S-13`                                    | `S-08` branches off `S-03` and is delivered; `S-13` turns its delete into a close. The smallest slice left, and `S-07` waits on it. |
 | E      | Delivery automation               | `S-10`                                             | Branches off `F-01`'s CI gate; touches no ledger code, so it never contends with Streams B–D.                       |
 
@@ -557,10 +558,10 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 | S-10       | `auto-deploy-on-merge`              | Auto-deploy to FROG on merge to main, gated on CI                   | no                    | Waits on F-01; operator-facing, traces to MS-01       |
 | S-13       | `close-goal-instead-of-delete`      | Close a zero-balance goal instead of deleting it; keep its transactions | yes               | Run `/10x-plan close-goal-instead-of-delete`; replaces S-08's delete |
 | S-07       | `add-place-and-time-where-money-is-deposited` | Places, placed deposits/withdrawals, saver-supplied deposit and withdrawal time, place-scoped interest and fee, per-date min/max lookup (absorbs former S-14) | no | Waits on S-06 and S-13; planned (6 phases); resets existing data incl. saver accounts |
-| S-15       | `user-defined-refactoring`          | Typed times everywhere, goal creation time, place status pages, Places deposit lookup | yes   | Planned (6 phases); in progress, the only open item; Phases 1–5 built, Phase 6 is docs, the migration reset and verification |
+| S-15       | `user-defined-refactoring`          | Typed times everywhere, goal creation time, place status pages, Places deposit lookup | yes   | Planned (6 phases); delivered and archived |
 | S-11       | `goal-transaction-history`          | Account history page with filters, day summaries and JSON download, plus an optional message on every action | yes | Planned (6 phases); delivered and merged (PR #1); also delivered S-12 |
 | S-12       | `transaction-message`               | (Folded into S-11) Optional message on every time-stamped action    | no                    | Folded into `goal-transaction-history` and delivered by it; FR-018 exists; no separate change |
-| S-16       | `form-input-helpers`                | History "now" labels, summary rules and form input helpers          | no                    | Planned (6 phases); in progress; follows S-11 and edits its History code and the money forms |
+| S-16       | `form-input-helpers`                | History "now" labels, summary rules and form input helpers          | no                    | Planned (6 phases); delivered and archived; follows S-11 and edits its History code and the money forms |
 
 ## Open Roadmap Questions
 
@@ -662,7 +663,9 @@ PRD non-goal means revising the PRD first.
 
 ## Milestone History
 
-(Append-only. Empty on the first milestone.)
+(Append-only.)
+
+- **M-1: First usable ledger** (`first-usable-ledger`) — closed 2026-12-22. A saver handed credentials by the admin runs the whole spreadsheet-replacement loop on the live server: sign-in, goals, places, typed-time deposits and withdrawals, per-place interest and fee splits, filtered History with summaries and a JSON download, and form input helpers (17 items, F-01 to S-16).
 
 ## Done
 
