@@ -104,7 +104,7 @@ milestone matters if it does not work.
 | S-15 | `user-defined-refactoring`         | Saver types every entry time (none is defaulted), creates goals and places with a typed creation time, retires and reactivates places on confirmation pages, and checks each place's largest balance and status on a date with an All / Active / Inactive switch | S-07 | FR-006, FR-007, FR-010 to FR-017, MS-02, MS-06 | done |
 | S-11 | `goal-transaction-history`         | Saver reads the account history across every action (money changes, goal and place actions) on a filtered History page with end-of-day summaries and a JSON download, and attaches an optional message to every time-stamped action (folds in S-12) | S-15 | FR-009, FR-014, FR-017 to FR-021, MS-03, MS-04 | done |
 | S-12 | `transaction-message`              | (folded into `goal-transaction-history` / S-11) Saver attaches an optional message to every time-stamped action | S-11       | FR-018, MS-04       | done |
-| S-16 | `form-input-helpers`               | Saver sees "now" in the History status filters (the "Include earlier history of active places" option is gone), reads History summaries that list a row or a Total only when there is something to list, sees the amount available for a withdrawal or fee on Record money change, has date/time parts advance on their own, and cannot submit a POST form twice by clicking again | S-11 | FR-019, FR-020 (removed), FR-021 | in-progress |
+| S-16 | `form-input-helpers`               | Saver sees "now" in the History status filters (the option that narrowed an active place's earlier history is gone), reads History summaries that list a row or a Total only when there is something to list, sees the amount available for a withdrawal or fee on Record money change, has date/time parts advance on their own, and cannot submit a POST form twice by clicking again | S-11 | FR-019, FR-020 (removed), FR-021 | in-progress |
 
 ## Streams
 
@@ -482,8 +482,9 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
     (`Entry.id`, then `Transaction.id`). Decided in planning: the typed time is the sort key and the
     recording order breaks ties, which needs one `Entry` journal across all kinds of action.
   - "Present and past" covers closed goals and retired places: the goal and place filters offer All, All
-    active/open, All retired/closed and Select modes by the status now. The option "Include earlier history of
-    active places" narrows an active place's lines to its latest opening or reactivation.
+    active/open, All retired/closed and Select modes by the status now. S-11 also shipped an option that narrowed
+    an active place's lines to its latest opening or reactivation; S-16 removed it, so an active place always
+    shows its whole history.
 - **Risk:** Hangs off S-07 (through S-15, which settles the typed times and goal creation time the history
   orders by) because closed goals and place data only exist after it, and history of a
   closed goal is the reason closing replaced deletion. Expect the all-goals view to read noisier than
@@ -519,7 +520,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 ### S-16: Saver reads clearer History filters and summaries and gets help typing amounts and times
 
 - **Outcome:** The History status filters say "now" (`All open now`, `Select retired now`, and so on) and the
-  option "Include earlier history of active places" is removed. History summaries list a goal, a place row or a
+  option that narrowed an active place's earlier history is removed. History summaries list a goal, a place row or a
   `Total` only when there is something to list. Record money change shows the amount available for a withdrawal
   or fee. The date/time parts advance on their own once full, and a second click on a POST form's button does
   nothing.

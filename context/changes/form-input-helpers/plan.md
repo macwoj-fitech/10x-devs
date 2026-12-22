@@ -358,7 +358,7 @@ drop the `goal 3 … {"Total": 0.00}` block; the dead link to `history.json` is 
 
 #### Manual Verification:
 
-- Scenarios 1, 3 and 10 of `history-summaries.md` §6, tried on the local History page, match what it says
+- Scenarios 1, 3 and 10 of `history-summaries.md` §5 (was §6 before the earlier-history section was deleted), tried on the local History page, match what it says
 - PRD FR-019 reads as one consistent rule and FR-020 is marked removed
 
 **Implementation Note**: After this phase and its automated checks pass, pause for manual confirmation before Phase 5.
@@ -464,6 +464,87 @@ parsed JSON, not on exact tag markup.
 
 ---
 
+## Phase 6: Goals summary: placeholder row and goal separators
+
+### Overview
+
+Added on 2026-12-22, after Phase 4's manual check, at the user's request. It **supersedes** the Phase 3 / Desired End
+State rule "a goal block is listed only if it has at least one place row" for one case, and changes how the page
+separates goal blocks. Phases 1–4 stay as committed; this phase updates the code, tests and docs they produced.
+
+### Decisions taken (2026-12-22)
+
+| Question | Decision |
+| --- | --- |
+| Which goals get the placeholder? | Under `Show places: All` only, an open goal with no place row on D: created before the end of D and not closed by the end of D (a goal closed on D, or earlier, with no change that day stays left out). Covers a fresh goal (scenario 3) and a goal emptied on an earlier day. |
+| What does it show? | One row: Place `—` (the page's `NOT_APPLICABLE`), Amount `0.00`. One row, so no `Total`. In the file `{"goal": [{"—": 0.00}]}`. |
+| Day D with money movement | Unchanged: the places with a balance or a change that day, plus `Total` over 2 or more rows. |
+| Other place modes | No placeholder under `All active now`, `All retired now` or any `Select …` mode, so the `All retired now` regression (both summaries empty) holds. |
+| Goal separators | **OPEN QUESTION.** Numbering `1)`, `2)`, `3)` is ruled out (the file has no such numbers). Choose between (A) a darker, thicker rule above each goal's first row with fainter lines inside a block, and (B) one thin rule between goals with the lines inside a block removed. The user wants to see both before deciding. |
+
+### Changes Required:
+
+#### 1. Tests first
+
+**Files**: `ledger/tests/test_history.py`, `ledger/tests/test_history_http.py`
+
+**Intent**: Pin the placeholder and its limits before touching `build_history`.
+
+**Contract**: under `All`, a fresh goal and a goal emptied on an earlier day list one `—` / `0.00` row with no `Total`
+from D (creation) and D+1 (emptied) on; a goal not yet created on D and a goal closed before or on D with no change
+do not; day D itself keeps the places with money or a change and a `Total` over 2 or more; no placeholder under
+`All active now`, `All retired now` or any `Select …` mode; the `All retired now` regression still gives two empty
+summaries; the file carries the `—` row. Rewrite the Phase 3 tests that pinned "goal left out" for these cases.
+
+#### 2. Rules
+
+**File**: `ledger/history.py`
+
+**Intent**: Add the placeholder with the smallest special case.
+
+**Contract**: bring back the existence check (`created_at` before the end of D, not closed by the end of D) for the
+placeholder only; the row rule for real place rows does not change. The placeholder applies when the place mode is
+`All` and the goal has no place row. Update the `GoalSummaryRow` and module docstrings.
+
+#### 3. Goal separators (both variants, then pick one)
+
+**Files**: `ledger/templates/ledger/includes/history_day.html`, `ledger/static/ledger/components.css`,
+`ledger/templates/ledger/kitchen_sink.html`, `ledger/views.py` (`history_day_context`, only if a row marker is needed)
+
+**Intent**: Let the user compare (A) and (B) on `/ui/kitchen-sink/` and choose, then keep one.
+
+**Contract**: mark the first row of each goal block (the row whose goal name is set). Build (A) and (B) as two
+modifier classes, show a sample of each in the kitchen sink with the same data (blocks with 1, 2 and no `Total`
+rows), and use no `style=` attributes and no new colour outside `theme.css` tokens. After the user picks, delete the
+other variant and its sample.
+
+#### 4. Docs
+
+**Files**: `context/foundation/prd.md` (FR-019), `context/foundation/history-summaries.md`
+
+**Intent**: Say what the code now does.
+
+**Contract**: FR-019 and sections 1, 2, 5 and 6 of `history-summaries.md` (goal block rule, special cases, scenarios 3
+and 4, the JSON examples) describe the placeholder and its limits; the `Total` rule is unchanged.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Tests written first fail on the Phase 4 code, then pass: `scripts/test.sh ledger.tests.test_history ledger.tests.test_history_http ledger.tests.test_kitchen_sink`
+- Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+
+#### Manual Verification:
+
+- On the local `test` saver with `Show places: All`, a goal with no money shows `—` / `0.00` and no `Total`, from its creation day and from the day after it was emptied, until it is closed
+- Day D of an emptying shows the places with money taken, plus `Total` when there are 2 or more
+- The two separator variants are compared on `/ui/kitchen-sink/` and one is chosen; the other is removed
+- The page and the Download file agree
+
+**Implementation Note**: After this phase and all automated verification passes, pause for manual confirmation.
+
+---
+
 ## Testing Strategy
 
 ### Unit Tests:
@@ -537,28 +618,28 @@ unchanged; the removed query key is ignored).
 
 #### Automated
 
-- [x] 3.1 Tests written first fail on the Phase 2 code, then pass: `scripts/test.sh ledger.tests.test_history.GoalSummaryTests ledger.tests.test_history.PlaceSummaryTests ledger.tests.test_history.HistoryJsonTests ledger.tests.test_history_http`
-- [x] 3.2 The old special cases are gone: `grep -n "single_place\|single_goal\|created_at >= end" ledger/history.py` prints nothing
-- [x] 3.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 3.1 Tests written first fail on the Phase 2 code, then pass: `scripts/test.sh ledger.tests.test_history.GoalSummaryTests ledger.tests.test_history.PlaceSummaryTests ledger.tests.test_history.HistoryJsonTests ledger.tests.test_history_http` — 5a18153
+- [x] 3.2 The old special cases are gone: `grep -n "single_place\|single_goal\|created_at >= end" ledger/history.py` prints nothing — 5a18153
+- [x] 3.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 5a18153
 
 #### Manual
 
-- [x] 3.4 On the local `test` saver with `All retired now`, the days that hold only goal actions show "No goals to show." and "No places to show." and no `Total`
-- [x] 3.5 A goal holding money in two places under `All` shows a bold `Total`; with money in one place it shows no `Total`
-- [x] 3.6 An empty active place now appears at `0.00` in the Places summary, and the Download file for the same filter matches the page
+- [x] 3.4 On the local `test` saver with `All retired now`, the days that hold only goal actions show "No goals to show." and "No places to show." and no `Total` — 5a18153
+- [x] 3.5 A goal holding money in two places under `All` shows a bold `Total`; with money in one place it shows no `Total` — 5a18153
+- [x] 3.6 An empty active place now appears at `0.00` in the Places summary, and the Download file for the same filter matches the page — 5a18153
 
 ### Phase 4: History docs sync
 
 #### Automated
 
-- [ ] 4.1 No stale wording in foundation docs: `grep -rn "Include earlier history\|include_earlier\|earlier history of active" context/foundation` prints nothing
-- [ ] 4.2 The dead link is gone: `grep -n "(../../history.json)" context/foundation/history-summaries.md` prints nothing
-- [ ] 4.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 4.1 No stale wording in foundation docs: `grep -rn "Include earlier history\|include_earlier\|earlier history of active" context/foundation` prints nothing
+- [x] 4.2 The dead link is gone: `grep -n "(../../history.json)" context/foundation/history-summaries.md` prints nothing
+- [x] 4.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 4.4 Scenarios 1, 3 and 10 of `history-summaries.md` §6, tried on the local History page, match what it says
-- [ ] 4.5 PRD FR-019 reads as one consistent rule and FR-020 is marked removed
+- [x] 4.4 Scenarios 1, 3 and 10 of `history-summaries.md` §5, tried on the local History page, match what it says
+- [x] 4.5 PRD FR-019 reads as one consistent rule and FR-020 is marked removed
 
 ### Phase 5: `forms.js` form helpers
 
@@ -576,3 +657,17 @@ unchanged; the removed query key is ignored).
 - [ ] 5.7 Typing 2 digits (4 for the year) moves focus on in every time widget (money forms, add goal/place, close, retire, reactivate) and in the date parts of History and the Places lookup; arrow keys and spinners do not move focus; typing one digit does not
 - [ ] 5.8 Double-clicking Apply on a money form records one entry; after a validation error or the browser Back button the button works again
 - [ ] 5.9 With JavaScript disabled the money forms still submit and the server still refuses an excess withdrawal
+
+### Phase 6: Goals summary: placeholder row and goal separators
+
+#### Automated
+
+- [ ] 6.1 Tests written first fail on the Phase 4 code, then pass: `scripts/test.sh ledger.tests.test_history ledger.tests.test_history_http ledger.tests.test_kitchen_sink`
+- [ ] 6.2 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+
+#### Manual
+
+- [ ] 6.3 On the local `test` saver with `Show places: All`, a goal with no money shows `—` / `0.00` and no `Total`, from its creation day and from the day after it was emptied, until it is closed
+- [ ] 6.4 Day D of an emptying shows the places with money taken, plus `Total` when there are 2 or more
+- [ ] 6.5 The two separator variants are compared on `/ui/kitchen-sink/` and one is chosen; the other is removed
+- [ ] 6.6 The page and the Download file agree
