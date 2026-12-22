@@ -104,7 +104,7 @@ milestone matters if it does not work.
 | S-15 | `user-defined-refactoring`         | Saver types every entry time (none is defaulted), creates goals and places with a typed creation time, retires and reactivates places on confirmation pages, and checks each place's largest balance and status on a date with an All / Active / Inactive switch | S-07 | FR-006, FR-007, FR-010 to FR-017, MS-02, MS-06 | done |
 | S-11 | `goal-transaction-history`         | Saver reads the account history across every action (money changes, goal and place actions) on a filtered History page with end-of-day summaries and a JSON download, and attaches an optional message to every time-stamped action (folds in S-12) | S-15 | FR-009, FR-014, FR-017 to FR-021, MS-03, MS-04 | done |
 | S-12 | `transaction-message`              | (folded into `goal-transaction-history` / S-11) Saver attaches an optional message to every time-stamped action | S-11       | FR-018, MS-04       | done |
-| S-16 | `form-input-helpers`               | Saver sees "now" in the History status filters (the option that narrowed an active place's earlier history is gone), reads History summaries that list a row or a Total only when there is something to list, sees the amount available for a withdrawal or fee on Record money change, has date/time parts advance on their own, and cannot submit a POST form twice by clicking again | S-11 | FR-019, FR-020 (removed), FR-021 | in-progress |
+| S-16 | `form-input-helpers`               | Saver sees "now" in the History status filters (the option that narrowed an active place's earlier history is gone), reads History summaries that list a place row or a Total only when there is something to list and show a `—` / `0.00` placeholder for an open goal with no money, sees the amount available for a withdrawal or fee on Record money change, has date/time parts advance on their own, and cannot submit a POST form twice by clicking again | S-11 | FR-019, FR-020 (removed), FR-021 | in-progress |
 
 ## Streams
 
@@ -520,8 +520,9 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 ### S-16: Saver reads clearer History filters and summaries and gets help typing amounts and times
 
 - **Outcome:** The History status filters say "now" (`All open now`, `Select retired now`, and so on) and the
-  option that narrowed an active place's earlier history is removed. History summaries list a goal, a place row or a
-  `Total` only when there is something to list. Record money change shows the amount available for a withdrawal
+  option that narrowed an active place's earlier history is removed. History summaries list a place row or a
+  `Total` only when there is something to list; under `Show places: All` an open goal with no money shows one
+  `—` / `0.00` placeholder row. Record money change shows the amount available for a withdrawal
   or fee. The date/time parts advance on their own once full, and a second click on a POST form's button does
   nothing.
 - **Change ID:** `form-input-helpers`
@@ -530,9 +531,10 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 - **Parallel with:** —
 - **Blockers:** —
 - **Unknowns:** resolved in planning; none block.
-- **Risk:** Rewrites rules that S-11 shipped, so there are visible consequences: a just-created goal with no money,
-  and a zero-balance goal on its closing day with no change, drop out of the Goals summary (their open or close
-  line still shows). Under `All retired` goals with money only in active places disappear. A place is listed in the
+- **Risk:** Rewrites rules that S-11 shipped, so there are visible consequences: a zero-balance goal on its closing
+  day with no change drops out of the Goals summary (its close line still shows). Under `All` an open goal with no
+  money shows one `—` / `0.00` placeholder row instead of `Total: 0.00`; under every other place mode such a goal
+  is left out. Under `All retired` goals with money only in active places disappear. A place is listed in the
   Places summary by whether it exists on that day, not by what it holds. With one goal selected, a place opened that
   day now shows at `0.00`. Removing the earlier-history option leaves the whole history of an active place visible.
   About 68 summary assertions in the History tests are rewritten, so the tests must change with the rules.
@@ -558,7 +560,7 @@ convention, but `pyproject.toml` configures no mypy, ruff or formatter. F-01 clo
 | S-15       | `user-defined-refactoring`          | Typed times everywhere, goal creation time, place status pages, Places deposit lookup | yes   | Planned (6 phases); in progress, the only open item; Phases 1–5 built, Phase 6 is docs, the migration reset and verification |
 | S-11       | `goal-transaction-history`          | Account history page with filters, day summaries and JSON download, plus an optional message on every action | yes | Planned (6 phases); delivered and merged (PR #1); also delivered S-12 |
 | S-12       | `transaction-message`               | (Folded into S-11) Optional message on every time-stamped action    | no                    | Folded into `goal-transaction-history` and delivered by it; FR-018 exists; no separate change |
-| S-16       | `form-input-helpers`                | History "now" labels, summary rules and form input helpers          | no                    | Planned (5 phases); in progress; follows S-11 and edits its History code and the money forms |
+| S-16       | `form-input-helpers`                | History "now" labels, summary rules and form input helpers          | no                    | Planned (6 phases); in progress; follows S-11 and edits its History code and the money forms |
 
 ## Open Roadmap Questions
 

@@ -44,7 +44,7 @@ from ledger.goals import (
     goal_for_closing,
     goals_with_balances,
 )
-from ledger.history import HistoryDay, build_history, history_json
+from ledger.history import NO_PLACE, HistoryDay, build_history, history_json
 from ledger.money import format_minor, to_decimal
 from ledger.places import (
     PlaceNotEmpty,
@@ -505,7 +505,8 @@ class PlaceReactivateView(PlaceStatusChangeView):
 
 
 # What a History line shows for a column its action does not have (a goal action has no place).
-NOT_APPLICABLE = "\u2014"
+# One dash for the lines and for the Goals summary placeholder row, defined by the read model.
+NOT_APPLICABLE = NO_PLACE
 
 
 def history_day_context(day: HistoryDay) -> dict:

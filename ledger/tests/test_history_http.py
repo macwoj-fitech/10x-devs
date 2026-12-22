@@ -140,18 +140,18 @@ class HistoryFormTests(HistoryHttpTestCase):
         self.assertTrue(form.fields['place'].disabled)
 
     def test_the_status_options_say_now_and_keep_their_values(self):
-        response = self.get()
+        form = self.get().context['form']
 
-        html = response.content.decode()
-        options = {
-            'all_active': 'All active now', 'all_retired': 'All retired now',
+        places = dict(form.fields['places'].choices)
+        goals = dict(form.fields['goals'].choices)
+        self.assertEqual(places, {
+            'all': 'All', 'all_active': 'All active now', 'all_retired': 'All retired now',
             'select_active': 'Select active now', 'select_retired': 'Select retired now',
-            'all_open': 'All open now', 'all_closed': 'All closed now',
+        })
+        self.assertEqual(goals, {
+            'all': 'All', 'all_open': 'All open now', 'all_closed': 'All closed now',
             'select_open': 'Select open now', 'select_closed': 'Select closed now',
-        }
-        for value, label in options.items():
-            with self.subTest(value=value):
-                self.assertRegex(html, rf'<option value="{value}"[^>]*>\s*{label}\s*</option>')
+        })
 
     def test_the_page_has_no_earlier_history_checkbox(self):
         response = self.get(places='all_active', goals='all', **ALL_BOXES)

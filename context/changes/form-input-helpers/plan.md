@@ -2,7 +2,7 @@
 
 ## Overview
 
-One change folder, five phases. It (a) tidies the roadmap and makes this slice **S-16** inside milestone M-1,
+One change folder, six phases (Phase 6 was added on 2026-12-22, see its section). It (a) tidies the roadmap and makes this slice **S-16** inside milestone M-1,
 (b) removes the History option "Include earlier history of active places" and writes "now" into the eight status
 filter labels, (c) rewrites the History summary rules so a row or a `Total` exists only when there is something to
 list, (d) syncs the PRD and `history-summaries.md` to the code, and (e) adds one shared vanilla `forms.js` with a
@@ -544,6 +544,19 @@ and 4, the JSON examples) describe the placeholder and its limits; the `Total` r
 **Implementation Note**: After this phase and all automated verification passes, pause for manual confirmation.
 
 ---
+
+## Addendum (impl review, 2026-12-22)
+
+Changes made during manual checks that the phases above do not describe:
+
+- **History filter grid order**: `history.html` and the two kitchen-sink filter samples now list goals before
+  places, then the From / To date pairs, then the Goals / Places actions and Money change boxes (the `components.css`
+  comment follows). No behaviour change; no test pins it.
+- **Roadmap `## Parked`**: besides "Paste splitting for date/time inputs", the parked list gained "Permanent
+  deletion of retired places", "Language switch", "Help button" and "History download records its filter", and
+  "Self-service signup" moved below the "very unlikely" divider. All are parked, none is built here.
+- **Review fixes**: `views.NOT_APPLICABLE` now aliases `history.NO_PLACE` (one dash constant); two tests that matched
+  tag markup now parse the embedded JSON and read the form's choices.
 
 ## Testing Strategy
 

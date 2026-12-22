@@ -1,6 +1,7 @@
 import json
 import re
 from datetime import UTC, datetime, timedelta
+from html.parser import HTMLParser
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -18,6 +19,29 @@ from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
 
 User = get_user_model()
+
+
+class _JsonScriptReader(HTMLParser):
+    """Collects the text of the `<script>` element with the given id."""
+
+    def __init__(self, script_id):
+        super().__init__()
+        self.script_id = script_id
+        self.text = None
+        self._inside = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'script' and dict(attrs).get('id') == self.script_id:
+            self._inside = True
+            self.text = ''
+
+    def handle_endtag(self, tag):
+        if tag == 'script':
+            self._inside = False
+
+    def handle_data(self, data):
+        if self._inside:
+            self.text += data
 
 
 @override_settings(
@@ -229,13 +253,10 @@ class HomeMovementsTests(TestCase):
         self.assertEqual(movements_form.count('>Apply</button>'), 1)
 
     def _embedded_limits(self, response):
-        match = re.search(
-            r'<script id="money-limits" type="application/json">(.*?)</script>',
-            response.content.decode(),
-            re.DOTALL,
-        )
-        self.assertIsNotNone(match)
-        return json.loads(match.group(1))
+        parser = _JsonScriptReader('money-limits')
+        parser.feed(response.content.decode())
+        self.assertIsNotNone(parser.text)
+        return json.loads(parser.text)
 
     def test_the_money_page_embeds_the_limits_as_decimal_strings(self):
         cash = make_place(self.saver, 'Cash')
