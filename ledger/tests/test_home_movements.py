@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import UTC, datetime, timedelta
 
@@ -8,9 +9,10 @@ from django.utils import timezone
 
 from ledger.admin_identity import sync_admin_account
 from ledger.forms import ENTRY_TIME_ZONE, DepositTimeField
-from ledger.goals import goals_with_balances
+from ledger.goals import close_goal, goals_with_balances
 from ledger.models import Place, Transaction
-from ledger.tests.support import create_goal, fixture_now, make_place
+from ledger.places import retire_place
+from ledger.tests.support import create_goal, fixture_now, make_entry, make_place
 from ledger.tests.test_admin_http import SAVER_INITIAL_PASSWORD as SAVER_PASSWORD
 from ledger.tests.test_admin_http import SAVER_USERNAME
 from ledger.tests.test_admin_identity import TEST_PASSWORD, TEST_USERNAME
@@ -215,18 +217,76 @@ class HomeMovementsTests(TestCase):
         self.assertContains(response, 'Add interest or fee')
         self.assertContains(response, 'Back to goals')
 
-    def test_the_apply_button_carries_the_double_submit_handler(self):
+    def test_the_money_forms_have_no_inline_submit_handler_and_load_forms_js(self):
         response = self.client.get(reverse('money_change'))
 
-        self.assertContains(
-            response,
-            f'action="{reverse("movements")}" '
-            "onsubmit=\"this.querySelector('button[type=submit]').disabled = true;\"",
-        )
+        self.assertNotContains(response, 'onsubmit')
+        # Static URLs carry a content hash in tests (forms.<hash>.js).
+        self.assertRegex(response.content.decode(), r'ledger/forms\.(?:\w+\.)?js')
         content = response.content.decode()
         start = content.index(f'action="{reverse("movements")}"')
         movements_form = content[start:content.index('</form>', start)]
         self.assertEqual(movements_form.count('>Apply</button>'), 1)
+
+    def _embedded_limits(self, response):
+        match = re.search(
+            r'<script id="money-limits" type="application/json">(.*?)</script>',
+            response.content.decode(),
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        return json.loads(match.group(1))
+
+    def test_the_money_page_embeds_the_limits_as_decimal_strings(self):
+        cash = make_place(self.saver, 'Cash')
+        make_entry(
+            goal=self.holiday, place=cash, kind=Transaction.Kind.DEPOSIT, amount_minor=50050,
+        )
+
+        limits = self._embedded_limits(self.client.get(reverse('money_change')))
+
+        self.assertEqual(limits, {
+            'goalPlace': {
+                str(self.holiday.pk): {str(self.bank.pk): '12.50', str(cash.pk): '500.50'},
+                str(self.car.pk): {str(self.bank.pk): '3.00'},
+            },
+            'place': {str(self.bank.pk): '15.50', str(cash.pk): '500.50'},
+        })
+
+    def test_the_limits_leave_out_other_savers_retired_places_and_closed_goals(self):
+        other = User.objects.create_user(username='limits-other', password='unused')
+        other_place = make_place(other, 'Their bank')
+        other_goal = create_goal(other, 'Theirs', 7700, place=other_place)
+        retired = make_place(self.saver, 'Old card')
+        retire_place(self.saver, retired.pk, fixture_now())
+        done = create_goal(self.saver, 'Done', 0)
+        close_goal(self.saver, done.pk, occurred_at=fixture_now())
+
+        limits = self._embedded_limits(self.client.get(reverse('money_change')))
+
+        self.assertEqual(set(limits['goalPlace']), {str(self.holiday.pk), str(self.car.pk)})
+        self.assertEqual(set(limits['place']), {str(self.bank.pk)})
+        self.assertNotIn(str(other_goal.pk), limits['goalPlace'])
+        self.assertNotIn(str(other_place.pk), limits['place'])
+        self.assertNotIn('77.00', json.dumps(limits))
+
+    def test_the_limits_are_embedded_again_when_a_form_error_re_renders_the_page(self):
+        fields = self._fields(self.holiday, 'withdrawal', '999.00')
+
+        response = self._apply(**fields)
+
+        self.assertEqual(response.status_code, 200)
+        limits = self._embedded_limits(response)
+        self.assertEqual(
+            limits['goalPlace'][str(self.holiday.pk)], {str(self.bank.pk): '12.50'},
+        )
+
+    def test_the_amount_cells_carry_a_hidden_hint_and_the_forms_are_marked(self):
+        content = self.client.get(reverse('money_change')).content.decode()
+
+        self.assertIn('data-limit-form="movements"', content)
+        self.assertIn('data-limit-form="entry"', content)
+        self.assertEqual(content.count('data-limit-hint'), 2)
 
     def test_the_movements_route_rejects_get(self):
         response = self.client.get(reverse('movements'))

@@ -632,31 +632,31 @@ unchanged; the removed query key is ignored).
 
 #### Automated
 
-- [x] 4.1 No stale wording in foundation docs: `grep -rn "Include earlier history\|include_earlier\|earlier history of active" context/foundation` prints nothing
-- [x] 4.2 The dead link is gone: `grep -n "(../../history.json)" context/foundation/history-summaries.md` prints nothing
-- [x] 4.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 4.1 No stale wording in foundation docs: `grep -rn "Include earlier history\|include_earlier\|earlier history of active" context/foundation` prints nothing — 3c4663c
+- [x] 4.2 The dead link is gone: `grep -n "(../../history.json)" context/foundation/history-summaries.md` prints nothing — 3c4663c
+- [x] 4.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED` — 3c4663c
 
 #### Manual
 
-- [x] 4.4 Scenarios 1, 3 and 10 of `history-summaries.md` §5, tried on the local History page, match what it says
-- [x] 4.5 PRD FR-019 reads as one consistent rule and FR-020 is marked removed
+- [x] 4.4 Scenarios 1, 3 and 10 of `history-summaries.md` §5, tried on the local History page, match what it says — 3c4663c
+- [x] 4.5 PRD FR-019 reads as one consistent rule and FR-020 is marked removed — 3c4663c
 
 ### Phase 5: `forms.js` form helpers
 
 #### Automated
 
-- [ ] 5.1 Server-side pins pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_places ledger.tests.test_kitchen_sink ledger.tests.test_saver_auth`
-- [ ] 5.2 No inline submit handler is left: `grep -rn "onsubmit" ledger/templates` prints nothing
-- [ ] 5.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 5.1 Server-side pins pass: `scripts/test.sh ledger.tests.test_home_movements ledger.tests.test_home_interest ledger.tests.test_places ledger.tests.test_kitchen_sink ledger.tests.test_saver_auth`
+- [x] 5.2 No inline submit handler is left: `grep -rn "onsubmit" ledger/templates` prints nothing
+- [x] 5.3 Full gate: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 5.4 Withdraw: choosing goal and place shows `Available: …`, an amount above it is stopped by the browser, changing goal or place updates it, switching to Deposit clears it
-- [ ] 5.5 A goal with nothing in the chosen place shows `Available: 0.00` and Apply is stopped by the browser
-- [ ] 5.6 Fee shows the place total as its limit and Interest shows no hint
-- [ ] 5.7 Typing 2 digits (4 for the year) moves focus on in every time widget (money forms, add goal/place, close, retire, reactivate) and in the date parts of History and the Places lookup; arrow keys and spinners do not move focus; typing one digit does not
-- [ ] 5.8 Double-clicking Apply on a money form records one entry; after a validation error or the browser Back button the button works again
-- [ ] 5.9 With JavaScript disabled the money forms still submit and the server still refuses an excess withdrawal
+- [x] 5.4 Withdraw: choosing goal and place shows `Available: …`, an amount above it is stopped by the browser, changing goal or place updates it, switching to Deposit clears it
+- [x] 5.5 A goal with nothing in the chosen place shows `Available: 0.00` and Apply is stopped by the browser
+- [x] 5.6 Fee shows the place total as its limit and Interest shows no hint
+- [x] 5.7 Typing 2 digits (4 for the year) moves focus on in every time widget (money forms, add goal/place, close, retire, reactivate) and in the date parts of History and the Places lookup; arrow keys and spinners do not move focus; typing one digit does not
+- [x] 5.8 Double-clicking Apply on a money form records one entry; after a validation error or the browser Back button the button works again
+- [x] 5.9 With JavaScript disabled the money forms still submit and the server still refuses an excess withdrawal
 
 ### Phase 6: Goals summary: placeholder row and goal separators
 

@@ -13,6 +13,7 @@ from ledger.places import (
     PlaceNotFound,
     create_place,
     goal_place_balances,
+    money_limits,
     places_with_totals,
     reactivate_place,
     retire_place,
@@ -53,6 +54,27 @@ class PlaceServiceTests(TestCase):
 
         self.assertEqual(len(places_with_totals(self.saver)), 1)
         self.assertEqual(len(places_with_totals(self.other)), 1)
+
+    def test_money_limits_are_decimal_strings_for_the_given_goals_and_places_only(self):
+        bank = make_place(self.saver, 'Bank')
+        cash = make_place(self.saver, 'Cash')
+        holiday = create_goal(self.saver, 'Holiday', 0)
+        car = create_goal(self.saver, 'Car', 0)
+        self._put_money(holiday, bank, 50500)
+        self._put_money(holiday, cash, 25)
+        self._put_money(car, bank, 20000)
+        other_place = make_place(self.other, 'Their bank')
+        self._put_money(create_goal(self.other, 'Theirs', 0), other_place, 999)
+
+        limits = money_limits(self.saver, [holiday], [bank])
+
+        self.assertEqual(limits, {
+            'goalPlace': {str(holiday.pk): {str(bank.pk): '505.00'}},
+            'place': {str(bank.pk): '705.00'},
+        })
+        both = money_limits(self.saver, [holiday, car], [bank, cash])
+        self.assertEqual(both['goalPlace'][str(car.pk)], {str(bank.pk): '200.00'})
+        self.assertEqual(both['place'][str(cash.pk)], '0.25')
 
     def test_retire_is_refused_while_any_goal_holds_money_in_the_place(self):
         place = make_place(self.saver, 'Wallet')

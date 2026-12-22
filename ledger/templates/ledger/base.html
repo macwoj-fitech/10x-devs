@@ -6,6 +6,7 @@
   <title>{% block title %}Money allocation{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'ledger/theme.css' %}">
   <link rel="stylesheet" href="{% static 'ledger/components.css' %}">
+  <script src="{% static 'ledger/forms.js' %}" defer></script>
 </head>
 <body>
   {% for message in messages %}<p class="notice">{{ message }}</p>{% endfor %}

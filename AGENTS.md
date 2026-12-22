@@ -172,9 +172,13 @@ changing the script means the operator must re-install it on the server (see the
 
 ## UI
 
-Styling is plain CSS with no build step or JavaScript dependency. The one allowed script is the small
-page-specific vanilla file `ledger/static/ledger/history.js` (loaded only by the History page, no library, the page
-works without it because the server re-validates); don't add another without a decision. Design tokens (colours, spacing,
+Styling is plain CSS with no build step or JavaScript dependency. Two small vanilla scripts are allowed, with no
+library, and every page works without them because the server re-validates: `ledger/static/ledger/history.js`
+(loaded only by the History page) and `ledger/static/ledger/forms.js` (loaded by `base.html` on every page). `forms.js`
+shows the withdrawal / fee amount limit hint on the money page, moves focus to the next part of a date and time
+once a typed part is full, and blocks a second submit of a POST form. It does no arithmetic: amount limits arrive as
+server-rendered decimal strings (`places.money_limits`, embedded with `json_script`) and are only copied into the
+`max` attribute and the hint text. Don't add another script without a decision. Design tokens (colours, spacing,
 radius, font) live in [ledger/static/ledger/theme.css](ledger/static/ledger/theme.css) and component
 classes in [ledger/static/ledger/components.css](ledger/static/ledger/components.css). Use those:
 never add `style=` attributes or per-page colours, and add a token or a component class instead of an

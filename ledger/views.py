@@ -53,6 +53,7 @@ from ledger.places import (
     create_place,
     goal_place_balances,
     has_places,
+    money_limits,
     place_for_status_change,
     places_on_date,
     polish_day_bounds,
@@ -114,18 +115,20 @@ NO_GOALS_NOTICE = "Create a goal before recording money changes."
 NO_PLACES_NOTICE = "Add an active place before recording money changes."
 
 
-def money_context(goals, places, *, movements_form=None, entry_form=None) -> dict:
+def money_context(saver, goals, places, *, movements_form=None, entry_form=None) -> dict:
     if movements_form is None:
         movements_form = MovementsForm(goals=goals, places=places)
     return {
         "movements_form": movements_form,
         "entry_form": entry_form if entry_form is not None else EntryForm(places=places),
+        # Display hints only; the writers re-check every limit under lock.
+        "limits": money_limits(saver, goals, places),
     }
 
 
 def _render_money(request, goals, places, *, movements_form=None, entry_form=None):
     context = money_context(
-        goals, places, movements_form=movements_form, entry_form=entry_form,
+        request.user, goals, places, movements_form=movements_form, entry_form=entry_form,
     )
     return render(request, "ledger/money.html", context)
 
@@ -269,7 +272,7 @@ class MoneyChangeView(SaverRequiredMixin, View):
         places = active_places(request.user)
         if not places:
             return _redirect_without_places(request)
-        return render(request, "ledger/money.html", money_context(goals, places))
+        return render(request, "ledger/money.html", money_context(request.user, goals, places))
 
 
 class MovementsView(SaverRequiredMixin, View):

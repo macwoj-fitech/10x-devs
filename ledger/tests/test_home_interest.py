@@ -227,16 +227,14 @@ class HomeInterestTests(TestCase):
         self.assertEqual(response.context['entry_form']['entry_type'].value(), 'interest')
         self.assertLess(entry_form.index('<th>Amount</th>'), entry_form.index('date and time'))
 
-    def test_the_interest_form_carries_the_double_submit_handler(self):
+    def test_the_interest_form_has_no_inline_submit_handler_and_loads_forms_js(self):
         create_goal(self.saver, 'Holiday', 1000)
 
         response = self.client.get(reverse('money_change'))
 
-        self.assertContains(
-            response,
-            f'action="{reverse("entries")}" '
-            "onsubmit=\"this.querySelector('button[type=submit]').disabled = true;\"",
-        )
+        self.assertNotContains(response, 'onsubmit')
+        # Static URLs carry a content hash in tests (forms.<hash>.js).
+        self.assertRegex(response.content.decode(), r'ledger/forms\.(?:\w+\.)?js')
         content = response.content.decode()
         start = content.index(f'action="{reverse("entries")}"')
         interest_form = content[start:content.index('</form>', start)]
