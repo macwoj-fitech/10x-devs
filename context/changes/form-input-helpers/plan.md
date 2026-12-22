@@ -510,14 +510,14 @@ unchanged; the removed query key is ignored).
 
 #### Automated
 
-- [ ] 1.1 S-16 appears in the At a glance table, Streams, the item body and the Handoff: `grep -c "form-input-helpers" context/foundation/roadmap.md` is at least 4
-- [ ] 1.2 No S-12 line is still `proposed`: `grep -n "S-12.*proposed" context/foundation/roadmap.md` prints nothing
-- [ ] 1.3 Gate still green: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
+- [x] 1.1 S-16 appears in the At a glance table, Streams, the item body and the Handoff: `grep -c "form-input-helpers" context/foundation/roadmap.md` is at least 4
+- [x] 1.2 No S-12 line is still `proposed`: `grep -n "S-12.*proposed" context/foundation/roadmap.md` prints nothing
+- [x] 1.3 Gate still green: `scripts/verify.sh` ends with `VERDICT: ALL GATES PASSED`
 
 #### Manual
 
-- [ ] 1.4 The roadmap reads consistently: S-12 `done`, S-16 `in-progress`, M-1 still open, no "only item open" for S-11
-- [ ] 1.5 `change.md` title and notes describe all five tracks
+- [x] 1.4 The roadmap reads consistently: S-12 `done`, S-16 `in-progress`, M-1 still open, no "only item open" for S-11
+- [x] 1.5 `change.md` title and notes describe all five tracks
 
 ### Phase 2: History filter: remove the earlier-history option, add "now" labels
 
